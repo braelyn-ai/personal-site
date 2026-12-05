@@ -446,6 +446,16 @@ body:not(.home) > footer a {
     color: var(--bg);
 }
 
+.log-append {
+    margin-left: auto;
+    align-self: center;
+    padding-left: 16px;
+    font: 400 11.5px/1 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
 .log-filters button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
