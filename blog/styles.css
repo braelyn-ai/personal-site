@@ -494,6 +494,7 @@ body:not(.home) > footer a {
     grid-template-columns: var(--cols);
     column-gap: var(--gap);
     align-items: start;
+    position: relative;
     padding: 18px 0 20px;
     border-bottom: 1px solid var(--border);
 }
@@ -551,6 +552,13 @@ body:not(.home) > footer a {
     line-height: 26px;
     letter-spacing: -0.015em;
     text-decoration: none;
+}
+
+/* The title's link covers the whole row, so a click anywhere on it goes there. */
+.log-title::after {
+    content: "";
+    position: absolute;
+    inset: 0;
 }
 
 .t-essay .log-title {
@@ -929,6 +937,11 @@ body:not(.home) > footer a {
     background: var(--border);
     z-index: 0;
     font-family: var(--sans);
+}
+
+/* A pins-only map has no stats row under it, so it needs its own room before the story */
+.ride-map[data-route="hidden"] {
+    margin-bottom: 2.25rem;
 }
 
 /* Let the map break out of the narrow text column on wide screens */

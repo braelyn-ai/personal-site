@@ -200,6 +200,19 @@
                 return r.text();
             }),
         ]);
+        // data-route="hidden": a map of the GPX's named places only (no line, stats or profile)
+        if (el.dataset.route === 'hidden') {
+            const wpts = parseWaypoints(text);
+            if (!wpts.length) throw new Error('No waypoints in GPX');
+            const map = makeMap(L, el);
+            const pins = wpts.map(w => L.marker([w.lat, w.lng], { icon: dot(L, 'ride-dot-wpt', 13), title: w.name })
+                .bindTooltip(w.name, { direction: 'top', offset: [0, -8], permanent: true })
+                .addTo(map));
+            map.fitBounds(L.featureGroup(pins).getBounds(), { padding: [60, 60], maxZoom: 11 });
+            addPhotoPins(L, map);
+            return;
+        }
+
         const segments = parseGpx(text);
         if (!segments.length) throw new Error('No track points in GPX');
         const ride = analyze(segments);
@@ -376,7 +389,7 @@
             loadLeaflet(),
             fetch(el.dataset.overview).then(r => r.json()),
         ]);
-        const withGpx = rides.filter(r => r.gpx);
+        const withGpx = rides.filter(r => r.gpx && r.map !== false);
         if (!withGpx.length) { el.remove(); return; }
 
         const map = makeMap(L, el);

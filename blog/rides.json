@@ -1,5 +1,20 @@
 [
     {
+        "title": "Slab City made me cry",
+        "slug": "slab-city",
+        "date": "2026-12-04",
+        "description": "Everyone warned us Slab City was dangerous. We found a Saturday night talent show, a dozen slab dogs, and a banjo cover of Creep that brought me to tears.",
+        "gpx": "assets/rides/slab-city/route.gpx",
+        "tags": [
+            "Salton Sea",
+            "Slab City",
+            "Bombay Beach",
+            "California"
+        ],
+        "map": false,
+        "cover": "assets/rides/slab-city/01.jpg"
+    },
+    {
         "title": "Tokyo to Izu, Fuji and the Venus Line",
         "slug": "japan-izu-fuji-venus-line",
         "date": "2026-10-16",

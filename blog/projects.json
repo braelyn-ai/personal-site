@@ -8,6 +8,14 @@
         "cover": "https://berghain.lol/og.jpg"
     },
     {
+        "title": "passband.app",
+        "slug": "passband-app",
+        "date": "2026-10-01",
+        "url": "https://passband.app",
+        "description": "An email client for Mac and iPhone that brings the important things forward. 4,312 emails, three need you: Passband finds those three, and you get on with your day.",
+        "cover": "https://passband.app/og.png"
+    },
+    {
         "title": "braelyn.ai",
         "slug": "braelyn-ai",
         "date": "2025-12-10",
