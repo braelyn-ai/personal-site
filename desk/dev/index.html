@@ -1,68 +1,15 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <title>Braelyn Boynton — Mezzanine</title>
-    <link rel="stylesheet" href="./style.css" />
+    <meta name="theme-color" content="#050505" />
+    <link rel="icon" href="/favicon.svg" />
+    <title>Braelyn AI</title>
   </head>
   <body>
-    <canvas
-      id="room"
-      aria-label="Braelyn’s workbench overlooking a Berlin club. Use Index for keyboard navigation."
-    ></canvas>
-    <header>
-      <span id="name">Braelyn Boynton</span
-      ><button id="index" aria-expanded="false" aria-controls="links">
-        Index <b>☰</b>
-      </button>
-    </header>
-    <footer>
-      <button id="sound" aria-pressed="false">
-        <svg
-          viewBox="0 0 30 20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-        >
-          <path d="M2 8v4M7 5v10M12 1v18M17 6v8M22 4v12M27 8v4" /></svg
-        ><span>Sound off</span>
-      </button>
-      <span id="hint" role="status">Bringing up the lights…</span>
-      <button id="back" hidden>↶ Back</button>
-      <a href="https://blog.braelyn.ai/" target="_blank" rel="noopener"
-        >Blog ↗</a
-      >
-    </footer>
-    <nav id="links" hidden>
-      <button data-go="Terminal">Linux terminal</button>
-      <button data-go="Writing">Field notes</button>
-      <button data-go="Music">Music player</button>
-      <button data-go="Lights">Light show</button>
-      <button data-go="Stop">Emergency stop</button>
-      <a href="https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html"
-        >Why Berlin? ↗</a
-      >
-      <a href="https://blog.braelyn.ai/rides/japan-izu-fuji-venus-line.html"
-        >Rides ↗</a
-      >
-      <a href="https://blog.braelyn.ai/urbex/fuerstenberg.html">Urbex ↗</a>
-      <a href="https://github.com/braelyn-ai/personal-site">GitHub ↗</a>
-      <a href="https://goldenboy.pizza/bagel-ratings">Bagel ratings ↗</a>
-      <a href="https://x.com/braelyn_ai">X ↗</a>
-      <a href="https://instagram.com/braelyn.b__">Instagram ↗</a>
-      <a href="https://www.linkedin.com/in/braelyn-ai/">LinkedIn ↗</a>
-      <a href="https://www.youtube.com/watch?v=xvFZjo5PgG0">OnlyFans ↗</a>
-    </nav>
-    <div id="tooltip" hidden></div>
-    <section id="shell" hidden></section>
-    <section id="articles" aria-label="Field notes" hidden></section>
-    <section id="track" hidden></section>
-    <button id="press" hidden>Cut power</button>
+    <div id="app"></div>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

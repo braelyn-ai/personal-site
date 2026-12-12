@@ -163,7 +163,7 @@ export class Terminal {
 
         // Load logo
         this.logo = new Image()
-        this.logo.src = '/logo.svg'
+        if (import.meta.env.BASE_URL !== '/dev/') this.logo.src = '/logo.svg'
         this.logo.onload = () => { this.dirty = true }
         this.logo.onerror = () => { this.dirty = true }
 

@@ -274,6 +274,9 @@ export function loadIpodClassic(loader: GLTFLoader, scene: THREE.Scene, state: A
             if (data && screenState) {
                 updateTrackInfo(screenState, data.track, data.artist)
                 redrawScreen(screenState)
+            } else if (import.meta.env.BASE_URL === '/dev/' && screenState) {
+                updateTrackInfo(screenState, 'Last.fm', 'Offline')
+                redrawScreen(screenState)
             }
         })
 

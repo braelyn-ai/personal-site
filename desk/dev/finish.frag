@@ -1,34 +1,23 @@
-varying vec2 st;
-uniform sampler2D frame,haze,glow,grain,depth;
-uniform vec2 pixel;
-uniform float time,fade,focalDistance;
-vec3 film(vec3 x){
- // Shoulder and toe applied in display-linear space.
- return clamp(x*(2.12*x+.035)/(x*(2.03*x+.54)+.16),0.,1.);
-}
+varying vec2 vUv;
+uniform sampler2D tDiffuse;
+uniform vec2 resolution;
+uniform float time,vignetteStrength;
+float noise(vec2 p){vec3 h=fract(p.xyx*.1031);h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 void main(){
- vec2 q=st-.5;
- vec4 fog=texture2D(haze,st);
- vec3 scene=texture2D(frame,st).rgb;
- scene.r=mix(scene.r,texture2D(frame,st+pixel*q*2.).r,.45);
- scene.b=mix(scene.b,texture2D(frame,st-pixel*q*2.).b,.45);
- // Thin-lens defocus. Recover the linear distance from the perspective
- // depth buffer with the same near and far planes as the room camera.
- float d=texture2D(depth,st).r;
- float z=1./mix(1./.04,1./45.,d);
- float radius=min(3.,max(0.,abs(1./z-1./focalDistance)-.067)*8.);
- if(radius>.25){
-   vec3 ring=vec3(0.);
-   for(int i=0;i<8;i++){
-     float a=float(i)*.785398;
-     vec2 offset=vec2(cos(a),sin(a))*pixel*radius;
-     ring+=texture2D(frame,st+offset).rgb;
-   }
-   scene=mix(scene,ring*.125,.85*smoothstep(.25,1.3,radius));
- }
- vec3 hdr=scene*fog.a+fog.rgb+texture2D(glow,st).rgb*.32;
- float edge=1.-smoothstep(.06,.59,dot(q,q))*.85;
- vec3 color=pow(film(hdr*edge*1.06),vec3(.4545));
- color+=.024*(texture2D(grain,gl_FragCoord.xy/512.+fract(time)).r-.5);
- gl_FragColor=vec4(color*fade,1.);
+  vec2 q=vUv-.5;
+  vec2 uv=.5+q*(1.+.2*pow(length(q),2.5));
+  if(any(notEqual(uv,clamp(uv,0.,1.)))){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  vec2 shift=vec2(min(.00165,2.1/resolution.x),0.);
+  vec3 c=vec3(texture2D(tDiffuse,uv+shift).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-shift).b);
+  float edge=1.-smoothstep(.306,.612,length(uv-.5));
+  c*=mix(1.,edge,vignetteStrength);
+  // Gentle toe and a luminance-preserving shoulder for the red and white cues.
+  c=pow(max(c,vec3(0.)),vec3(1.12))*1.22;
+  float peak=max(c.r,max(c.g,c.b));
+  vec3 film=mix(c/(1.+c),c/(1.+peak),.24);
+  film*=.965+.035*sin(uv.y*800.+time*2.);
+  float grain=noise(gl_FragCoord.xy+fract(time)*273.)-.5;
+  film+=mix(1.,edge,vignetteStrength)*(.009+grain*.004);
+  gl_FragColor=vec4(max(film,vec3(0.)),1.);
+  #include <colorspace_fragment>
 }
