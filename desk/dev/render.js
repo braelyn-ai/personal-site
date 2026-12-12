@@ -74,6 +74,7 @@ export async function pipeline(canvas) {
       Object.entries(values).map(([k, value]) => [k, { value }]),
     )
   const uniforms = u({
+    focalDistance: 4,
     time: 0,
     seconds: 0,
     show: 0,

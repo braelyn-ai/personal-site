@@ -29,3 +29,5 @@ g++ -std=c++17 -O3 bake.cpp -o /tmp/mezzanine-bake
 The room file specifies center, dimensions and linear diffuse reflectance for each box. The baker uses 96 spherical directions per probe and four transport iterations. The checked-in volume uses square-root encoding. Only indirect light from the static proxy geometry is baked. Small props use direct shading, local contact shadows and the lamp depth map. The shader reads the probe grid in world space. HDR targets use half-floats where available, with lower dynamic range on unsupported devices.
 
 Check the live page in portrait, landscape and with reduced motion. Verify the three hanging photos, terminal prompt, live notebook, Last.fm success or failure state, mute, scope modes, stop sequence and Escape. Compare the root HTML and its JS asset to the pre-deployment versions. A 200 on /dev alone can be the legacy SPA fallback.
+
+When the terminal has focus, Escape returns to the desk. Use Shift+Escape to pass Escape through to an application. Click the player wheel for the club mix. The oscilloscope switches between red, blue and storm lighting.

@@ -4,8 +4,11 @@ export function club(button) {
     filter,
     gain,
     source,
+    space,
     playing = false,
-    attempt = 0
+    attempt = 0,
+    openFilter = false,
+    dark = false
   function prepare() {
     context = new AudioContext()
     audio = new Audio()
@@ -16,10 +19,10 @@ export function club(button) {
         'https://braelyn.t3.storage.dev/desk') + '/berghain.mp3'
     source = context.createMediaElementSource(audio)
     filter = context.createBiquadFilter()
-    filter.frequency.value = 165
+    filter.frequency.value = openFilter ? 5200 : 360
     gain = context.createGain()
-    gain.gain.value = 0.54
-    const space = context.createPanner()
+    gain.gain.value = dark ? 0.015 : 0.54
+    space = context.createPanner()
     space.positionY.value = -2
     space.positionZ.value = -4
     space.refDistance = 4
@@ -81,14 +84,23 @@ export function club(button) {
     }
   })
   return {
+    listen({ x, y, z }) {
+      if (!space) return
+      // Listener coordinates follow the camera, with the dance floor below.
+      space.positionX.value = -x
+      space.positionY.value = -1.5 - y
+      space.positionZ.value = -1.2 - z
+    },
     get beat() {
       return playing ? Math.exp(-(((audio.currentTime * 140) / 60) % 1) * 6) : 0
     },
     blackout(off) {
+      dark = off
       if (gain)
         gain.gain.setTargetAtTime(off ? 0.015 : 0.54, context.currentTime, 0.12)
     },
     approach(open) {
+      openFilter = open
       if (filter)
         filter.frequency.setTargetAtTime(
           open ? 5200 : 360,

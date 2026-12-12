@@ -75,7 +75,7 @@ async function track(set) {
       ' — ' +
       data.artist
   } catch {
-    set('Last.fm offline', 'Club mix', 'Select Sound')
+    set('Last.fm offline', 'Club mix', 'Press wheel')
     el.textContent = 'Last.fm offline · Use Sound for the club mix'
   }
 }
@@ -104,6 +104,14 @@ async function start() {
   const from = new T.Vector3(0, 1.37, 4.14),
     at = look.clone()
   camera.position.copy(from)
+  // Start on the club horizon and settle at the keyboard.
+  let entering = !reduce
+  if (entering) {
+    from.set(-0.42, 1.04, 5.08)
+    at.set(0.05, 0.69, 0)
+    camera.position.copy(from)
+    look.copy(at)
+  }
   let fromFov = 39,
     ready = false
   function resize() {
@@ -113,6 +121,7 @@ async function start() {
       1.65,
       Math.sqrt(1850000 / (innerWidth * innerHeight)),
     )
+    if (!ready && entering) changed = performance.now()
     p.resize(quality)
     const mobile = camera.aspect < 0.94
     $('shell').style.width = mobile ? '94vw' : 'min(76vw, 106dvh)'
@@ -141,6 +150,7 @@ async function start() {
     }
     for (const id of ['articles', 'track', 'shell', 'press'])
       $(id).hidden = true
+    entering = false
     from.copy(camera.position)
     at.copy(look)
     fromFov = camera.fov
@@ -192,12 +202,16 @@ async function start() {
       1 - (e.clientY / innerHeight) * 2,
     )
     ray.setFromCamera(mouse, camera)
-    return ray.intersectObjects(targets, false)[0]?.object.name
+    const name = ray.intersectObjects(targets, false)[0]?.object.name
+    if (!focus) return name
+    if (ready && focus === 'Stop' && name === 'Stop') return 'Cut power'
+    if (ready && focus === 'Music' && name === 'Music') return 'Toggle sound'
+    return undefined
   }
   canvas.onpointermove = (e) => {
     const name = pick(e)
-    tip.hidden = !name || !!focus || !links.hidden || e.pointerType === 'touch'
-    canvas.style.cursor = name && !focus ? 'pointer' : 'default'
+    tip.hidden = !name || !links.hidden || e.pointerType === 'touch'
+    canvas.style.cursor = name ? 'pointer' : 'default'
     if (!tip.hidden) {
       tip.textContent =
         {
@@ -215,8 +229,10 @@ async function start() {
   }
   canvas.onclick = (e) => {
     if (!links.hidden) return menu(false)
-    if (focus) return go('')
     const name = pick(e)
+    if (name === 'Toggle sound') return $('sound').click()
+    if (name === 'Cut power') return go('Exit')
+    if (focus) return go('')
     if (name) go(name)
   }
   links.onclick = (e) => {
@@ -224,12 +240,19 @@ async function start() {
   }
   back.onclick = () => go('')
   $('press').onclick = () => go('Exit')
-  addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      if (links.hidden) go('')
-      else menu(false)
-    }
-  })
+  addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape' && !e.shiftKey) {
+        e.preventDefault()
+        e.stopPropagation()
+        if (links.hidden) go('')
+        else menu(false)
+        $('index').focus({ preventScroll: true })
+      }
+    },
+    true,
+  )
   hint.textContent = 'Explore the desk'
   function tick(now) {
     const elapsed = now - last
@@ -240,7 +263,9 @@ async function start() {
     dirty = false
     last = now
     if (!reduce) t += Math.min(0.35, elapsed / 1000)
-    const a = reduce ? 1 : Math.min(1, Math.max(0, (now - changed) / 1050)),
+    const a = reduce
+        ? 1
+        : Math.min(1, Math.max(0, (now - changed) / (entering ? 2300 : 1050))),
       ease = a * a * (3 - 2 * a)
     const aspect = camera.aspect
     const view = views[focus]
@@ -276,11 +301,13 @@ async function start() {
     if (focus === 'Writing')
       camera.position.y -= 0.21 * Math.sin(Math.PI * ease)
     look.lerpVectors(at, aim, ease)
-    camera.fov = T.MathUtils.lerp(fromFov, fov, ease)
+    camera.fov = T.MathUtils.lerp(entering ? fov : fromFov, fov, ease)
     camera.updateProjectionMatrix()
     camera.lookAt(look)
+    audio.listen(camera.position)
     panels.notes.mesh.visible = focus !== 'Writing' || a < 0.83
     if (a === 1 && !ready) arrive()
+    u.focalDistance.value = camera.position.distanceTo(look)
     u.time.value = t
     u.pulse.value = 0.88 + 0.16 * Math.sin(t * 1.6) + beat * 0.37
     u.show.value = show
@@ -310,8 +337,6 @@ async function start() {
       0.1 * Math.sin(0.33 * t),
       0,
     )
-    p.draw()
-    if (!document.body.dataset.ready) document.body.dataset.ready = 'true'
     if (!reduce && ++frames > 5) {
       total += elapsed
       if (frames === 35) {
@@ -323,6 +348,9 @@ async function start() {
         total = 0
       }
     }
+    // A canvas resize clears its buffer. Always draw before yielding.
+    p.draw()
+    if (!document.body.dataset.ready) document.body.dataset.ready = 'true'
     requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
