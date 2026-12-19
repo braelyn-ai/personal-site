@@ -112,9 +112,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
             // Compute bounding box in the mesh's local space
             doorPanel.geometry.computeBoundingBox()
             const localBox = doorPanel.geometry.boundingBox!
-            const localMin = localBox.min.clone()
             const localMax = localBox.max.clone()
-            const doorWidth = localMax.x - localMin.x
             
             // Create hinge pivot
             const hingePivot = new THREE.Group()

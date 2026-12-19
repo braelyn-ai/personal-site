@@ -273,7 +273,7 @@ export class TerminalSession {
     /**
      * Execute a command (sends command + newline for interactive mode)
      */
-    async executeCommand(command: string, isRetry = false): Promise<string> {
+    async executeCommand(command: string, _isRetry = false): Promise<string> {
         // Ensure we have a WebSocket connection
         if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
             const success = await this.initSession()

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { Oscilloscope } from '../meshes/Oscilloscope'
 import { assetUrl } from '../utils/assetUrl'
@@ -53,10 +54,39 @@ export function loadOscilloscope(loader: GLTFLoader, scene: THREE.Scene, oscillo
                 }
             }
         })
+        batchStaticParts(model)
         resolve()
     }, undefined, (error) => {
         console.error('Failed to load scope/scene.gltf. File may be corrupted or not served correctly:', error)
         reject(error)
     })
     })
+}
+
+// The scope has dozens of separate knobs and screws sharing the same finish.
+// Bake only static opaque parts into model-local space. The screen stays live.
+function batchStaticParts(model: THREE.Group): void {
+    const groups = new Map<THREE.Material, THREE.Mesh[]>()
+    model.updateWorldMatrix(true, true)
+    const inverse = model.matrixWorld.clone().invert()
+    model.traverseVisible(mesh => {
+        if (!(mesh instanceof THREE.Mesh) || mesh.children.length || mesh instanceof THREE.SkinnedMesh ||
+            mesh instanceof THREE.InstancedMesh || mesh.morphTargetInfluences || Array.isArray(mesh.material) ||
+            mesh.material.transparent || mesh.material.map?.isCanvasTexture ||
+            mesh.matrixWorld.determinant() < 0) return
+        const parts = groups.get(mesh.material) ?? []
+        parts.push(mesh)
+        groups.set(mesh.material, parts)
+    })
+    for (const [material, parts] of groups) {
+        if (parts.length < 2) continue
+        const geometry = mergeGeometries(parts.map(part =>
+            part.geometry.clone().applyMatrix4(inverse.clone().multiply(part.matrixWorld))
+        ))
+        if (!geometry) continue
+        const batch = new THREE.Mesh(geometry, material)
+        batch.castShadow = batch.receiveShadow = true
+        model.add(batch)
+        for (const part of parts) part.removeFromParent()
+    }
 }

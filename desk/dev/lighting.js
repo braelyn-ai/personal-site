@@ -18,7 +18,7 @@ function probes(bytes, w, h, d) {
   field.needsUpdate = true
   return field
 }
-export function lighting(scene, camera, state) {
+export function lighting(scene, camera, state, loadRoom) {
   const spots = state.raveLights
     .filter((item) => item.type === 'spot')
     .map((item) => item.light)
@@ -28,14 +28,10 @@ export function lighting(scene, camera, state) {
   state.raveLights.forEach(({ light, type }, i) => {
     if (type === 'rect' && ![0, 2, 4, 8].includes(i)) scene.remove(light)
   })
-  // All five projectors aim away from the desk, at the rear wall.
-  for (const light of spots) light.castShadow = false
   const key = state.roomLights.find((l) => l.isSpotLight)
-  key.shadow.autoUpdate = false
   key.shadow.normalBias = 0.012
   key.shadow.bias = -0.00022
   key.shadow.radius = 2
-  key.shadow.camera.far = 14
   const uniforms = {
     bounceField: { value: probes(new Uint8Array(4), 1, 1, 1) },
     roomOn: { value: 1 },
@@ -48,15 +44,16 @@ export function lighting(scene, camera, state) {
     unproject: { value: new T.Matrix4() },
   }
   // A failed probe download leaves the physically lit originals usable.
-  fetch(giUrl)
-    .then((r) => r.arrayBuffer())
-    .then((buffer) => {
-      if (buffer.byteLength !== 112 * 48 * 64 * 4)
-        throw Error('Incorrect probe dimensions')
-      uniforms.bounceField.value.dispose()
-      uniforms.bounceField.value = probes(new Uint8Array(buffer), 112, 48, 64)
-    })
-    .catch((e) => console.warn('Indirect light unavailable', e))
+  if (loadRoom)
+    fetch(giUrl)
+      .then((r) => r.arrayBuffer())
+      .then((buffer) => {
+        if (buffer.byteLength !== 112 * 48 * 64 * 4)
+          throw Error('Incorrect probe dimensions')
+        uniforms.bounceField.value.dispose()
+        uniforms.bounceField.value = probes(new Uint8Array(buffer), 112, 48, 64)
+      })
+      .catch((e) => console.warn('Indirect light unavailable', e))
 
   function shade(object) {
     if (!object) return
@@ -86,30 +83,8 @@ export function lighting(scene, camera, state) {
       }
     })
   }
-  const room = new T.Group()
-  scene.add(room)
-  function stage(staging) {
-    // Keep lights present even when the closed door occludes the geometry.
-    for (const obj of [...staging.children])
-      (obj.isLight ? scene : room).add(obj)
-  }
-  let lastShadow = -Infinity,
-    wasClosed = true
   function update() {
     const now = performance.now()
-    const closed = state.isIntro && !state.introDoorOpenStartTime
-    room.visible = !closed
-    if (state.doorLight) {
-      const shadow = state.doorLight.shadow
-      shadow.camera.far = 10
-      shadow.autoUpdate = state.isIntro && !closed
-      if (!shadow.map) shadow.needsUpdate = true
-    }
-    if (!closed && !state.isBlackout && (wasClosed || now - lastShadow >= 75)) {
-      key.shadow.needsUpdate = true
-      lastShadow = now
-    }
-    wasClosed = closed
     uniforms.time.value = now * 0.001
     uniforms.door.value = state.isIntro ? 1 : 0
     uniforms.roomOn.value = state.isBlackout ? 0 : 1
@@ -204,5 +179,5 @@ export function lighting(scene, camera, state) {
   }
   const bloom = new Bloom(new T.Vector2(1, 1), 0.68, 0.46, 0.74)
   const crt = new ShaderPass({ ...CRTShader, fragmentShader: finish })
-  return { shade, stage, pass: new DeskPass(), bloom, crt }
+  return { shade, pass: new DeskPass(), bloom, crt }
 }

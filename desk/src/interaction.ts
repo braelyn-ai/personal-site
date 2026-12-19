@@ -84,7 +84,8 @@ export function setupInteractions(
             return new Promise(r => setTimeout(r, 1000 * attempt)).then(() => loadMusic(attempt + 1))
         })
     }
-    const musicBuffer = loadMusic().then(buffer => {
+    const doorOnly = isMobileDevice() && !MOBILE_DESK_ENABLED
+    const prepareMusic = () => loadMusic().then(buffer => {
         if (buffer) {
             sound.setBuffer(buffer)
             sound.setLoop(true)
@@ -93,6 +94,8 @@ export function setupInteractions(
         }
         return buffer
     })
+
+    let musicBuffer = doorOnly ? null : prepareMusic()
 
     // Must run synchronously inside a user gesture for browsers to allow it
     function resumeAudio(): void {
@@ -175,6 +178,7 @@ export function setupInteractions(
         resumeAudio()
         unlockFallback()
         if (!musicStart) {
+            musicBuffer ??= prepareMusic()
             musicStart = musicBuffer.then(buffer => {
                 if (!musicWanted) return
                 if (buffer) {
@@ -205,7 +209,7 @@ export function setupInteractions(
 
     // Emergency switch sound
     const emergencySwitchSound = new THREE.Audio(listener)
-    audioLoader.load(assetUrl('loud-switch.mp3'), function (buffer) {
+    if (!doorOnly) audioLoader.load(assetUrl('loud-switch.mp3'), function (buffer) {
         emergencySwitchSound.setBuffer(buffer)
         emergencySwitchSound.setLoop(false)
         emergencySwitchSound.setVolume(1.0)
@@ -242,7 +246,7 @@ export function setupInteractions(
     }
     buzzConvolver.buffer = buzzImpulse
     
-    audioLoader.load(assetUrl('lamp-buzz.mp3'), function (buffer) {
+    if (!doorOnly) audioLoader.load(assetUrl('lamp-buzz.mp3'), function (buffer) {
         lampBuzzSound.setBuffer(buffer)
         lampBuzzSound.setLoop(true)
         
@@ -354,8 +358,15 @@ export function setupInteractions(
         document.body.style.cursor = cursorStyle
     }
 
+    // A high-polling-rate mouse can fire many times between rendered frames.
+    let pendingHover: MouseEvent | null = null
     window.addEventListener('mousemove', (event: MouseEvent) => {
-        updatePointerAndHover(event.clientX, event.clientY)
+        if (!pendingHover) requestAnimationFrame(() => {
+            const latest = pendingHover!
+            pendingHover = null
+            updatePointerAndHover(latest.clientX, latest.clientY)
+        })
+        pendingHover = event
     })
 
     // Add touch event support for mobile devices

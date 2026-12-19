@@ -1,7 +1,10 @@
 
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass.js'
+import { loadAnimatedGIF } from '../utils/gifLoader'
 import type { AppState } from '../types'
+
+let gifRequested = false
 
 export function updateEffects(
     crtPass: ShaderPass,
@@ -53,6 +56,11 @@ export function updateEffects(
 
     // Pixelation Animation (power pile effect)
     if (state.pixelationAnimationStartTime) {
+        // The first fifteen seconds of this effect need no GIF frames.
+        if (!gifRequested) {
+            gifRequested = true
+            void loadAnimatedGIF(whiteOutPass)
+        }
         const elapsed = (Date.now() - state.pixelationAnimationStartTime) / 1000 // seconds
         const startPixelSize = 1.5
         const endPixelSize = 10
@@ -122,8 +130,9 @@ export function updateEffects(
                 }
             }
 
-            // Update pixel size using the setPixelSize method
-            renderPixelatedPass.setPixelSize(pixelSize)
+            // Each distinct size reallocates GPU targets. Quantize the long ramp.
+            const nextSize = Math.round(pixelSize * 8) / 8
+            if (nextSize !== renderPixelatedPass.pixelSize) renderPixelatedPass.setPixelSize(nextSize)
         } else {
             // Animation complete, reset to default
             renderPixelatedPass.setPixelSize(startPixelSize)

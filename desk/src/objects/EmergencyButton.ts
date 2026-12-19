@@ -69,8 +69,6 @@ export function loadEmergencyButton(loader: GLTFLoader, scene: THREE.Scene, stat
         const textGeometry = new TextGeometry('DO NOT PRESS', {
             font: font,
             size: 0.08,
-            height: 0.01,
-            width: 0.01,
             depth: 0.01
         })
         

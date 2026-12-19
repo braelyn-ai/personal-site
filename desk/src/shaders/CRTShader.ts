@@ -1,7 +1,6 @@
 import { Vector2 } from 'three'
-import type { Shader } from 'three'
 
-export const CRTShader: Shader = {
+export const CRTShader = {
     name: 'CRTShader',
     uniforms: {
         'tDiffuse': { value: null },

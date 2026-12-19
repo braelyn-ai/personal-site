@@ -77,6 +77,7 @@ export class Terminal {
 
     // Redraw only when content changes (xterm render, logo load, connection status)
     private dirty = true
+    private lastDraw = 0
 
     // Cleanup
     private unsubscribeOutput: (() => void) | null = null
@@ -289,10 +290,10 @@ export class Terminal {
     }
 
     update(): void {
-        // When not focused, only redraw when content changed (xterm render, logo
-        // load, connection status). While focused, redraw every frame so the
-        // blinking cursor stays live regardless of xterm's render events.
-        if (!this.dirty && !this.isFocused) return
+        // xterm invalidates on output. Poll only the blinking cursor while idle.
+        const now = performance.now()
+        if (!this.dirty && (!this.isFocused || now - this.lastDraw < 100)) return
+        this.lastDraw = now
         this.dirty = false
         this.draw()
         if (this.texture) {

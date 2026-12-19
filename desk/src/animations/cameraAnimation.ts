@@ -23,17 +23,13 @@ const DEFAULT_TARGET = new THREE.Vector3(0, 0, 0)
 const INTRO_POS = new THREE.Vector3(1, 4, 20)
 const INTRO_TARGET = new THREE.Vector3(0, 0, 0)
 
-const preview = import.meta.env.BASE_URL === '/dev/'
 let lastFrame = 0
 
 export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, state: AppState): void {
     // Match the original 60 Hz trajectory across different refresh rates.
-    let blend = 0
-    if (preview) {
-        const now = performance.now()
-        blend = 1 - Math.pow(0.95, Math.min(15, (now - lastFrame) * 0.06))
-        lastFrame = now
-    }
+    const now = performance.now()
+    const blend = 1 - Math.pow(0.95, Math.min(15, (now - lastFrame) * 0.06))
+    lastFrame = now
 
     // During intro, keep camera at intro position until user clicks
     if (state.isIntro) {
@@ -43,7 +39,7 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         }
         
         // Animate from intro to default position
-        if (preview && state.introDoorOpenStartTime) {
+        if (state.introDoorOpenStartTime) {
             const elapsed = Date.now() - state.introDoorOpenStartTime - 2500
             state.introAnimationProgress = Math.max(state.introAnimationProgress, elapsed * 0.0009)
         }
@@ -57,9 +53,6 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         
         camera.position.copy(targetPos)
         controls.target.copy(targetLookAt)
-        
-        // Update animation progress
-        if (!preview) state.introAnimationProgress += 0.015
         
         // Animation complete
         if (state.introAnimationProgress >= 1) {
@@ -89,27 +82,27 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
     }
     
     if (state.isFocusingOnScreen) {
-        camera.position.lerp(ZOOM_POS, preview ? blend : 0.05)
-        controls.target.lerp(ZOOM_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(ZOOM_POS, blend)
+        controls.target.lerp(ZOOM_TARGET, blend)
     } else if (state.isFocusingOnNotepad) {
-        camera.position.lerp(NOTEPAD_POS, preview ? blend : 0.05)
-        controls.target.lerp(NOTEPAD_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(NOTEPAD_POS, blend)
+        controls.target.lerp(NOTEPAD_TARGET, blend)
     } else if (state.isFocusingOnButton) {
-        camera.position.lerp(BUTTON_ZOOM_POS, preview ? blend : 0.05)
-        controls.target.lerp(BUTTON_ZOOM_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(BUTTON_ZOOM_POS, blend)
+        controls.target.lerp(BUTTON_ZOOM_TARGET, blend)
     } else if (state.isFocusingOnIpod) {
-        camera.position.lerp(IPOD_POS, preview ? blend : 0.05)
-        controls.target.lerp(IPOD_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(IPOD_POS, blend)
+        controls.target.lerp(IPOD_TARGET, blend)
     } else if (state.isFocusingOnBike) {
-        camera.position.lerp(BIKE_POS, preview ? blend : 0.05)
-        controls.target.lerp(BIKE_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(BIKE_POS, blend)
+        controls.target.lerp(BIKE_TARGET, blend)
     } else if (state.isFocusingOnCar) {
-        camera.position.lerp(CAR_POS, preview ? blend : 0.05)
-        controls.target.lerp(CAR_TARGET, preview ? blend : 0.05)
+        camera.position.lerp(CAR_POS, blend)
+        controls.target.lerp(CAR_TARGET, blend)
     } else if (state.isCameraLocked) {
         if (camera.position.distanceTo(DEFAULT_POS) > 0.1 || controls.target.distanceTo(DEFAULT_TARGET) > 0.1) {
-            camera.position.lerp(DEFAULT_POS, preview ? blend : 0.05)
-            controls.target.lerp(DEFAULT_TARGET, preview ? blend : 0.05)
+            camera.position.lerp(DEFAULT_POS, blend)
+            controls.target.lerp(DEFAULT_TARGET, blend)
         }
     }
 }

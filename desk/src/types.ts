@@ -25,7 +25,6 @@ export interface AppState {
     isCameraLocked: boolean
     isFocusingOnScreen: boolean
     isTypingOnScreen: boolean
-    isTypingOnScreen: boolean
     isFocusingOnNotepad: boolean
     isFocusingOnButton: boolean
     isFocusingOnIpod: boolean

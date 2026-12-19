@@ -52,10 +52,6 @@ export function loadRoboticArm(loader: GLTFLoader, scene: THREE.Scene, state: Ap
         pivot.position.set(5.0, (size.y * scale / 2), -1.5)
         pivot.rotation.y = -Math.PI / 4
 
-        const armLight = new THREE.PointLight(0xff0000, 10, 8)
-        armLight.position.set(5.0 - 1, 3, -1.5 + 2)
-        scene.add(armLight)
-        state.roomLights.push(armLight)
         resolve()
     }, undefined, (error) => {
         console.error('Failed to load arm/Robotic Arm.glb:', error)

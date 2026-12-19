@@ -13,6 +13,7 @@ import { updateScene } from './animations/sceneUpdates'
 import { updateDeathScreen } from './utils/deathScreen'
 
 export interface AnimationDependencies {
+    beforeRender: (composer: EffectComposer) => void
     controls: OrbitControls
     camera: THREE.PerspectiveCamera
     state: AppState
@@ -37,6 +38,8 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
 
     function animate(): void {
         requestAnimationFrame(animate)
+        // Nothing can be seen until the first model arrives.
+        if (state.isIntro && !state.doorPivot && !state.introSceneReady) return
         controls.update()
 
         const time = Date.now() * 0.001
@@ -133,10 +136,11 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         }
 
         // Render
-        terminal.update()
+        const roomVisible = !state.isIntro || !!state.introDoorOpenStartTime || !state.isCameraLocked
+        if (roomVisible) terminal.update()
         // Check if in backrooms (used to disable oscilloscope and show horror monster)
         const isInBackrooms = state.backroomsPivot && state.backroomsPivot.visible
-        if (!isInBackrooms) {
+        if (roomVisible && !isInBackrooms) {
             oscilloscope.update()
         }
 
@@ -335,6 +339,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         }
 
         // Paused while shaders compile in the background (the canvas keeps its last frame)
+        deps.beforeRender(composer)
         if (!state.renderPaused) composer.render()
 
         // Restore camera position to prevent drift/fighting with controls

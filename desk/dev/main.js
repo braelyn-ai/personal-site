@@ -1,3 +1,4 @@
+import { createRenderBudget } from '../src/utils/renderBudget'
 import { lighting } from './lighting'
 import '../src/style.css'
 import { trackPageview } from '../src/utils/trackEvent'
@@ -6,7 +7,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
-import { MeshoptDecoder } from 'three-stdlib'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
@@ -25,7 +26,6 @@ import {
 import { createAnimationLoop } from '../src/animate'
 
 import { state } from '../src/state'
-import { loadAnimatedGIF } from '../src/utils/gifLoader'
 import { setupLights } from '../src/setup/lights'
 import { setupInteractions } from '../src/interaction'
 import { setupInputListeners } from '../src/input'
@@ -63,7 +63,6 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 renderer.setPixelRatio(1)
-renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.shadowMap.enabled = true
 if (IS_MOBILE) renderer.shadowMap.type = THREE.BasicShadowMap
 renderer.toneMapping = THREE.ReinhardToneMapping
@@ -78,7 +77,9 @@ controls.enabled = false // Locked by default
 
 // --- LIGHTING ---
 setupLights(scene, state)
-const studio = lighting(scene, camera, state)
+const budget = createRenderBudget(scene, renderer, state)
+budget.resize()
+const studio = lighting(scene, camera, state, !IS_MOBILE || MOBILE_DESK_ENABLED)
 
 // --- TERMINAL ---
 const terminal = new Terminal()
@@ -99,13 +100,11 @@ const dracoLoader = new DRACOLoader()
 dracoLoader.setDecoderPath('/draco/')
 loader.setDRACOLoader(dracoLoader)
 
-// Initialize meshopt decoder and then load assets
-const meshoptDecoder = MeshoptDecoder()
 // If the decoder can't start (e.g. WebAssembly blocked), still load the scene;
 // only meshopt-compressed models will fail instead of the whole page staying black
-meshoptDecoder.ready
+Promise.resolve(MeshoptDecoder.ready)
   .then(
-    () => loader.setMeshoptDecoder(meshoptDecoder),
+    () => MeshoptDecoder.supported && loader.setMeshoptDecoder(MeshoptDecoder),
     (err) => console.warn('Meshopt decoder unavailable:', err),
   )
   .then(() => {
@@ -141,7 +140,12 @@ meshoptDecoder.ready
         }
         // Move everything into the real scene in one go. World transforms are
         // unchanged because the staging scene sits at the origin.
-        studio.stage(staging)
+        budget.stage(staging)
+        try {
+          budget.warmRoom(camera)
+        } catch (err) {
+          console.warn('Offscreen desk draw failed', err)
+        }
         state.introSceneReady = true
       })
     })
@@ -164,9 +168,6 @@ whiteOutPass.uniforms['resolution'].value = new THREE.Vector2(
 )
 whiteOutPass.uniforms['fadeAmount'].value = 0.0
 whiteOutPass.enabled = false // Disabled by default
-
-// Load potentially async assets
-loadAnimatedGIF(whiteOutPass)
 
 // Create death screen overlay
 createDeathOverlay()
@@ -197,6 +198,7 @@ setupInputListeners(
 
 // --- ANIMATION LOOP ---
 const animate = createAnimationLoop({
+  beforeRender: budget.beforeRender,
   controls,
   camera,
   state,
@@ -220,8 +222,7 @@ function handleResize() {
         )
       : 75
   camera.updateProjectionMatrix()
-  renderer.setSize(window.innerWidth, window.innerHeight)
-  composer.setSize(window.innerWidth, window.innerHeight)
+  budget.resize(composer)
   crtPass.uniforms['resolution'].value.set(
     window.innerWidth,
     window.innerHeight,

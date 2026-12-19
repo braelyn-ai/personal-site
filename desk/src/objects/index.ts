@@ -17,7 +17,6 @@ import { loadKPile } from './KPile'
 import { loadEmergencyButton } from './EmergencyButton'
 export { prepareBackroomsLoader, ensureBackroomsLoaded } from './Backrooms'
 import { loadGitHubOctocat } from './GitHubOctocat'
-import { loadHorrorMonster } from './HorrorMonster'
 import { loadEverythingBagel } from './EverythingBagel'
 import { loadNapkin } from './Napkin'
 import { loadIpodClassic } from './IpodClassic'
@@ -29,8 +28,8 @@ export { loadDoor } from './Door'
 
 // Load all simple objects that only need loader, scene, and state (or just loader and scene)
 // Note: Door is loaded separately in main.ts to ensure it loads first
-export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<void[]> {
-    return Promise.all([
+export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<PromiseSettledResult<void>[]> {
+    return Promise.allSettled([
         loadDesk(loader, scene),
         loadDeskChair(loader, scene),
         loadRoboticArm(loader, scene, state),
@@ -44,7 +43,6 @@ export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state:
         loadKPile(loader, scene, state),
         loadEmergencyButton(loader, scene, state),
         loadGitHubOctocat(loader, scene, state),
-        loadHorrorMonster(loader, scene, state),
         loadEverythingBagel(loader, scene, state),
         loadNapkin(loader, scene, state),
         loadIpodClassic(loader, scene, state),

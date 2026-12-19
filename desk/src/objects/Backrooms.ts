@@ -2,12 +2,20 @@ import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import { assetUrl } from '../utils/assetUrl'
+import { loadHorrorMonster } from './HorrorMonster'
 
 let backroomsLoadPromise: Promise<void> | null = null
 let backroomsLoaderFn: (() => Promise<void>) | null = null
 
 export function prepareBackroomsLoader(loader: GLTFLoader, scene: THREE.Scene, state: AppState): void {
-    backroomsLoaderFn = () => loadBackrooms(loader, scene, state)
+    backroomsLoaderFn = async () => {
+        await Promise.all([
+            loadBackrooms(loader, scene, state),
+            loadHorrorMonster(loader, scene, state).catch(error => {
+                console.warn('Monster unavailable, continuing into Backrooms', error)
+            }),
+        ])
+    }
 }
 
 export function ensureBackroomsLoaded(): Promise<void> {
@@ -22,7 +30,6 @@ export function loadBackrooms(loader: GLTFLoader, scene: THREE.Scene, state: App
     loader.load(assetUrl('backrooms_map_packed_blender_3.2.0.glb'), (gltf) => {
         const model = gltf.scene
         const box = new THREE.Box3().setFromObject(model)
-        const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
 
         const pivot = new THREE.Group()

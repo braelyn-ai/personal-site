@@ -139,3 +139,11 @@ This is part of a larger personal site project:
 ## License
 
 MIT
+
+## Rendering performance
+
+The homepage and /dev share the frame budget in `src/utils/renderBudget.ts`. The output fills the viewport while the drawing buffer starts at up to about 2.1 megapixels. Sustained frame times above 36 ms lower the internal resolution in steps. Five consecutive fast sampling windows below 20 ms restore one step. The renderer keeps at least 640 pixels of width when the viewport permits. Run `bun test tests` from desk to check these thresholds.
+
+To compare builds, use the same viewport and camera, wait for the assets to finish loading, and compare the same light cue. In Three.js set `renderer.info.autoReset = false` and reset the counters immediately before each complete composer frame. Measure the closed door after the first shadow update. Measure the desk during the solid red phase with a task light shadow refresh. Measure first entry separately, since some drivers defer work until the first draw.
+
+The task shadow refreshes at most once per 75 ms during normal motion. The door shadow refreshes as the walls arrive and while the hinge moves. A small offscreen draw prepares the desk before entry. The full room stays hidden until the door opens. Phone visitors who receive the desktop-only prompt skip the desk models.

@@ -1,3 +1,4 @@
+import { createRenderBudget } from './utils/renderBudget'
 import './style.css'
 import { trackPageview } from './utils/trackEvent'
 import * as THREE from 'three'
@@ -5,7 +6,7 @@ import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLigh
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
-import { MeshoptDecoder } from 'three-stdlib'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass.js'
@@ -20,15 +21,13 @@ import { Notepad } from './meshes/Notepad'
 import { loadSimpleObjects, loadComputer, loadOscilloscope, loadNotepad, loadDoor, prepareBackroomsLoader } from './objects/index'
 import { createAnimationLoop } from './animate'
 
-// New Modules
 import { state } from './state'
-import { loadAnimatedGIF } from './utils/gifLoader'
 import { setupLights } from './setup/lights'
 import { setupInteractions } from './interaction'
 import { setupInputListeners } from './input'
 import { createDeathOverlay } from './utils/deathScreen'
 import { prewarm } from './utils/prewarm'
-import { isMobileDevice, setupMobile } from './mobile'
+import { isMobileDevice, setupMobile, MOBILE_DESK_ENABLED } from './mobile'
 
 const IS_MOBILE = isMobileDevice()
 setupMobile()
@@ -49,10 +48,9 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 camera.position.copy(INTRO_POS)
 camera.lookAt(INTRO_TARGET)
 
-// Antialiasing is wasted under the pixelation pass on phones, so skip it there
-const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE, powerPreference: 'high-performance' })
+// Geometry renders to offscreen targets. The canvas only receives a fullscreen quad.
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
 renderer.setPixelRatio(1)
-renderer.setSize(window.innerWidth, window.innerHeight)
 renderer.shadowMap.enabled = true
 if (IS_MOBILE) renderer.shadowMap.type = THREE.BasicShadowMap
 renderer.toneMapping = THREE.ReinhardToneMapping
@@ -67,6 +65,8 @@ controls.enabled = false // Locked by default
 
 // --- LIGHTING ---
 setupLights(scene, state)
+const budget = createRenderBudget(scene, renderer, state)
+budget.resize()
 
 // --- TERMINAL ---
 const terminal = new Terminal()
@@ -87,18 +87,17 @@ const dracoLoader = new DRACOLoader()
 dracoLoader.setDecoderPath(`${import.meta.env.BASE_URL}draco/`)
 loader.setDRACOLoader(dracoLoader)
 
-// Initialize meshopt decoder and then load assets
-const meshoptDecoder = MeshoptDecoder()
 // If the decoder can't start (e.g. WebAssembly blocked), still load the scene;
 // only meshopt-compressed models will fail instead of the whole page staying black
-meshoptDecoder.ready.then(
-    () => loader.setMeshoptDecoder(meshoptDecoder),
+Promise.resolve(MeshoptDecoder.ready).then(
+    () => MeshoptDecoder.supported && loader.setMeshoptDecoder(MeshoptDecoder),
     (err: unknown) => console.warn('Meshopt decoder unavailable:', err)
 ).then(() => {
     prepareBackroomsLoader(loader, scene, state)
 
     // Load door and walls first, then load everything else
     loadDoor(loader, scene, state).then(() => {
+        if (IS_MOBILE && !MOBILE_DESK_ENABLED) return
         // Load into an offscreen staging scene so the render loop never compiles
         // shaders or uploads textures synchronously while models stream in.
         // allSettled: one broken model shouldn't keep the door shut forever.
@@ -116,7 +115,12 @@ meshoptDecoder.ready.then(
             }
             // Move everything into the real scene in one go. World transforms are
             // unchanged because the staging scene sits at the origin.
-            if (staging.children.length > 0) scene.add(...staging.children)
+            budget.stage(staging)
+            try {
+                budget.warmRoom(camera)
+            } catch (err) {
+                console.warn('Offscreen desk draw failed', err)
+            }
             state.introSceneReady = true
         })
     })
@@ -138,9 +142,6 @@ const whiteOutPass = new ShaderPass(WhiteOutShader)
 whiteOutPass.uniforms['resolution'].value = new THREE.Vector2(window.innerWidth, window.innerHeight)
 whiteOutPass.uniforms['fadeAmount'].value = 0.0
 whiteOutPass.enabled = false // Disabled by default
-
-// Load potentially async assets
-loadAnimatedGIF(whiteOutPass)
 
 // Create death screen overlay
 createDeathOverlay()
@@ -181,6 +182,7 @@ setupInputListeners(
 
 // --- ANIMATION LOOP ---
 const animate = createAnimationLoop({
+    beforeRender: budget.beforeRender,
     controls,
     camera,
     state,
@@ -200,8 +202,7 @@ function handleResize() {
         ? Math.max(75, THREE.MathUtils.radToDeg(2 * Math.atan(0.5 / camera.aspect)))
         : 75
     camera.updateProjectionMatrix()
-    renderer.setSize(window.innerWidth, window.innerHeight)
-    composer.setSize(window.innerWidth, window.innerHeight)
+    budget.resize(composer)
     crtPass.uniforms['resolution'].value.set(window.innerWidth, window.innerHeight)
     whiteOutPass.uniforms['resolution'].value.set(window.innerWidth, window.innerHeight)
 }

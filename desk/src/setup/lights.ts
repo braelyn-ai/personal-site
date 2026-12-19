@@ -22,6 +22,13 @@ export function setupLights(scene: THREE.Scene, state: AppState): void {
     scene.add(spotLight.target)
     spotLight.target.position.set(0, 0, 0)
 
+    // Register the arm lamp before the door shaders compile, even while the
+    // arm model is still loading. Its position is fixed in world space.
+    const armLight = new THREE.PointLight(0xff0000, 10, 8)
+    armLight.position.set(4, 3, 0.5)
+    scene.add(armLight)
+    state.roomLights.push(armLight)
+
     const screenLight = new THREE.PointLight(0x00ffaa, 2, 5)
     screenLight.position.set(-4, 1.5, 1.5)
     scene.add(screenLight)
@@ -88,8 +95,8 @@ export function setupLights(scene: THREE.Scene, state: AppState): void {
         spot.penumbra = 0.5
         spot.decay = 1.5
         spot.distance = 100
-        spot.castShadow = true
-        spot.shadow.bias = -0.0001
+        // The beam cones face the rear wall, away from the desk.
+        spot.castShadow = false
 
         scene.add(spot)
         scene.add(spot.target)

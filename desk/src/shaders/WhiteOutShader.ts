@@ -1,7 +1,6 @@
 import { Vector2 } from 'three'
-import type { Shader } from 'three'
 
-export const WhiteOutShader: Shader = {
+export const WhiteOutShader = {
     name: 'WhiteOutShader',
     uniforms: {
         'tDiffuse': { value: null },
