@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
-import { Vector2, Vector3 } from 'three'
+import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
+import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
-import { across, bay, depth, entrance, passage, warehouseFloor } from '../dev/src/home/plan'
+import { across, bay, depth, entrance, fridgeHinge, passage, warehouseFloor } from '../dev/src/home/plan'
+import { mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
@@ -92,13 +94,60 @@ test('the floating steps rise continuously to a locked door and an upstairs gall
 test('walk under the gallery, through the shutter and all the way around the island', () => {
     const p = at(-4.8,-9.6)
     for (const [u,v] of [[-4.8,-13.7],[-7.16,-13.7],[-7.16,-16.73],[-8.23,-16.73],
-            [-1.76,-16.73],[-1.76,-13.81],[-4.8,-13.81],[-4.8,-9.6]]) {
+            [-2.24,-16.73],[-2.24,-13.81],[-4.8,-13.81],[-4.8,-9.6]]) {
         const q = at(u,v)
         const upper = move(p,q.x-p.x,q.y-p.y)
         expect(upper).toBeFalse()
         expect(p.distanceTo(q)).toBeLessThan(.001)
         expect(eyeHeight(p.x,p.y,upper)).toBe(-14)
     }
+})
+
+test('the fridge can open, reverse, and close without swinging into the visitor or moving its shelves', () => {
+    const state = { softLights:false } as AppState
+    const home = mechanisms(state,{ context: { currentTime:0, state:'suspended' } } as AudioListener)
+    const scene = new Group()
+    const parts = ['ShoeiBlue_Solid','ShoeiOrange_Solid','ColdStore_Solid','Cheese_Solid',
+        'FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass'].map(name => {
+        const part = new Mesh(new BoxGeometry())
+        part.name = name
+        scene.add(part)
+        return part
+    })
+    home.mount(scene)
+    const [frame,shelves,door,labels,racks] = parts.slice(2)
+    expect(shelves.parent).toBe(frame.parent)
+    expect(labels.parent).toBe(door.parent)
+    expect(racks.parent).toBe(door.parent)
+    const hinge = door.parent!
+    const p = at(-1.85,-15.86)
+    const view = new Vector3(p.x,-14,p.y)
+    expect(walkable(p.x,p.y)).toBeTrue()
+    expect(home.nearby(view.clone().setY(15))).toHaveLength(0)
+    const [open] = home.nearby(view)
+    expect(open.label).toBe('open fridge')
+    open.run()
+    expect(home.step(.12).fridgeLight).toBeGreaterThan(0)
+    const midSwing = hinge.rotation.y
+    expect(midSwing).toBeWithin(.01,1.4)
+    open.run()
+    expect(home.step(.12).fridgeLight).toBe(0)
+    expect(hinge.rotation.y).toBe(0)
+    open.run()
+    for (let i=0;i<42;i++) {
+        home.step(.02)
+        const u = fridgeHinge.x - .871*Math.cos(hinge.rotation.y)
+        const v = fridgeHinge.z + .871*Math.sin(hinge.rotation.y)
+        const q = at(u,v)
+        expect(walkable(q.x,q.y)).toBeFalse()
+    }
+    expect(hinge.rotation.y).toBeCloseTo(1.5)
+    expect(home.nearby(view)[0].label).toBe('close fridge')
+    expect(home.step(.02).moving).toBeFalse()
+    state.softLights = true
+    open.run()
+    expect(home.step(.01).fridgeLight).toBe(0)
+    expect(hinge.rotation.y).toBe(0)
 })
 
 test('solid furniture, lift bay, bikes and server cabinet all block the camera', () => {

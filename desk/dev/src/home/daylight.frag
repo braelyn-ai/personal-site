@@ -2,7 +2,7 @@ varying vec3 world, point, face, paint;
 varying vec2 surface;
 uniform sampler2D grain, sunlight, atlas, contact;
 uniform mat4 toSun;
-uniform float time, spin, lightSize, lock, height;
+uniform float time, spin, lightSize, lock, height, fridgeLight;
 uniform vec3 sunDirection;
 const vec3 warmth=vec3(1.,.51,.19);
 const vec3 skylight=vec3(.69,.85,1.04);
@@ -141,11 +141,13 @@ void main(){
         vec4 mark=texture2D(atlas,surface);
         if(mark.a<.39)discard;
         col*=mark.rgb;
+        #ifndef DETAIL
         // The small return sign has a diffuser lit from behind.
         if(surface.x<.18 && surface.y>.906) {
             gl_FragColor=vec4(col*2.7,1.);
             return;
         }
+        #endif
         ao=1.; kind=0;
     #endif
     vec2 uv=abs(n.y)>.68?p.xz:(abs(n.x)>.68?p.zy:p.xy);
@@ -260,6 +262,8 @@ void main(){
         ambient+=warmth*1.06*pool(counter*vec3(.12,1.,1.),.62);
         vec3 island=p-vec3(-4.495,1.97,-15.35);
         ambient+=warmth*1.31*pool(island*vec3(.44,.81,1.),.78);
+        vec3 fridge=p-vec3(-1.419,1.081,-17.29);
+        ambient+=fridgeLight*vec3(1.37,1.48,1.57)*pool(fridge*vec3(1.28,.46,1.),.7);
     }
     ambient+=warmth*.36*pool(p-vec3(-8.14,2.12,-4.),1.81);
     ambient+=warmth*.86*pool(p-vec3(-5.62,1.51,-1.702),1.01);

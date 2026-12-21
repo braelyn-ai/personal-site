@@ -164,6 +164,7 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
     for (const name of ['FC_Solid','FC_Print','FC_Glass','LeftEye_Solid','RightEye_Solid',
         'LiftArms_Solid','Posts_Solid','LiftPanel_Solid','SuperDuke_Solid','MT10_Solid','LockLever_Solid',
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
+        'ColdStore_Solid','Cheese_Solid','Cheese_Detail','Cheese_Glass','FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass',
         'BedroomDoor_Solid','Loft_Glass','Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
         const node = house.nodes.find(n => n.name === name)
         const primitive = house.meshes[node.mesh].primitives[0]

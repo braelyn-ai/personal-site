@@ -1,5 +1,6 @@
 """Warm working kitchen behind the loading door."""
 from mesh import *
+from cheese import refrigerator
 from plants import herbs, trailing, paradise
 
 oyster, porcelain, pine, sage = 0xdcd1bb, 0xf2eee3, 0x254942, 0x6a8566
@@ -28,31 +29,33 @@ def bowl(x,y,z,r,paint):
 
 def counter():
     # Dark rails between lacquer fronts and the pale stone top.
-    box(-4.572,.406,-17.731,6.212,.798,.594,ink)
-    box(-4.572,.874,-17.711,6.337,.065,.713,oyster,TERRAZZO,.011)
-    for i in range(10):
-        x = -7.376+i*.623
+    box(-4.785,.406,-17.731,5.786,.798,.594,ink)
+    box(-4.812,.874,-17.711,5.857,.065,.713,oyster,TERRAZZO,.011)
+    for i in range(9):
+        x = -7.376+i*.623+(.095 if i==8 else 0)
         if i in (4,5): continue
-        count = 3 if i in (0,1,6,9) else 1
+        count = 3 if i in (0,1,6,8) else 1
         for j in range(count):
             h=.734/count
             y=.098+h*(j+.5)
-            box(x,y,-17.416,.613,h-.009,.061,pine,PAINT,.009)
+            box(x,y,-17.416,.803 if i==8 else .613,h-.009,.061,pine,PAINT,.009)
             tube((x-.139,y+h*.5-.056,-17.356),(x+.139,y+h*.5-.056,-17.356),.009,brass,CHROME)
             for s in (-1,1):
                 tube((x+s*.111,y+h*.5-.056,-17.385),(x+s*.111,y+h*.5-.056,-17.356),.007,brass,CHROME)
-    box(-4.544,1.66,-18.032,6.341,1.681,.087,0x94b19a,ZELLIGE)
+    box(-4.804,1.66,-18.032,5.821,1.681,.087,0x94b19a,ZELLIGE)
     for s in (-1,1):
         # High open oak shelves with concealed work lights.
-        x = -4.571+s*1.953
+        x = -6.524 if s<0 else -2.874
+        span = 2.447 if s<0 else 1.957
+        bracket = span*.36
         for y in (1.711,2.218):
-            box(x,y,-17.822,2.447,.05,.35,oak,TIMBER,.009)
-            box(x,y-.028,-17.719,2.324,.007,.018,0xffd294,BULB)
+            box(x,y,-17.822,span,.05,.35,oak,TIMBER,.009)
+            box(x,y-.028,-17.719,span-.123,.007,.018,0xffd294,BULB)
             for sign in (-1,1):
-                box(x+sign*.88,y-.039,-17.845,.029,.03,.325,brass,CHROME)
-                box(x+sign*.88,y+.054,-17.961,.029,.21,.03,brass,CHROME)
-        with group(None,(x+s*.94,1.736,-17.81)): herbs(.419,clay)
-        trailing((x-s*.92,2.245,-17.706),.624,.13,milk)
+                box(x+sign*bracket,y-.039,-17.845,.029,.03,.325,brass,CHROME)
+                box(x+sign*bracket,y+.054,-17.961,.029,.21,.03,brass,CHROME)
+        with group(None,(x+s*(bracket+.056),1.736,-17.81)): herbs(.419,clay)
+        trailing((x-s*(bracket+.028),2.245,-17.706),.624,.13,milk)
         for j in range(7):
             carafe(x-.49+.158*j,2.245,-17.826,uniform(.183,.355),choose((jade,brass,pine,clay,graphite)))
         for j in range(4):
@@ -68,18 +71,8 @@ def counter():
             box((i-10.5)*.062,1.313,.399,.051,2.363,.062,0xa97048,TIMBER,.005)
         for x in (-.063,.063):
             tube((x,.824,.457),(x,1.527,.457),.011,brass,CHROME)
-    with group(None,(-1.419,0,-17.615)):
-        box(0,.996,0,.895,1.947,.786,graphite,STEEL,.061)
-        for y,h in ((.398,.691),(1.344,1.193)):
-            box(0,y,.384,.91,h,.27,0xd1d2b4,PAINT,.063)
-            tube((-.383,y-.067,.547),(-.107,y-.067,.547),.016,alloy,CHROME)
-            for x in (-.357,-.132):
-                tube((x,y-.067,.505),(x,y-.067,.56),.018,alloy,CHROME)
-        for x,y,a,p in ((.156,1.529,.139,milk),(-.241,1.152,-.17,butter),(.268,1.263,-.12,milk)):
-            with group(None,(x,y,.525),roll=a):
-                box(0,0,0,.133,.163,.004,p)
-                box(0,.011,.003,.114,.111,.003,choose((pine,sage,tomato)))
-                tube((0,.074,0),(0,.074,.018),.019,choose((red,jade,ink)),PAINT)
+    with group('ColdStore',(-1.419,0,-17.615)):
+        refrigerator()
         with group(None,(0,1.967,-.045)): paradise(.977,copper)
 
 

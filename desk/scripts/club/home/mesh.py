@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 # Match the finish numbers in dev/src/home/daylight.frag.
 MATTE, STEEL, CHROME, TIMBER, SLAB, BRICK, STUCCO, PAINT, RUBBER, FABRIC, LEAF, BULB, LED, RECORD, DISC, LAMP, TILE, GLAZE = range(18)
 TERRAZZO, ZELLIGE, WEAVE, PEGBOARD, MURAL = 18, 19, 20, 21, 22
-VISOR, GLASS, SKY, PRINT = 23, 24, 25, 26
+VISOR, GLASS, SKY, PRINT, DETAIL = 23, 24, 25, 26, 27
 ink, tyre, iron, graphite, steel, alloy, bright = 0x141619, 0x232327, 0x333333, 0x454448, 0x717275, 0xb9b8b2, 0xe7e2db
 ash, oak, walnut, brass, leather, clay = 0xca945d, 0xaf7342, 0x7d4426, 0xc8924f, 0xaf592e, 0xbd522f
 milk, paper, amber, red, blue = 0xf3e7d4, 0xfff8eb, 0xffca70, 0xb32e1b, 0x0052aa
@@ -44,7 +44,7 @@ def group(name=None, p=origin, yaw=0, tilt=0, roll=0):
 
 def mesh(points, faces, color, kind=MATTE, smooth=False, uv=None, normals=None):
     label, transform = frames[-1]
-    material = {GLASS: 'Glass', SKY: 'Exterior', PRINT: 'Print'}.get(kind, 'Solid')
+    material = {GLASS: 'Glass', SKY: 'Exterior', PRINT: 'Print', DETAIL: 'Detail'}.get(kind, 'Solid')
     verts, polys, props = batch[label, material]
     base = len(verts)
     for p in points:
@@ -164,11 +164,11 @@ def panel(x, y, z, w, h, color, kind=MATTE, nx=1, ny=1):
     strip([[(x+(i/nx-.5)*w, y+(j/ny-.5)*h, z) for i in range(nx+1)] for j in range(ny+1)], color, kind)
 
 
-def placard(p, w, h, region, yaw=0, tilt=0, roll=0, color=0xffffff):
+def placard(p, w, h, region, yaw=0, tilt=0, roll=0, color=0xffffff, kind=PRINT):
     with group(None, p, yaw, tilt, roll):
         a, b, c, d = region
         mesh([(-w/2, -h/2, 0), (w/2, -h/2, 0), (w/2, h/2, 0), (-w/2, h/2, 0)],
-             [(0, 1, 2, 3)], color, PRINT, uv=[(a,b+d), (a+c,b+d), (a+c,b), (a,b)])
+             [(0, 1, 2, 3)], color, kind, uv=[(a,b+d), (a+c,b+d), (a+c,b), (a,b)])
 
 
 def tint(rgb, strength):
@@ -219,7 +219,7 @@ def finish_scene(bake, destination):
         return V((0,0,.91)) if name in ('FC','LiftArms','LeftEye','RightEye') else origin
     points, faces = [], []
     for (name, material), (verts, polys, props) in batch.items():
-        if material != 'Solid' or name.startswith(('Outside', 'PalmCanopy')):
+        if material != 'Solid' or name.startswith(('Outside', 'PalmCanopy', 'FridgeDoor')):
             continue
         base = len(points)
         faces.extend(tuple(base+v for v in face) for face in polys)
@@ -260,7 +260,7 @@ def finish_scene(bake, destination):
             face.use_smooth = smooth
             n = face.normal
             col = tuple(((rgb >> shift & 255) / 255)**2.2 for shift in (16,8,0))
-            trace = tree is not None and surface == 'Solid' and kind not in (BULB, LED, LAMP, RECORD) and not label.startswith('Outside') and label != 'Slab'
+            trace = tree is not None and surface == 'Solid' and kind not in (BULB, LED, LAMP, RECORD) and not label.startswith(('Outside','FridgeDoor')) and label != 'Slab'
             for index, j in enumerate(face.loop_indices):
                 vi = geom.loops[j].vertex_index
                 shade = 1.
@@ -282,7 +282,7 @@ def finish_scene(bake, destination):
                 colors.data[j].color = (*col, 1.)
                 if coords:
                     u, v = coords[index]
-                    uv.data[j].uv = (u/2048, 1.-v/2048)
+                    uv.data[j].uv = (u/2048, 1.-v/(1536 if kind == DETAIL else 2048))
                 else:
                     uv.data[j].uv = ((kind+.5)/32, 1.-shade)
                 normals.append(custom[index] if custom else (0.,0.,0.))

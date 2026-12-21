@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { AppState } from '../types'
-import { across, bay, depth, entrance } from './plan'
+import { across, bay, depth, entrance, fridgeHinge } from './plan'
 
 type Action = { label: string, run(): void }
 
@@ -20,8 +20,10 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     lever.position.set(-7.872,4.631,-12.673)
     const platter = new T.Group()
     platter.position.set(-8.884,.833,-2.931)
+    const door = new T.Group()
+    door.position.set(fridgeHinge.x,0,fridgeHinge.z)
 
-    let lift = carriage.position.y, wink = 0, lock = 0
+    let lift = carriage.position.y, wink = 0, lock = 0, opened = false, swing = 0
     const targets: T.Mesh[] = []
     const actions = new Map<T.Object3D,Action>()
     let contextTime = 0
@@ -63,6 +65,13 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             click(452,.09,.16)
         },
     }
+    const fridge = {
+        get label() { return opened ? 'close fridge' : 'open fridge' },
+        run() {
+            opened = !opened
+            click(opened ? 278 : 132,.137)
+        },
+    }
     const sleeve = {
         label: 'Moon Palace · TeeBee & Noisia',
         run: () => state.vinyl?.moonPalace(),
@@ -98,12 +107,14 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'RightEye') lids[1].pivot.attach(child)
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
+            if (name === 'FridgeDoor') door.attach(child)
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.pivot.attach(child)
             const action = ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
                 ['Turntable','Platter'].includes(name) ? player :
+                ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
                 name === 'MoonPalace' ? sleeve : helmet?.action
             if (action) {
                 actions.set(child,action)
@@ -114,12 +125,13 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             pivot.rotation.x = pitch
             carriage.add(pivot)
         }
-        scene.add(carriage,lever,platter)
+        scene.add(carriage,lever,platter,door)
     }
 
-    function nearby(position: T.Vector3) {
+    function nearby(position: T.Vector3): Action[] {
         if (state.helmet) return []
         const x = across(position.z), z = depth(position.x)
+        if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
         if (z < -9 && z > -12.98 && x > -2.35 && x < 4.42) return helmets.map(h => h.action)
         if (x < -5.15 && z > -5.4) return [player,sleeve]
@@ -144,6 +156,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             return value + Math.sign(target-value)*dt*speed
         }
         carriage.position.y = ease(carriage.position.y,lift,.478)
+        swing = ease(swing,opened ? 1 : 0,1.52)
+        door.rotation.y = 1.5 * T.MathUtils.smoothstep(swing,0,1)
         for (const h of helmets) {
             const turn = h.pivot.rotation
             if (!state.helmet && turn.y !== 0) {
@@ -161,7 +175,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (state.vinyl?.spinning && !state.softLights) {
             platter.rotation.y = (platter.rotation.y - dt*Math.PI/ .9) % (2*Math.PI)
         }
-        return { moving, spin: platter.rotation.y, lock: lock > 0 ? 1 : 0, height: carriage.position.y }
+        return { moving, spin: platter.rotation.y, lock: lock > 0 ? 1 : 0, height: carriage.position.y,
+            fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }
     return { mount, nearby, hit, step }
 }

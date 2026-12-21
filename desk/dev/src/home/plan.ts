@@ -6,6 +6,7 @@ export const entrance = { x: -74, z: 79, floor: -27, units: 8 }
 export const across = (z: number) => (entrance.z - z) / entrance.units
 export const depth = (x: number) => (x - entrance.x) / entrance.units
 export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
+export const fridgeHinge = { x: -.989, z: -17.214 }
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
 const landing = 3.52
 
@@ -44,7 +45,9 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (v <= -12.61 && v >= -13.46 && (u < -6.54 || u > -1.96)) return false
     if (v < -13.46) {
         if (u < -8.97 || u > -1.18 || v < -17.07) return false
-        if (u < -7.51 && v < -16.93 || u > -2.13 && v < -16.77) return false
+        if (u < -7.51 && v < -16.93) return false
+        // Keep the entire door swing clear, even if it is opened mid-step.
+        if (Math.hypot(u-fridgeHinge.x,v-fridgeHinge.z)<1.17) return false
         if (u < -7.89 && v > -14.49) return false
         return !(u > -6.41 && u < -2.58 && v > -16.21 && v < -14.13)
     }

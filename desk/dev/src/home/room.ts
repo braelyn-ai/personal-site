@@ -7,6 +7,7 @@ import { entrance } from './plan'
 import { listener } from '../sound'
 import { mechanisms } from './mechanisms'
 import { graphics } from './graphics'
+import { details } from './details'
 import warehouseUrl from '../club/assets/warehouse.glb?url'
 import contactUrl from '../club/assets/footprint.png?url'
 
@@ -24,15 +25,17 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 },
-        spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 },
+        spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 },
     }
+    const decals = { value: null as T.Texture | null }
     const surfaces = new Map<string,T.ShaderMaterial>()
     function finish(kind: string) {
         let surface = surfaces.get(kind)
         if (!surface) {
             surface = new T.ShaderMaterial({
-                name: kind, uniforms, vertexShader, fragmentShader, vertexColors: true,
-                defines: { [kind.toUpperCase()]: 1 },
+                name: kind, vertexShader, fragmentShader, vertexColors: true,
+                uniforms: kind === 'Detail' ? { ...uniforms, atlas: decals } : uniforms,
+                defines: kind === 'Detail' ? { PRINT: 1, DETAIL: 1 } : { [kind.toUpperCase()]: 1 },
                 side: T.DoubleSide, transparent: kind === 'Glass', depthWrite: kind !== 'Glass', forceSinglePass: true,
             })
             surfaces.set(kind, surface)
@@ -83,6 +86,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
                 loader.loadAsync(warehouseUrl), graphics(), new T.TextureLoader().loadAsync(contactUrl),
             ])
             uniforms.atlas.value = sheet
+            decals.value = details()
             uniforms.contact.value = contact
             scene.traverse(child => {
                 if (!(child instanceof T.Mesh)) return
@@ -109,11 +113,12 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         building.visible = active && state.warehouseReady && camera.position.x < -61
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
-        const { moving, spin, lock, height } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
+        const { moving, spin, lock, height, fridgeLight } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
         frame = time
         uniforms.spin.value = spin
         uniforms.lock.value = lock
         uniforms.height.value = height
+        uniforms.fridgeLight.value = fridgeLight
         dirty ||= moving
         if (dirty && (!moving || time-shadowTime > .12)) {
             traceSun()
