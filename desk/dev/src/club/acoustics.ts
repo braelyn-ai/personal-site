@@ -1,5 +1,5 @@
 import { MathUtils } from 'three'
-import { podiumHeight } from './path'
+import { frontMix, podiumHeight } from './path'
 
 // Hard panning can sum both stereo channels on one side. Leave room
 // for that sum and the wet return without limiting the direct feed.
@@ -9,7 +9,10 @@ export const hallLevel = .38
 // behind the wall there is no direct line of sight to the horns.
 export function roomMix(x: number, z: number, height = -14) {
     // The closed entrance on the upper gallery is directly over the podium.
-    const direct = height<0 && z>=25 && z<41 ? MathUtils.smoothstep(podiumHeight(x,z),0,5) : 0
+    // At the front, leave the signal path through the mixer intact when
+    // the camera rises to inspect the filter and lighting controls.
+    const direct = z>80 ? frontMix(x,z)*MathUtils.smoothstep(-height,6,11) :
+        height<0 && z>=25 && z<41 ? MathUtils.smoothstep(podiumHeight(x,z),0,5) : 0
     const throughWall = MathUtils.smootherstep(z,104,126)
     return { direct, throughWall, hall: Math.max(0, 1-direct-throughWall) }
 }

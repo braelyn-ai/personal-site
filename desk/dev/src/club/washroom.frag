@@ -1,6 +1,7 @@
 varying vec3 world, face, paint;
 uniform int finish;
 uniform sampler2D grain;
+uniform sampler2D signature;
 uniform float time,kick;
 const vec3 green=vec3(.55,.91,.89), red=vec3(1.,.026,.004);
 float noiseAt(vec2 x){return texture2D(grain,x/256.).r;}
@@ -50,6 +51,12 @@ void main(){
         float grime=1.-smoothstep(-27.,-19.,p.y);
         float flush=smoothstep(.0,.11,shade);
         c*=mix(vec3(.32,.23,.17),vec3(.95),smoothstep(.19,.59,stain+.15*leak))*mix(.56,1.,flush);
+        // A second pass with the marker, above the left end of the trough.
+        if(abs(world.z-120.12)<.04 && n.z>.9) {
+            vec2 at=mat2(.997,.074,-.074,.997)*(world.xy-vec2(-7.6,-14.1));
+            float ink=texture2D(signature,.5+at/vec2(4.87,5.13)).a;
+            c*=1.-ink*(.73+.24*grit)*(.71+.29*grout);
+        }
         if(n.y>.9){
             r.xz+=.18*vec2(grit-.5,leak-.5);
             c+=green*.099*reflection(r,tube,5.,.53)*wet;

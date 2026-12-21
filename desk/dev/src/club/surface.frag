@@ -1,6 +1,7 @@
 // Vertex colour carries the paint and Blender contact bake. All moving
 // fixtures share a few analytical light fields rather than WebGL lights.
 uniform sampler2D grain;
+uniform sampler2D signature;
 uniform float time, kick;
 uniform vec3 cue;
 uniform int finish;
@@ -84,6 +85,12 @@ void main(){
             c *= (.49+.51*joint)*(.4+.6*tie)*(.62+.52*runoff+grit*.14);
             c *= mix(vec3(.39,.31,.265),vec3(1.),smoothstep(.23,.52,stain));
             c *= (1.-.48*drip)*(1.-.64*soot);
+            // Front of the concrete pier at the foot of the east flight.
+            if(abs(world.z-46.1)<.05 && n.z<-.9) {
+                vec2 at = vec2(33.-world.x,world.y+14.3)/vec2(2.78,2.96);
+                float ink = texture2D(signature,.5+at).a;
+                c *= 1.-ink*(.77+.22*grit);
+            }
         } else {
             // Trowel streaks, expansion joints and broken planar reflections.
             vec2 tile = abs(fract(uv/8.)-.5);

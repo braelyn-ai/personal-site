@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { Matrix4, Vector3 } from 'three'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
-import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
+import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/choreography'
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
@@ -56,12 +56,41 @@ test('front rows move harder and keep some quiet dancers between them', () => {
     expect(crowdLayout().filter(p=>p.role==='corner')).toHaveLength(2)
 })
 
-test('elbows and wrists stay continuous while the hands travel overhead', () => {
+test('every clubgoer changes steps, including the back row, on staggered phrases', () => {
+    const floor = crowdLayout().filter(p => p.role==='floor')
+    const signs = new Set<number>()
+    const { pose, data } = choreographer(1)
+    for (const dancer of floor) {
+        const moves = new Set<number>()
+        let travel=0, min=Infinity, max=-Infinity
+        let first = 0
+        for(let beat=-4;beat<116;beat++) {
+            const { from, to, mix } = phrase(dancer,beat)
+            moves.add(from)
+            if (mix>0 && !first && beat>0) first=beat
+            if (mix>0) expect(phrase(dancer,beat+1).from).toBe(to)
+            for (let frame=0;frame<8;frame++) {
+                pose(0,dancer,beat+frame/8)
+                const y = point(data,0,'hips',0,7.36,0).y
+                min=Math.min(min,y)
+                max=Math.max(max,y)
+                if (beat<36) travel+=point(data,0,'bootR',1.04,.85,0).y-.85
+            }
+        }
+        signs.add(first)
+        expect(moves.size).toBeGreaterThanOrEqual(4)
+        expect(travel).toBeGreaterThan(.1)
+        expect(max-min).toBeGreaterThan(.2)
+    }
+    expect(signs.size).toBeGreaterThan(4)
+})
+
+test('elbows and wrists stay continuous through all six phrases', () => {
     const people = crowdLayout()
     const { pose,data } = choreographer(people.length)
     const previous = new Float32Array(data.length)
     let largest = 0
-    for (let frame=0;frame<=16*24;frame++) {
+    for (let frame=0;frame<=144*24;frame++) {
         people.forEach((person,i)=>pose(i,person,frame/24))
         if (frame) for (let i=0;i<data.length;i+=12) {
             const bone = (i/12)%joints.length
@@ -92,6 +121,25 @@ test('the podium hears the unfiltered feed and both bathroom entrances lose treb
         }
         expect(last).toBe(1)
     }
+})
+
+test('the front centre has the full feed at ear height and fades sideways to the stacks', () => {
+    for (const z of [85,90,92.25,95]) {
+        expect(roomMix(0,z,-14)).toEqual({ direct:1, throughWall:0, hall:0 })
+    }
+    for (const sign of [-1,1]) {
+        let last = 1
+        for (let x=0; x<8; x+=.0625) {
+            const { direct, hall } = roomMix(x*sign,92.25,-14)
+            expect(direct+hall).toBeCloseTo(1)
+            expect(direct).toBeLessThanOrEqual(last)
+            expect(last-direct).toBeLessThan(.05)
+            last=direct
+        }
+        expect(last).toBe(0)
+    }
+    expect(roomMix(0,94.2,-4.5).direct).toBe(0) // Leaning over the mixer.
+    expect(roomMix(0,78,-14).direct).toBe(0)
 })
 
 test('the pose atlas keeps knees joined, one boot down and the DJ above the deck', () => {

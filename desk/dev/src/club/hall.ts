@@ -15,7 +15,7 @@ import beams from './beams.glsl?raw'
 import { dust } from './dust'
 import { deckLabels } from './decks'
 import { addPosters } from './posters'
-import { flyposting } from './flyposting'
+import { flyposting, signature } from './flyposting'
 import { sightlines } from './sightlines'
 
 const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn']
@@ -50,6 +50,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const labels = deckLabels(room, state)
     const uniforms = {
         grain: { value: noise() },
+        signature: { value: signature() },
         blockers: { value: shadows.texture },
         ...rig.uniforms,
         time: { value: 0 }, kick: { value: 0 },

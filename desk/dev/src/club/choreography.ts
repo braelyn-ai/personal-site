@@ -1,4 +1,4 @@
-import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
+import { Euler, MathUtils, Matrix4, Quaternion, Vector3, Vector4 } from 'three'
 
 const V = Vector3
 const { sin, cos, PI } = Math
@@ -34,13 +34,13 @@ export function crowdLayout(): Dancer[] {
         if (people.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 4.65 ** 2)) continue
         const front = 1-smoothstep(Math.hypot(x*.64,100-z),11,59)
         const taste = random()
-        const quiet = .55-.49*front
+        const quiet = .355-.31*front
         const style = taste<quiet ? (taste < quiet*.53 ? 0 : 6) : 1+Math.floor((taste-quiet)/(1-quiet)*5)
         const yaw = Math.atan2(-x, 102 - z) + (random() - .5) * 1.43 + (i % 7 === 0 ? 1.7 : 0)
         people.push({
             x, z, yaw, style, role: 'floor', outfit: Math.floor(random() * 8),
             size: .93 + .136 * random(), breadth: .86 + random() * .25,
-            phase: random() * 16, energy: .34 + .6*front + random()*.27, tint: random(),
+            phase: random() * 16, energy: .58 + .58*front + random()*.2, tint: random(),
         })
     }
     people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
@@ -48,6 +48,29 @@ export function crowdLayout(): Dancer[] {
     people.push({ x: 0, z: 104.25, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
     people.push({ x: 0, z: 0, yaw: 0, size: 1, breadth: 1, style: 2, phase: 2, tint: .7, energy: 1, outfit: 1, role: 'visitor' })
     return people
+}
+
+// Each dancer comes back to a favourite move. A rocker will occasionally
+// shuffle, a stomper will join a hands-up response, and the back row gets
+// a breather between bursts of footwork. Never change steps in mid-air.
+const phrases = [
+    [0,1,6,2,0,5], [1,2,1,5,6,3], [2,3,4,2,5,1], [3,2,5,3,1,4],
+    [4,2,3,4,5,2], [5,4,1,5,2,3], [6,5,0,1,6,2],
+]
+
+export function phrase(dancer: Dancer, beats: number) {
+    const { role, phase, style, tint } = dancer
+    if (role !== 'floor') return { from: style, to: style, mix: 0 }
+    const pattern = phrases[style]
+    const length = 12 + 4*(Math.floor(phase*7)%4)
+    const count = beats + 4*Math.floor(tint*length/4)
+    const index = Math.floor(count/length)
+    const k = index*(tint>.5 ? 1 : -1)
+    const mod = (i: number) => pattern[(i%pattern.length + pattern.length)%pattern.length]
+    return {
+        from: mod(k), to: mod(k+(tint>.5 ? 1 : -1)),
+        mix: smoothstep(count-index*length,length-2,length),
+    }
 }
 
 // The pose texture contains affine matrices in three RGBA texels per bone.
@@ -80,6 +103,7 @@ export function choreographer(count: number) {
     const offset = new V(), axis = new V(), forward = new V(), rest = new V(), target = new V()
     const q = new Quaternion(), euler = new Euler()
     const radial = new V(), reach = new V(), aim = new V(), upperArm = new V()
+    const first = new Vector4(), second = new Vector4()
     const swing = new Quaternion()
     let row = 0
     function joint(index: number, anchor: Vector3, to: Vector3, orientation: Quaternion) {
@@ -142,10 +166,12 @@ export function choreographer(count: number) {
 
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0) {
         row = index
-        const { style, energy, phase, role } = dancer
+        const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
-        const nod = style===0 || style===6
-        const stomp = style===4, shuffle = style===5, drive = style===2
+        const { from, to, mix } = phrase(dancer,beats)
+        const amount = (n: number) => (from===n ? 1-mix : 0)+(to===n ? mix : 0)
+        const nod = amount(0)+amount(6)
+        const stomp = amount(4), shuffle = amount(5), drive = amount(2)
         // Phrase starts vary by whole beats. Slightly anticipating or
         // sitting behind the kick keeps neighbours from moving in unison.
         const count = beats + Math.round(phase) + .086*sin(phase*34)
@@ -154,14 +180,14 @@ export function choreographer(count: number) {
         const dip = .5+.5*cos(2*step-.55)
         const bounce = dip*(.75+.25*dip)
         const sway = cos(step-.42)
-        const push = energy*(.84+.16*reply)*(nod ? .62 : 1)
-        const turn = push*((drive ? .32 : .18)*sin(step+.64)+.16*sin(long))
-        const lift = .17+(stomp ? .76 : nod ? .24 : .49)*push*bounce
-        const lean = dj ? .28+.14*sin(long) : .064+push*((stomp ? .3 : .14)*bounce+.078*cos(long))
+        const push = energy*(.84+.16*reply)*(1-nod*(dj||waiting ? .38 : .18))
+        const turn = push*((.18+.14*drive)*sin(step+.64)+.16*sin(long))
+        const lift = .17+(.49+.27*stomp-(dj||waiting ? .25 : .119)*nod)*push*bounce
+        const lean = dj ? .28+.14*sin(long) : .064+push*((.14+.16*stomp)*bounce+.078*cos(long))
         const beatInBar = (beats+phase)%16
         const raise = smoothstep(beatInBar,2.4,4.7)*(1-smoothstep(beatInBar,6.6,8.7))
         const sniff = smoothstep(beatInBar,5.63,6.12)*(1-smoothstep(beatInBar,6.21,6.78))
-        pivot.set(dj ? .56*sin(long) : (shuffle ? .54 : .4)*sway*push,7.36-lift,-.17+.13*cos(step+.4))
+        pivot.set(dj ? .56*sin(long) : (.4+.14*shuffle)*sway*push,7.36-lift,-.17+.13*cos(step+.4))
         if (player) pivot.set(-.52*sin(PI*beats-.29)*dance,7.36-lift*dance,-1.13)
         if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
         joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038,turn*.6,-.062*sway*push)))
@@ -171,7 +197,7 @@ export function choreographer(count: number) {
         } else {
             // The sternum follows the knees, shoulders counter-rotate the
             // hips. Head nods hit a fraction after the shoulders.
-            rotate(1,0,waist,lean,-turn*.74,(shuffle ? .18 : .103)*push*sin(step+.75))
+            rotate(1,0,waist,player ? .01+lean*.19 : lean,-turn*.74,(.103+.077*shuffle)*push*sin(step+.75))
             rotate(2,1,neck,lean+(.09+.16*push)*cos(2*step-1.11)+(dj ? .46 : .013),
                 .39*sin(long*.5)-turn,.078*sin(step+.14)*push)
         }
@@ -181,14 +207,14 @@ export function choreographer(count: number) {
             // One boot stays planted for the whole weight transfer. Only
             // the unloaded foot can swing, and it lands before the kick.
             const foot = smoothstep(-s*sin(step+.09),.045,1)
-            const weight = foot*push*(nod || waiting || dj ? 0 : 1)
-            const cross = shuffle ? .78*sin(long) : .26
-            const stride = shuffle ? 1.04*cos(long+side)-.48*cos(step) :
-                stomp ? .91-.58*s*cos(step) : drive ? .74*cos(long)-.36*s*cos(step) : .38
+            const weight = foot*push*(1-nod)
+            const cross = .26+shuffle*(.78*sin(long)-.26)
+            const stride = .38+shuffle*(1.04*cos(long+side)-.48*cos(step)-.38)
+                +stomp*(.53-.58*s*cos(step))+drive*(.74*cos(long)-.36*s*cos(step)-.38)
             start.copy(hip).applyMatrix4(matrices[0])
-            goal.set(ankle.x+s*weight*cross,ankle.y+weight*(stomp ? .69 : shuffle ? .54 : .32),stride*weight)
+            goal.set(ankle.x+s*weight*cross,ankle.y+weight*(.32+.37*stomp+.22*shuffle),stride*weight)
             reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn,0,1)
-            joint(at+2,ankle,goal,q.setFromEuler(euler.set((shuffle ? .26 : .147)*weight,s*.12+.21*weight,0)))
+            joint(at+2,ankle,goal,q.setFromEuler(euler.set((.147+.113*shuffle)*weight,s*.12+.21*weight,0)))
             if (waiting) {
                 start.copy(shoulder).applyMatrix4(matrices[1])
                 if (side===0) {
@@ -251,46 +277,35 @@ export function choreographer(count: number) {
             const high = smoothstep(sin(long*.5+s*1.78),-.04,.78)*clearance
             const leading = .5+.5*s*sin(step+.94)
             const snap = leading*leading
-            let x = 1.89, y = 7.24, z = .8
-            let liftArm = 0
-            if (style===0) {
-                // A quiet nod. One hand at the belt, the other loose.
-                x=side ? 1.99 : 1.51
-                y=side ? 6.96 : 8.67
-                z=side ? .71+.24*sin(long) : 1.55
-            } else if (style===6) {
-                x=1.38+.22*sin(long)
-                y=9.41+.34*sin(long+s)
-                z=1.74+.12*sway
-            } else if (drive) {
-                // Two-step. Pump opposite the loaded leg, then send one
-                // arm up for the response in the second eight.
-                liftArm=.87*high*smoothstep(reply,-.53,.39)
-                x=1.26+.54*leading
-                y=9.03+1.47*snap-.38*bounce
-                z=2.19+.91*leading
-            } else if (stomp) {
-                // Downward chest accent, a cross-body drive and recoil.
-                x=1.72-1.13*snap
-                y=10.36-1.86*bounce+.28*sin(long)
-                z=2.19+1.25*snap
-                liftArm=.39*high
-            } else if (shuffle) {
-                x=1.94+.86*s*sin(step-.61)
-                y=8.78+1.45*leading+.47*sin(long)
-                z=2.19+.93*(1-leading)
-                liftArm=.48*high
-            } else if (style===3) {
-                x=1.49+.76*sin(long+s)
-                y=10.64+.62*sway
-                z=2.34+.42*leading
-                liftArm=(.37+.63*high)*clearance
-            } else {
-                x=1.8+.41*sin(long)
-                y=8.5+.76*s*sway
-                z=1.66+.78*leading
-                liftArm=.22*high
+            // Blend wrist goals, including the overhead response, before
+            // solving the elbows. Mixing bone matrices would shorten the arms.
+            function gesture(out: Vector4, style: number) {
+                switch (style) {
+                    case 0:
+                        // Planted nod, weight rolling from hip to hip.
+                        return side ? out.set(2.03,7.36+.45*sway,.91+.42*sin(long),0) :
+                            out.set(1.43+.33*sway,8.94+.37*sin(step-.46),1.81+.24*bounce,0)
+                    case 6:
+                        return out.set(1.38+.31*sin(long),9.47+.47*sin(long+s)+.48*leading,1.98+.43*s*sway,0)
+                    case 2:
+                        // Two-step. Pump opposite the loaded leg, then send
+                        // one arm up for the response in the second eight.
+                        return out.set(1.26+.54*leading,9.03+1.47*snap-.38*bounce,2.19+.91*leading,
+                            .87*high*smoothstep(reply,-.53,.39))
+                    case 4:
+                        // Downward chest accent, a cross-body drive and recoil.
+                        return out.set(1.72-1.13*snap,10.36-1.86*bounce+.28*sin(long),2.19+1.25*snap,.39*high)
+                    case 5:
+                        return out.set(1.94+.86*s*sin(step-.61),8.78+1.45*leading+.47*sin(long),2.19+.93*(1-leading),.48*high)
+                    case 3:
+                        return out.set(1.49+.76*sin(long+s),10.64+.62*sway,2.34+.42*leading,(.37+.63*high)*clearance)
+                    default:
+                        return out.set(1.8+.41*sin(long),8.5+.76*s*sway,1.66+.78*leading,.22*high)
+                }
             }
+            gesture(first,from)
+            if (mix>0) first.lerp(gesture(second,to),mix)
+            const { x, y, z, w:liftArm } = first
             const volume=Math.min(1,push*1.25)
             const overhead=liftArm*volume
             const shoulderRoll=.42*push*s*sin(step-.23)

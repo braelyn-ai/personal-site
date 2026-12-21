@@ -148,11 +148,11 @@ export async function fillFloor(
             let mesh: THREE.InstancedMesh
             if (role === 'visitor') {
                 const shot = state.trip?.shot
-                if ((!shot && (state.dance < .025 || !walk.onPodium)) || state.softLights) continue
+                if ((!shot && (state.dance < .025 || !walk.danceSpot || !walk.enabled)) || state.softLights) continue
                 mesh = visitor
                 clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
                 turn = Math.PI - walk.yaw
-                position.set(walk.position.x,-22,walk.position.y)
+                position.set(walk.position.x,walk.onPodium ? -22 : -27,walk.position.y)
                 if (shot) {
                     turn = Math.atan2(-camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10])
                     position.set(0,shot===1 ? -27 : -22,shot===1 ? 68 : 31)

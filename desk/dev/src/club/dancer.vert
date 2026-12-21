@@ -18,8 +18,15 @@ void main() {
     vec3 vertex=position, direction=normal;
 #ifdef VISITOR
     rest=position;
+    // The scan and the lofted forearm share one smooth cuff normal.
+    if (color.r>.51 && color.r-color.b>.15 && abs(position.x)>1.5 && position.y>6.51 && position.y<6.96) {
+        vec2 r=vec2(abs(position.x),position.z)-vec2(2.,.38)+vec2(.057,.124)*(position.y-6.52);
+        vec3 cuff=normalize(vec3(sign(position.x)*r.x,dot(vec2(.057,.124),r),r.y*.72));
+        float w=smoothstep(6.51,6.69,position.y)*(1.-smoothstep(6.8,6.96,position.y));
+        direction=normalize(mix(direction,cuff,w));
+    }
     // Let the fingertips close on the off-beat. The base of each finger,
-    // the thumb and all three rings stay on the unmodified hand.
+    // the thumb and the rings stay on the unmodified hand.
     float reach=5.56-position.y;
     if(reach>0. && (skinIndex.x==8.||skinIndex.x==14.)){
         float side=sign(position.x);

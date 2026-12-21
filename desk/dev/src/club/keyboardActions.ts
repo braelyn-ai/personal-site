@@ -34,7 +34,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             state.isFocusingOnNotepad ? 'posts' :
             state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
-            walk.onPodium ? 'dance' :
+            walk.onPodium ? 'dance' : walk.danceSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
             walk.onFloor && walk.position.y >= 58 && Math.abs(walk.position.x) < 20 && walk.direction.z > .5 ? 'floor' : 'off'
@@ -69,10 +69,9 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             add('stairs', () => walk.descend(Math.sign(walk.direction.x)))
         } else if (mode === 'platform') {
             add('rear steps', () => walk.toPodium())
-        } else if (mode === 'dance' && !walk.motion.matches) {
-            add('raise hands', () => walk.raiseHands())
-        } else if (mode === 'floor') {
-            add('DJ booth', () => { state.isFocusingOnBooth = true })
+        } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
+            if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
+            if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true })
         } else if (mode === 'decks') {
             const filter = add('toggle filter', () => { state.filterEngaged = !state.filterEngaged })
             const lights = add('next light show', () => cycleShow(state))

@@ -79,27 +79,79 @@ def fingers(anatomy, piece, s, tag, skin, weight, player):
     piece([blend_wrist(s,*p) for p in v],f,paint,weight)
 
 
+def hooked_chain(piece,bone):
+    # Unroll the oval wrist into link coordinates. u travels around the
+    # wrist, v towards the elbow. Both tips taper away from the silver spine.
+    def at(u,v,h):
+        a=2*pi*(u+.17)/10
+        y=6.89+.16*v+.012*sin(a)
+        return (1.982-.05*(y-6.89)+(.22+h)*cos(a), y,
+                .344-.12*(y-6.89)+(.258+h)*sin(a))
+    wire(piece,[at(i/6,.066,.002) for i in range(61)],.015,0x15141B,bone,8)
+    for k in range(10):
+        def edge(path,metal=silver):
+            wire(piece,[at(k+u,v,h) for u,v,h,_ in path],[r for _,_,_,r in path],metal,bone,8)
+        # A low, dark return threads through the neighbouring link.
+        edge([(-.27,-.03,.026,.008),(-.32,.06,.021,.011),(-.25,.148,.019,.011),
+              (.42,.16,.017,.011),(.72,.1,.02,.012),(.85,.01,.023,.009)],patina)
+        # Polished paired rails split around a swept-back thorn.
+        edge([(-.24,.006,.02,.007),(-.19,-.068,.036,.012),(.06,-.107,.046,.013),
+              (.51,-.14,.043,.012),(.74,-.104,.038,.012),(.91,-.016,.031,.011),
+              (1.02,.054,.023,.009)])
+        edge([(.016,-.097,.042,.008),(.22,-.16,.041,.016),(.33,-.286,.035,.017),
+              (.42,-.418,.03,.012),(.52,-.485,.029,.003)])
+        edge([(-.13,.089,.033,.009),(-.043,.012,.05,.011),(.23,-.025,.054,.011),
+              (.54,-.046,.05,.012),(.684,.009,.047,.014),(.745,.123,.048,.015),
+              (.727,.253,.043,.014),(.57,.423,.034,.007)])
+        # Chamfer a flared hook. The two scooped edges leave a visible
+        # opening under each link and give the stage lights a narrow rim.
+        profiles=[(.49,.50,.53),(.59,.392,.496),(.684,.205,.474),(.74,.041,.45),
+                  (.805,.029,.438),(.91,.172,.424),(1.05,.247,.397),
+                  (1.20,.289,.355),(1.31,.298,.314)]
+        vertices,faces=[],[]
+        bevel=[(0,.026),(.03,.041),(.15,.049),(.55,.051),(.89,.046),
+               (1,.037),(.97,.025),(.55,.021)]
+        for i,(u,low,high) in enumerate(profiles):
+            for j,(f,h) in enumerate(bevel):
+                vertices.append(at(k+u,low+(high-low)*f,h-.012*abs(u-.79)))
+                if i:
+                    a=(i-1)*8+j
+                    b=(i-1)*8+(j+1)%8
+                    faces.append((a,b,b+8,a+8))
+        end=len(vertices)
+        faces.extend([tuple(reversed(range(8))),tuple(range(end-8,end))])
+        piece(vertices,faces,silver,bone)
+
+
 def jewellery(piece,oval,s,tag):
     fore='forearm'+tag
     hand='hand'+tag
-    def rim(a):
-        return (s*(1.979+.231*cos(a)),6.87+.03*sin(a),.34+.272*sin(a))
-    if s>0:
-        wire(piece,loop(40,rim),.025,0x12101A,fore,9)
-        return
-    wire(piece,loop(48,rim),.011,patina,fore)
-    for k in range(-6,7):
-        oval(*rim(2*pi*k/16),.037,.037,.037,silver,fore,11)
-    # The hollow clasp lies against the pulse side.
-    wire(piece,loop(24,lambda a: (-1.747+.018*cos(2*a),6.87+.034*sin(a),.333+.096*cos(a))),
-         .021,silver,fore,9)
-
     def wrap(p,radius,point,metal=silver,tube=.011,count=24):
         u,v,w=p
         def at(a):
             run,h=point(a)
             return blend_wrist(s,u+radius*cos(a),v+run,w+radius*sin(a)+h)
         wire(piece,loop(count,at),tube,metal,hand)
+
+    if s>0:
+        hooked_chain(piece,fore)
+        # Left index band with a recessed centre and a pair of rolled edges.
+        for y,r,tone,d in [(-.019,.10,silver,.011),(0,.098,patina,.014),(.019,.10,silver,.011)]:
+            wrap((.391+.18*y,.917+y,-.106-.16*y),r,lambda a:(-.018*cos(a),0),tone,d,32)
+        # A narrower twisted band on the middle finger.
+        for side in (-1,1):
+            wrap((.175,.881,-.073),.106,lambda a:(side*.013*sin(4*a),side*.004*cos(4*a)),
+                 silver,.0105,40)
+        return
+
+    def rim(a):
+        return (s*(1.979+.231*cos(a)),6.87+.03*sin(a),.34+.272*sin(a))
+    wire(piece,loop(48,rim),.011,patina,fore)
+    for k in range(-6,7):
+        oval(*rim(2*pi*k/16),.037,.037,.037,silver,fore,11)
+    # The hollow clasp lies against the pulse side.
+    wire(piece,loop(24,lambda a: (-1.747+.018*cos(2*a),6.87+.034*sin(a),.333+.096*cos(a))),
+         .021,silver,fore,9)
 
     # Narrow wave on the ring finger.
     wrap((-.053,.886,-.063),.095,lambda a:(.017*sin(3*a),0),tube=.014)

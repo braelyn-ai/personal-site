@@ -1,5 +1,31 @@
 import * as THREE from 'three'
 
+// Broad marker strokes, traced in the order they overlap on the pole.
+// The shared mask modulates the actual concrete and tile under the lights.
+export function signature() {
+    const sheet = document.createElement('canvas')
+    sheet.width = sheet.height = 512
+    const c = sheet.getContext('2d')!
+    c.scale(512/810,512/850)
+    c.translate(25,23)
+    c.fillStyle = 'white'
+    for (const stroke of [
+        'M3 96 L31 94 Q50 83 92 77 C212 37 318 4 408 4 C534 -4 636 26 740 67 L739 87 Q616 39 473 57 L260 85 Q138 90 40 127 L5 133 Z',
+        'M17 126 Q65 129 62 291 L70 380 L82 425 L78 486 L84 632 Q190 655 240 742 Q195 696 94 678 L38 647 L26 629 L31 428 L25 376 L42 349 Q45 183 17 126',
+        'M123 204 L136 170 L182 150 L188 192 L200 213 L176 231 L134 237 L118 237 Z',
+        'M258 98 Q295 182 276 303 L279 350 Q376 338 496 324 T681 325 C596 317 359 379 301 416 Q225 382 244 283 Z',
+        'M645 58 Q647 72 665 85 L642 286 L632 302 Q600 293 645 58',
+        'M647 129 L733 151 Q712 154 696 178 L672 188 L660 171 Z',
+        'M744 82 Q759 209 746 408 L748 790 Q747 810 730 792 L727 432 Q733 316 733 220 Z',
+        'M267 472 Q286 495 391 477 C463 466 591 420 660 442 Q694 446 665 561 L646 731 L657 767 L612 768 L624 563 L653 461 Q542 469 323 547 L314 734 L257 747 Q312 605 267 472',
+        'M379 531 L481 537 Q505 579 494 698 L474 736 L470 601 L408 599 Q389 616 389 720 L359 725 Q388 614 379 531',
+        'M251 713 Q286 723 357 712 L580 698 L713 700 Q727 717 641 732 L630 754 Q422 765 253 798 Z',
+    ]) c.fill(new Path2D(stroke))
+    const texture = new THREE.CanvasTexture(sheet)
+    texture.anisotropy = 4
+    return texture
+}
+
 // One print sheet and one draw for the old enamel WC signs, ink tags,
 // scuffed stickers and small torn club flyers along the service aisles.
 export function flyposting(room: THREE.Group) {

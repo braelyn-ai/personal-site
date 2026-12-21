@@ -59,6 +59,10 @@ test('long steps cannot tunnel across the upper rail, stair sides, desk or pilla
     expect(floor.x).toBeGreaterThan(-30)
     move(floor, 0, 50)
     expect(floor.y).toBe(95)
+    const front = new Vector2(0,66)
+    move(front,0,40)
+    expect(front.y).toBeCloseTo(92)
+    expect(eyeHeight(0,front.y)).toBe(-14)
 })
 
 test('a visitor can get back up either flight on foot without a height jump', () => {

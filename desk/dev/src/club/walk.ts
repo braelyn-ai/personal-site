@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { AppState } from '../types'
-import { deskView, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium } from './path'
+import { deskView, eyeHeight, frontMix, move, podiumHeight, routeToFloor, routeToPodium } from './path'
 
 export function inspecting(s: AppState) {
     return s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
@@ -69,9 +69,10 @@ export class Walk {
     get downstairs() { return this.position.y >= 25 }
     get onFloor() { return this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
     get onPodium() { return this.onFloor && podiumHeight(this.position.x, this.position.y) === 5 }
+    get danceSpot() { return this.onPodium || (this.onFloor && frontMix(this.position.x,this.position.y) === 1) }
 
     raiseHands() {
-        if (!this.enabled || !this.onPodium || this.motion.matches || this.touring) return false
+        if (!this.enabled || !this.danceSpot || this.motion.matches || this.touring) return false
         this.accent = performance.now()
         return true
     }
@@ -106,7 +107,7 @@ export class Walk {
         this.atDesk = this.touring = false
         const sensitivity = (touch ? 2.45 : 1.8) / Math.max(300, Math.min(innerWidth, innerHeight))
         this.yaw -= dx * sensitivity
-        this.pitch = clamp(this.pitch + dy * sensitivity, -1.42, 1.4)
+        this.pitch = clamp(this.pitch + dy * sensitivity, -1.52, 1.4)
     }
 
     // Follow the same physical staircase as manual movement. Both sides work
@@ -245,15 +246,18 @@ export class Walk {
         const { x, y: z } = this.position
         this.eye.set(x, eyeHeight(x, z) + this.stride, z)
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
-        // Settle into a two-step when standing on the podium. Turning is
-        // independent of the rhythm. Walking away returns full control.
-        const active = this.onPodium && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        // Settle into a two-step at the front or on the rear platform.
+        // Turning is independent of the rhythm. Walking away stops the dance.
+        const active = this.danceSpot && this.enabled && !this.motion.matches && !this.touring && speed < .1
         const dance = this.state.dance = THREE.MathUtils.damp(this.state.dance, active ? 1 : 0, 5, dt)
         if (dance > .001) {
             const phase = this.state.beat * Math.PI
             const sway = .62 * Math.sin(phase - .29) * dance
-            this.eye.x += sway * Math.cos(this.yaw)
-            this.eye.z += sway * Math.sin(this.yaw)
+            // Pivot over the collarbone as the visitor looks down at their
+            // feet. Keep the listener fixed to the footprint during the lean.
+            const lean = 1.24 * dance * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
+            this.eye.x += sway * Math.cos(this.yaw) + lean * Math.sin(this.yaw)
+            this.eye.z += sway * Math.sin(this.yaw) - lean * Math.cos(this.yaw)
             this.eye.y -= (.36 + .33 * Math.cos(phase * 2) - this.handsUp*.22) * dance
             this.direction.y += Math.sin(phase * 2 - .35) * dance * .018
         }

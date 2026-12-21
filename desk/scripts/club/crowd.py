@@ -14,6 +14,7 @@ from mathutils import Vector
 
 sys.path.insert(0,str(Path(__file__).parent))
 import hands
+import outfit
 
 anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
 dest = Path(sys.argv[-1]).resolve()
@@ -150,7 +151,7 @@ def legs(s, tag):
         rings([(5.01,s*.85,.13,.698,.702),(5.32,s*.85,.11,.73,.77)],ink,thigh)
 
 
-def torso(visitor=False):
+def torso():
     def weight(p):
         return blend('hips','spine',(p[1]-7.8)/1.15)
     # A staggered waistband and dropped back on the jacket.
@@ -158,12 +159,6 @@ def torso(visitor=False):
            (7.83,0,-.018,1.42,.84),(8.23,0,0,1.29,.79)],pants,'hips',12)
     rings([(7.87,0,0,1.435,.89),(8.21,0,0,1.33,.84)],sole,'hips',12)
     box(0,8.04,.875,.48,.28,.09,alloy,'hips')
-    if visitor:
-        # Stop below the lens even when looking straight down at the boots.
-        rings([(7.91,0,0,1.386,.91),(8.4,0,0,1.31,.91),
-               (10.45,0,0,1.58,.89),(11.13,0,-.051,1.32,.61),
-               (11.46,0,-.066,.56,.53)],shirt,weight,18,True,.026)
-        return
     if idx in (0,3,7):
         oval(0,10.62,-.69,1.33,1.15,.62,charcoal,'spine',12)
         oval(0,11.42,-.57,1.23,.62,.65,shirt,'spine',10)
@@ -413,11 +408,9 @@ hands.keys(piece,box,cord)
 skinned_part('Keys')
 
 points,faces,groups,paints=[],[],[],[]
-idx=1
-shirt,pants,skin=0x15151A,0x292831,0xF5D4C1
-torso(visitor=True)
+skin=0xF5D4C1
+outfit.dress(piece,rings,oval,box,blend,skin)
 for s,tag in [(-1,'.L'),(1,'.R')]:
-    legs(s,tag)
     hands.arm(anatomy,piece,rings,oval,blend,s,tag,skin)
 skinned_part('Visitor')
 

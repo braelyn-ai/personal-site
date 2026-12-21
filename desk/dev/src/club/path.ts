@@ -19,6 +19,9 @@ export function walkable(x: number, z: number) {
         if (x < -34 && z > 151) return false
         return true
     }
+    // At arm's length from the controls, the front row can reach up and
+    // turn sideways without putting a hand through the lip of the booth.
+    if (z > 92.4 + 2.6*MathUtils.smoothstep(side,4.4,11)) return false
     if (z < 5.2 && side < 8.6) return false // desk
     if (z < 9 && side < 43) return true
     if (side > 31.4 && side < 42.6 && z >= 8 && z <= 39) return true
@@ -43,6 +46,13 @@ export function move(position: Vector2, dx: number, dz: number) {
 export function podiumHeight(x: number, z: number) {
     const edge = Math.max(Math.abs(x) - 9, z - 35)
     return MathUtils.clamp(5 - edge / 1.15, 0, 5)
+}
+
+// The DJ stands at z=104.25. Around five feet away, the centre aisle
+// opens into a small oval. Use the same footprint for the dance and audio.
+export function frontMix(x: number, z: number) {
+    const distance = Math.hypot(x*1.28,z-90)
+    return 1-MathUtils.smoothstep(distance,5.25,8.5)
 }
 
 export function eyeHeight(x: number, z: number) {
