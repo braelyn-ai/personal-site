@@ -16,6 +16,7 @@ export function updateEffects(
             pass.update(frame,state.beat,state.softLights,state.tripPeriod)
             desk.enabled = frame.portal < 1 || frame.live > 0
             crt.uniforms.vignetteStrength.value = 1-.57*frame.amount
+            crt.uniforms.lid.value = frame.lid
             // Ease down through the old ~800 Hz cutoff before the echo takes over.
             state.afterimageMix?.(frame.amount*(1-.96*frame.live) + .6*frame.onset*(1-frame.amount))
             return
@@ -27,6 +28,7 @@ export function updateEffects(
         pass.stop()
         desk.enabled = true
         crt.uniforms.vignetteStrength.value = 1
+        crt.uniforms.lid.value = 0
         state.afterimageMix?.(0)
     }
 }

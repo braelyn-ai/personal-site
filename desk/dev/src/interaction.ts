@@ -10,10 +10,12 @@ import { markFound } from './easterEggs'
 import { ensureBackroomsLoaded } from './objects/Backrooms'
 import { gestures, mountControls } from './club/controls'
 import { keyboardActions } from './club/keyboardActions'
+import { passageTarget } from './club/path'
 import { inspecting, clearFocus, type Walk } from './club/walk'
 import { isMobileDevice } from './mobile'
 import { cycleShow } from './animations/raveLights'
 import { unavailable } from './club/entry'
+import type { Warehouse } from './home/room'
 
 export function setupInteractions(
     camera: THREE.PerspectiveCamera,
@@ -24,6 +26,7 @@ export function setupInteractions(
     crtPass: ShaderPass,
     canvas: HTMLCanvasElement,
     walk: Walk,
+    home: Warehouse,
     prewarmScene: () => Promise<void>
 ): () => void {
     const raycaster = new THREE.Raycaster()
@@ -78,7 +81,7 @@ export function setupInteractions(
         pointer.set((clientX - rect.x) * 2 / rect.width - 1, 1 - (clientY - rect.y) * 2 / rect.height)
         // The CRT curves the source image before displaying it. Sample exactly
         // the same point when picking paper rows, controls and small objects.
-        if (crtPass.enabled) pointer.multiplyScalar(1 + .2 * (pointer.length() * .5) ** 2.5)
+        if (crtPass.enabled) pointer.multiplyScalar(1 + .2 * (1 - crtPass.uniforms.daylight.value) * (pointer.length() * .5) ** 2.5)
         raycaster.setFromCamera(pointer, camera)
     }
 
@@ -168,6 +171,10 @@ export function setupInteractions(
             const row = paperRow()
             notepad.setHovered(row)
             active = row >= 0
+        } else if (walk.enabled && !walk.touring && passageTarget(raycaster.ray.origin,raycaster.ray.direction)) {
+            active = true
+        } else if (walk.inPassage) {
+            active = !!home.hit(raycaster)
         } else {
             active = !!clubObject() || !!hitDesk()
         }
@@ -175,7 +182,7 @@ export function setupInteractions(
     }
 
     function tap(clientX: number, clientY: number) {
-        if (state.pixelationAnimationStartTime) return close()
+        if (state.helmet || state.pixelationAnimationStartTime) return close()
         aim(clientX, clientY)
         if (state.isIntro) {
             if (state.introGlitchStartTime) return
@@ -192,6 +199,15 @@ export function setupInteractions(
             return
         }
 
+        const side = passageTarget(raycaster.ray.origin,raycaster.ray.direction)
+        if (side && walk.enabled && !walk.touring) {
+            walk.through(side)
+            return
+        }
+        if (walk.inPassage) {
+            home.hit(raycaster)?.run()
+            return
+        }
         const link = clubObject()
         if (link) {
             if (link.object.userData.url) {
@@ -353,7 +369,7 @@ export function setupInteractions(
     }
 
     gestures(canvas, walk, state, terminal, tap, hover, close)
-    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate })
+    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
     const updateControls = mountControls(state, walk, terminal, close)
     return () => {
         updateActions()

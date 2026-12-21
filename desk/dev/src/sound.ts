@@ -3,6 +3,7 @@ import type { AppState } from './types'
 import { periodOf, secondsPerBeat } from './club/rhythm'
 import { records } from './club/records'
 import { acoustics, hallLevel, roomMix } from './club/acoustics'
+import { crossfade, record } from './home/record'
 import { assetUrl } from '../../src/utils/assetUrl'
 
 // Put music, the entrance and the hidden effects on one master volume.
@@ -78,26 +79,40 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     let musicWanted = false
     let musicStart: Promise<void> | null = null
     const bus = listener.context.createGain()
-    const stream = new Audio()
-    stream.crossOrigin = 'anonymous'
-    listener.context.createMediaElementSource(stream).connect(bus)
-    state.track = stream
-    let playlist = records(stream, trim => { bus.gain.value = trim })
+    const level = listener.context.createGain()
+    level.connect(bus)
+    const streams: [HTMLAudioElement, HTMLAudioElement] = [new Audio(), new Audio()]
+    for (const stream of streams) {
+        stream.crossOrigin = 'anonymous'
+        listener.context.createMediaElementSource(stream).connect(level)
+    }
+    let playlist = records(streams, (active, trim) => {
+        state.track = active
+        level.gain.value = trim
+    })
     // Keep the room graph connected between songs.
     sound.hasPlaybackControl = false
     bus.connect(filter).connect(sound.getOutput())
     sound.setVolume(hallLevel)
     const mix = acoustics(bus,sound.gain,listener.getInput())
+    const vinyl = state.vinyl = record(listener,camera)
     state.analyser = new THREE.AudioAnalyser(sound,256)
     let period = secondsPerBeat
+    let last = 1
     state.updateMusic = feet => {
         if (!musicWanted) return
         const x = feet?.x ?? camera.position.x
         const z = feet?.y ?? camera.position.z
         const height = camera.position.y
+        const { hall,house } = crossfade(x)
+        vinyl.update(x,z,house)
+        if (last !== hall) {
+            bus.gain.setTargetAtTime(hall,listener.context.currentTime,.045)
+            last = hall
+        }
         if (fallbackMusic) {
             const { throughWall } = roomMix(x,z,height)
-            fallbackMusic.volume = (.5-.38*throughWall)*fallbackTrim
+            fallbackMusic.volume = (.5-.38*throughWall)*fallbackTrim*hall
             return
         }
         mix(x,z,height)
@@ -126,6 +141,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         musicWanted = false
         state.isAudioPlaying = false
         playlist.pause()
+        vinyl.pause()
     }
 
     // Give a suspended context 1.5s or a buffering stream 3.5s, then try the
@@ -135,7 +151,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         return new Promise(resolve => {
             const check = () => {
                 const elapsed = performance.now() - waitStart
-                const player = fallbackMusic ?? stream
+                const player = playlist.current
                 if ((fallbackMusic || listener.context.state === 'running') &&
                     !player.paused && player.readyState >= 3 && player.currentTime > 0) {
                     resolve()
@@ -144,10 +160,12 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
                 if (!fallbackMusic && (elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
                     console.warn('[audio] Switching to the browser audio player')
                     playlist.pause()
-                    fallbackMusic = new Audio()
-                    state.track = fallbackMusic
-                    playlist = records(fallbackMusic, trim => { fallbackTrim = trim }, playlist.index)
-                    fallbackMusic.volume = .5*fallbackTrim
+                    playlist = records([new Audio(), new Audio()], (active, trim) => {
+                        fallbackMusic = active
+                        state.track = active
+                        fallbackTrim = trim
+                        fallbackMusic.volume = .5 * fallbackTrim
+                    }, playlist.index)
                     if (musicWanted && !document.hidden) playlist.play()
                 }
                 if (elapsed > 8000) {

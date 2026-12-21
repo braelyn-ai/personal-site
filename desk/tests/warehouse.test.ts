@@ -1,0 +1,110 @@
+import { expect, test } from 'bun:test'
+import { Vector2, Vector3 } from 'three'
+import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
+import { across, bay, depth, entrance, passage, warehouseFloor } from '../dev/src/home/plan'
+import { crossfade } from '../dev/src/home/record'
+
+const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
+
+test('the west doorway opens to the right of a visitor facing the DJ', () => {
+    const p = new Vector2(0,90)
+    move(p,-66,0)
+    expect(p.x).toBeGreaterThan(-45)
+    move(p,0,-11)
+    move(p,-80,0,false)
+    expect(p.x).toBeWithin(-69.61,-69)
+    expect(passage(p.x,false).loft).toBe(0)
+    move(p,-12,0,true)
+    expect(depth(p.x)).toBeLessThan(0)
+    expect(across(p.y)).toBe(0)
+    expect(eyeHeight(p.x,p.y)).toBe(-14)
+    move(p,-p.x,0)
+    expect(p.x).toBeCloseTo(0)
+})
+
+test('the sound lock isolates the two scenes and blends the records at the threshold', () => {
+    for (let x = -44; x >= -75; x -= .25) {
+        const { club,loft } = passage(x,true)
+        expect(club*loft).toBe(0)
+        expect(passage(x,false).loft).toBe(0)
+        const { house,hall } = crossfade(x)
+        expect(house+hall).toBeGreaterThan(.1)
+        if (x >= -51) expect([house,hall]).toEqual([0,1])
+        if (x <= -74) expect([house,hall]).toEqual([1,0])
+    }
+})
+
+test('tapping either doorway follows a route clear of the columns, planter and car', () => {
+    let count = 0
+    for (let x=-105;x<=5;x+=.5) {
+        for (let z=39;z<=95;z+=.5) {
+            if (!walkable(x,z)) continue
+            const eye = new Vector3(x,eyeHeight(x,z),z)
+            const wall = x < -74 ? -74 : x < -49 ? -73 : -49
+            const dir = new Vector3(wall,-16,79).sub(eye).normalize()
+            const target = passageTarget(eye,dir)
+            if (!target) continue
+            count++
+            const p = new Vector2(x,z)
+            for (const end of routeThroughPassage(x,z,target)) {
+                const steps = Math.ceil(p.distanceTo(end)*2)
+                for (let i=steps;i>0;i--) {
+                    p.lerp(end,1/i)
+                    if (!walkable(p.x,p.y)) throw Error(`Blocked from ${x},${z} heading to ${target} at ${p.x},${p.y}`)
+                }
+            }
+            expect(p.x).toBe(target === 'warehouse' ? -83 : -40)
+        }
+    }
+    expect(count).toBeGreaterThan(500)
+    expect(passageTarget(new Vector3(0,-14,90),new Vector3(0,0,1))).toBeUndefined()
+})
+
+test('the floating steps rise continuously to a locked door and an upstairs gallery', () => {
+    const p = at(-7.3,-5.22)
+    let upper = move(p,0,1.16*8)
+    expect(across(p.y)).toBeCloseTo(-8.46)
+    for (let sign of [-1,1]) {
+        for (let k=0;k<110;k++) {
+            const previous = eyeHeight(p.x,p.y,upper)
+            upper = move(p,sign*.5,0,true,upper)
+            expect(Math.abs(eyeHeight(p.x,p.y,upper)-previous)).toBeLessThan(.301)
+        }
+        if (sign === -1) {
+            expect(upper).toBeTrue()
+            expect(warehouseFloor(p.x,p.y,upper)).toBeCloseTo(3.52)
+            const door = p.clone()
+            move(door,-34,0,true,upper)
+            expect(depth(door.x)).toBeWithin(-12.641,-12.56)
+            const view = p.clone()
+            upper = move(view,0,-42,true,upper)
+            expect(across(view.y)).toBeWithin(-4.501,-4.42)
+            expect(warehouseFloor(view.x,view.y,upper)).toBeCloseTo(3.52)
+            move(view,80,0,true,upper)
+            expect(depth(view.x)).toBeLessThan(-11.6)
+            expect(warehouseFloor(view.x,view.y)).toBe(0)
+        }
+    }
+    expect(upper).toBeFalse()
+    expect(eyeHeight(p.x,p.y)).toBe(-14)
+})
+
+test('walk under the gallery, through the shutter and all the way around the island', () => {
+    const p = at(-4.8,-9.6)
+    for (const [u,v] of [[-4.8,-13.7],[-7.16,-13.7],[-7.16,-16.73],[-8.23,-16.73],
+            [-1.76,-16.73],[-1.76,-13.81],[-4.8,-13.81],[-4.8,-9.6]]) {
+        const q = at(u,v)
+        const upper = move(p,q.x-p.x,q.y-p.y)
+        expect(upper).toBeFalse()
+        expect(p.distanceTo(q)).toBeLessThan(.001)
+        expect(eyeHeight(p.x,p.y,upper)).toBe(-14)
+    }
+})
+
+test('solid furniture, lift bay, bikes and server cabinet all block the camera', () => {
+    for (const [u,v] of [[bay.x,bay.z],[-.17,-11.58],[1.65,-11.34],[-8.54,-.73],
+            [-4.8,-3.1],[-8.88,-3.17],[-4.495,-15.35],[6.26,-12.5],[-5.66,-17.8]]) {
+        const p = at(u,v)
+        expect(walkable(p.x,p.y)).toBeFalse()
+    }
+})

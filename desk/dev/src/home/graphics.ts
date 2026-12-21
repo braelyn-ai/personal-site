@@ -1,0 +1,273 @@
+import { CanvasTexture, SRGBColorSpace } from 'three'
+import mosaic from '../club/assets/print.webp?url'
+
+// One print sheet for all the small lettering, the vinyl labels and the
+// car graphics. Coordinates match placard() in scripts/club/home/mesh.py.
+export async function graphics() {
+    const sheet = document.createElement('canvas')
+    sheet.width = sheet.height = 2048
+    const c = sheet.getContext('2d')!
+    const ink = '#12151a', carbon = '#292a2b', paper = '#fff5db', gold = '#ffbf40'
+    function fill(x: number,y: number,w: number,h: number,color: string) {
+        c.fillStyle = color
+        c.fillRect(x,y,w,h)
+    }
+    function circle(x: number,y: number,r: number,color: string) {
+        c.fillStyle = color
+        c.beginPath()
+        c.arc(x,y,r,0,Math.PI*2)
+        c.fill()
+    }
+    function type(str: string,x: number,y: number,w: number,h: number,color: string,font = 'bold 100px Arial',skew = 0) {
+        c.save()
+        c.font = font
+        const m = c.measureText(str)
+        c.translate(x+skew*h,y+h*.96)
+        c.transform((w-Math.abs(skew)*h)/Math.max(1,m.width),0,-skew*h/70,h/73,0,0)
+        c.fillStyle = color
+        c.fillText(str,0,0)
+        c.restore()
+    }
+    // FC hood, rear badges, windscreen and side graphics.
+    type('RE',12,40,229,122,carbon,undefined,.17)
+    type('super',248,48,507,109,carbon,'900 100px Arial')
+    type('G',768,24,189,147,carbon,undefined,.07)
+    c.save()
+    c.translate(1042,23)
+    c.transform(1.055,0,-.045,1,0,0)
+    c.fillStyle = carbon
+    c.fill(new Path2D('M0 75 V4 H71 Q94 4 94 27 V75 H72 V24 H58 V75 H36 V24 H22 V75Z M172 4H240V18L199 55H241V75H171V58L210 24H172Z'))
+    c.fill(new Path2D('M297 0 H317 V75 H263 Q241 75 241 51 V26 Q241 4 263 4 H293 V24 H267 Q263 24 263 29 V50 Q263 55 267 55 H296Z'))
+    for (const x of [98,321]) {
+        c.save()
+        c.translate(x,0)
+        c.fill(new Path2D('M0 4H51Q72 4 72 26V75H19Q0 75 0 53V47Q0 31 21 31H45V46H24V55H51V24H0Z'))
+        c.restore()
+    }
+    c.restore()
+    type('momo',1030,169,161,53,gold,undefined,.03)
+    type('RX-7',1266,265,299,69,ink,'900 100px Arial',.22)
+    fill(1265,312,71,13,ink)
+    type('RE',558,277,204,88,carbon,undefined,.22)
+    // Angular Amemiya door script. Keep the line work independent of CJK fonts.
+    c.strokeStyle = carbon
+    c.lineWidth = 9
+    c.save()
+    c.translate(799,278)
+    c.transform(1,0,-.22,1,0,0)
+    c.stroke(new Path2D('M0 2H145M8 87V22H135V88H112M72 4V88 M23 40H54M23 63H54 M86 40H114 M86 63H114 M160 30V10H297V30M227 0V10M180 24H278V47H180Z M228 48L222 60 M170 60H290V86H170Z'))
+    c.restore()
+    fill(584,369,268,6,carbon)
+    type('ADVAN',1673,21,327,52,ink,'900 100px Arial',.25)
+    type('momo',1719,107,223,56,carbon)
+    type('ITALY',1773,182,117,25,ink)
+    type('CorkSport',1667,274,342,59,ink,undefined,.19)
+    fill(1669,343,328,8,ink)
+    type('dogfight',1617,399,306,81,carbon,undefined,.32)
+    c.save()
+    c.translate(1684,1330)
+    c.rotate(-Math.PI*.5)
+    type('WANKELSHOP',16,6,764,47,paper,'bold 100px Arial',.18)
+    c.restore()
+
+    fill(2,261,508,250,ink)
+    type('C A L I F O R N I A',120,286,277,37,gold)
+    type('BRAELYN',47,339,421,140,gold)
+    for (const dx of [103,411]) for (const y of [277,494]) circle(dx,y,6,'#a69b83')
+    circle(1550,112,107,'#b41413')
+    circle(1550,112,83,'white')
+    c.save()
+    c.translate(1550,112)
+    c.rotate(-.43)
+    c.fillStyle = ink
+    c.fill(new Path2D('M-41 -56H41V-1H25L10 15L14 47H-14L-10 15L-25 -1H-41Z'))
+    circle(0,51,23,ink)
+    circle(0,51,13,paper)
+    for (const y of [-50,-43,-36]) fill(-38,y,76,3,paper)
+    circle(0,-9,10,paper)
+    c.rotate(1.18)
+    fill(-11,-98,22,196,'#b41413')
+    c.restore()
+    type('BENDPAK',30,532,704,112,paper,undefined,.29)
+    type('KTM',821,538,266,91,'white','900 100px Arial',.3)
+    type('1290',1195,537,250,79,ink,undefined,.19)
+    circle(1575,599,68,paper)
+    circle(1575,599,61,ink)
+    c.save()
+    c.translate(1575,599)
+    for (let i=0;i<3;i++) {
+        fill(-3,-48,6,93,paper)
+        fill(-14,-42,5,21,paper)
+        fill(9,-42,5,21,paper)
+        fill(-14,-25,28,5,paper)
+        c.rotate(Math.PI*2/3)
+    }
+    c.restore()
+    type('YAMAHA',905,675,279,55,'white')
+    type('cardo',1777,1671,136,36,'white',undefined,.18)
+    type('DAVE DESIGNS',1767,1726,241,29,'#ffe29a',undefined,.24)
+    const badge = new Path2D('M1217 713 L1261 674 H1416 L1459 713 V729 L1421 764 H1257 L1217 729 Z')
+    c.fillStyle = 'white'
+    c.fill(badge)
+    c.lineWidth = 6
+    c.strokeStyle = ink
+    c.stroke(badge)
+    type('SHOEI',1254,692,169,53,ink,'900 100px Arial',.073)
+    fill(768,1792,320,108,'#191a1c')
+    type('PRIVATE',803,1824,247,43,paper)
+    type('CLUB',116,1873,218,65,'white')
+    c.fillStyle = 'white'
+    c.fill(new Path2D('M37 1908 L68 1875 L99 1908 L89 1918 L75 1902 V1940 H61 V1902 L47 1918 Z'))
+
+    // Two small fruit prints on the kitchen wall.
+    for (let i=0;i<2;i++) {
+        c.save()
+        c.translate(405+i*170,1850)
+        fill(0,0,148,185,i ? '#213d39' : '#f6c95d')
+        c.fillStyle = i ? '#edb745' : '#c13115'
+        c.fill(new Path2D(i ?
+            'M35 88 Q51 71 56 50 C61 22 89 21 93 47 Q94 65 116 96 C165 176 -37 179 35 88' :
+            'M68 64 C129 38 161 141 75 153 C5 163 4 52 68 64'))
+        c.fillStyle = i ? '#aecf9e' : '#1f4a36'
+        c.fill(new Path2D(i ?
+            'M79 28 Q100 -1 132 27 Q106 49 79 28 M79 38 L73 39 L67 10 L71 11 Z' :
+            'M71 66 Q74 20 123 16 Q120 55 71 66 M66 60 Q35 58 26 19 Q54 19 66 60'))
+        c.fillStyle = i ? '#7a3122' : '#ffae20'
+        c.fill(new Path2D('M28 117 Q33 131 57 142 Q31 141 28 117'))
+        c.restore()
+    }
+
+    // Alternate jacket for the Subtitles twelve. The credit and catalog
+    // number are on the sleeve, away from the screen while exploring.
+    const midnight = '#0c2032', mist = '#aed9c9', persimmon = '#e95429'
+    c.save()
+    c.translate(660,782)
+    fill(0,0,640,640,midnight)
+    type('TEEBEE  &  NOISIA',36,34,218,16,mist)
+    type('SUBTITLES     056',454,34,148,15,mist)
+    fill(36,68,565,2,mist)
+    circle(326,309,207,paper)
+    circle(355,271,168,'#f5b961')
+    circle(375,263,141,persimmon)
+    for (let i=0;i<33;i++) {
+        const x = 170+i*11
+        const h = Math.sin(i*.62)*34+Math.sin(i*.19)*52
+        fill(x,317+h,8,189-h,midnight)
+    }
+    for (let j=0;j<20;j++) {
+        fill(43,360+j*8,550,j%2 ? 3 : 1,midnight)
+        fill(180+19*Math.sin(j),373+j*7,267+53*Math.cos(2.3*j),1.75,mist)
+    }
+    type('MOON PALACE',33,526,570,69,paper)
+    c.restore()
+    circle(1460,912,109,persimmon)
+    type('DAYBREAK',1376,859,165,29,midnight)
+    type('33 ⅓',1433,951,59,19,paper)
+    // Bauhaus triptych in the listening corner.
+    for (let i=0;i<3;i++) {
+        c.save()
+        c.translate(1754,598+i*356)
+        c.beginPath()
+        c.rect(0,0,268,345)
+        c.clip()
+        fill(0,0,268,345,[midnight,paper,'#b43619'][i])
+        for (let j=0;j<24;j++) {
+            const r = 221-j*8.6
+            circle([64,134,209][i],177+Math.sin(.21*j)*48,r,[paper,midnight,midnight][i])
+            circle([64,134,209][i],177+Math.sin(.21*j)*48,r-3.1,[midnight,paper,'#b43619'][i])
+        }
+        circle(134,165+65*Math.cos(i*3),55,[persimmon,'#157779',paper][i])
+        c.restore()
+    }
+
+    // Tape and shipping marks on the two cartons by the tire rack.
+    const sea = '#006294', stamp = '#112654'
+    fill(648,1440,523,147,sea)
+    for (const y of [1454,1550]) fill(648,y,523,21,paper)
+    c.save()
+    c.translate(736,1513)
+    c.scale(1.13,1)
+    circle(0,0,69,sea)
+    circle(0,0,64,paper)
+    circle(0,0,56,sea)
+    c.restore()
+    fill(650,1480,512,66,sea)
+    type('MAZDATRIX',676,1480,463,61,paper,undefined,.1)
+    type('ROTARY ENGINE PARTS',895,1552,228,17,sea)
+    type('RACING',1190,1440,362,72,stamp,undefined,.36)
+    type('BEAT',1190,1519,266,72,stamp,undefined,.36)
+    type('INC.',1472,1549,81,38,stamp,undefined,.16)
+    type('Anaheim, CA    www.racingbeat.com',1190,1601,363,21,stamp)
+    fill(648,1606,380,147,paper)
+    for (let j=0; j<65; j++) fill(691+4.49*j,1622,1.3+(j*j*17%7)*.35,j%8===0?91:81,ink)
+    type('1   3  B     –    0  0  7    /   F  C',710,1713,246,25,ink)
+    type('Snap-on',1361,1062,265,76,paper,undefined,.22)
+    type('ROTARY',1355,1175,282,53,gold,undefined,.25)
+    type('13B',1377,1258,218,87,ink,undefined,.13)
+    type('DEWALT',1070,1668,222,55,ink)
+    for (const y of [1659,1729]) fill(1068,y,229,6,ink)
+    // Both tea cartons open toward the room. The Yorkshire box has a
+    // miniature of the dales behind the red label.
+    c.save()
+    c.translate(16,1600)
+    fill(0,0,332,236,'#c7e7ea')
+    fill(0,0,332,23,'#d42d16')
+    for (let x=0;x<332;x++) {
+        for (let i=0;i<4;i++) {
+            const y = 81+i*38+21*Math.sin(x*.024+i*1.68)
+            fill(x,y,1,236-y,['#6d9557','#8fa62f','#2a6537','#839438'][i])
+        }
+    }
+    for (const x of [18,37,57,298,317]) {
+        fill(x,162,4,43,'#55432a')
+        circle(x,163,14,'#235b36')
+    }
+    for (const x of [27,51,255,279,302]) {
+        circle(x,201+x%14,7,paper)
+        circle(x+6,200+x%14,3,ink)
+    }
+    fill(32,47,268,114,paper)
+    fill(37,52,258,104,'#d43012')
+    type('T A Y L O R S',117,30,99,14,midnight)
+    type('YORKSHIRE',49,61,232,42,'white','900 100px Georgia')
+    type('TEA',115,108,102,39,'white','900 100px Georgia')
+    fill(80,161,172,31,paper)
+    type('BLACK TEA',96,166,141,19,ink)
+    c.translate(346,0)
+    fill(0,0,332,236,'#205641')
+    fill(8,8,316,220,'#e1cd89')
+    fill(11,11,310,214,'#284b2e')
+    circle(166,65,41,'#8ba53d')
+    c.fillStyle = paper
+    c.fill(new Path2D('M161 92Q129 88 136 50Q167 61 161 92 M165 94Q163 46 197 38Q194 85 165 94'))
+    type('GREEN TEA',37,119,256,42,paper,'bold 100px Georgia')
+    type('S E N C H A',85,184,162,16,'#e1cd89')
+    c.restore()
+    const beans = ['ETHIOPIA','COLOMBIA','KENYA','BRAZIL','GUATEMALA','SUMATRA']
+    beans.forEach((place,i) => {
+        c.save()
+        c.translate(1120+i*151,1788)
+        fill(0,0,144,210,[paper,'#ffa999','#d4eaa4','#ffcb5b','#ffe9c9','#adbecf'][i])
+        type('W H O L E   B E A N',13,12,118,11,ink)
+        circle(72,81,45,i%2?persimmon:midnight)
+        for(let j=0;j<5;j++) fill(21,83+j*9,99,2.4,paper)
+        type(place,9,147,126,21,ink)
+        type('250 g',53,186,38,10,ink)
+        c.restore()
+    })
+    const print = new Image()
+    print.src = mosaic
+    try {
+        await print.decode()
+        c.drawImage(print,16,710,608,874)
+    } catch (error) {
+        console.warn('Stair print unavailable', error)
+    }
+
+    const texture = new CanvasTexture(sheet)
+    texture.flipY = false
+    texture.anisotropy = 4
+    texture.colorSpace = SRGBColorSpace
+    texture.name = 'Workshop inks'
+    return texture
+}

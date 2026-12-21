@@ -24,15 +24,19 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 ## Explore
 
-- Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and gives the hidden sequence a shorter, stationary version.
+- Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and shortens the hidden sequence to a gentle dissolve.
 - Drag or swipe in the direction you want to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
-- Stop in the centre about five feet from the DJ, or take the steps up to the rear platform. You’ll start dancing in either spot and hear the direct stereo feed. Tap empty space or press Space to raise both hands. Look down to see the outfit and boots. Move to stop dancing. The platform is also tappable from the floor.
+- Look down anywhere to see your outfit, boots, tattoos and jewellery. Stop in the centre aisle within roughly thirteen feet of the DJ or on the rear platform to dance. Tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
+- To hear the direct stereo feed, stand in the centre about five feet from the DJ or on the rear platform. The sound opens back into the room when you step away.
 - Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
+- Face the DJ and turn right. Walk through the amber **Warehouse** doorway or tap it to cross both sliding doors. Walk back through **Club** to return. You can interrupt either route with a swipe or a movement key.
+- Tap the RX-7 to cycle its pop-up lights. Tap either post to raise or lower the two-post lift. Get close to the Yamaha and KTM and tap either helmet. Drag to turn it and tap again to step back. Walk under the raised shutter to reach the kitchen. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows.
+- Follow the drum and bass to the record player. Tap the platter to pause or continue “Daybreak”. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser.
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
 - Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
-- The powder by the keyboard leads through the monitor. Let the whole sequence play to see the dance floor and podium come back into focus. Tap anywhere or press Escape to return early.
+- The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
 ## Edit the room
@@ -50,6 +54,10 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
 | `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | Blue pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
+| `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
+| `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
+| `dev/src/home/plan.ts`, `mechanisms.ts` | Sliding doors, upstairs and downstairs paths, turntable, lift, pop-up headlights and bedroom lock |
+| `dev/src/home/record.ts`, `sleeve.ts` | Stereo vinyl, player controls and local file playback |
 | `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
 | `dev/src/club/controls.ts`, `dev/src/interaction.ts` | Touch input, object picking and CRT distortion correction |
 | `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
@@ -59,7 +67,9 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
 
-To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall, the dancer lineup and the intermediate exports.
+The warehouse uses metres. Its door maps to `(-74, -27, 79)` in club coordinates. The room extends along negative X with eight scene units per metre. The two leaves of each sliding door close before the other pair opens. The club and workshop share the short corridor, so you can turn back while the new model downloads.
+
+To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall, the dancer lineup, the warehouse and the intermediate exports.
 
 ```sh
 bash scripts/club/build.sh public
@@ -73,6 +83,15 @@ The print script reads four photos under `../blog/assets/` using Sharp. It also 
 The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code and the reference photos stay out of the web bundle.
 
 The dancers change moves after three to six bars, each on their own schedule. Wrist and foot targets blend over two beats before the inverse kinematics solve. The kick comes from the current record’s playback position. The tag on the stair pier and the washroom tiles shares a hand-traced alpha mask in `flyposting.ts`.
+
+The workshop model stores surface identifiers and ambient visibility in its UV channels. Printed meshes instead use coordinates on a 2048 × 2048 sheet. Keep `placard` rectangles aligned with `graphics.ts`. The Blender export also bakes the floor map in `footprint.png`. The browser updates the directional shadow when the lift or headlights move.
+
+The bundled “Daybreak” track uses synthesized drums, keys, bass and surface noise. To regenerate it, install NumPy, SciPy, SoundFile and pyloudnorm in a Python environment, then run
+
+```sh
+python3 scripts/club/home/daybreak.py /tmp/daybreak.wav
+ffmpeg -i /tmp/daybreak.wav -codec:a libmp3lame -b:a 160k -metadata title=Daybreak -metadata album=Afterhours -metadata genre='Drum and Bass' dev/src/club/assets/daybreak.mp3
+```
 
 The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Credits](public/credits.txt) are also served at `/dev/credits.txt`.
 

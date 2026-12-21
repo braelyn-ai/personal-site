@@ -12,17 +12,23 @@ function openingSide() {
     catch { return 0 }
 }
 
-// Reuse the element unlocked by the visitor. Only the media's own end
-// event advances the music. Drawing a frame or resuming a tab never seeks.
-export function records(player: HTMLAudioElement, setTrim: (trim: number) => void, index = openingSide()) {
+// Keep a decoder per record. Replacing a mono 24 kHz media source with
+// a 48 kHz stereo stream on a live Web Audio node crashes some WebKit
+// builds. Only an ended event advances a healthy player.
+export function records(players: [HTMLAudioElement, HTMLAudioElement],
+    select: (player: HTMLAudioElement, trim: number) => void, index = openingSide()) {
     let running = false
     let failures = 0
+    let player = players[index]
 
     function load() {
+        player = players[index]
         const { name, src, trim } = sides[index]
         player.dataset.record = name
-        setTrim(trim)
-        player.src = src
+        select(player, trim)
+        // play() restarts an ended element at zero. Do not assign src or
+        // seek it again at a normal handoff or on a visibility change.
+        if (!player.src || player.error) player.src = src
     }
 
     function start() {
@@ -36,19 +42,24 @@ export function records(player: HTMLAudioElement, setTrim: (trim: number) => voi
         start()
     }
 
-    player.onended = advance
-    player.onplaying = () => {
-        failures = 0
-        try { localStorage.setItem(key, sides[1-index].name) } catch { /* private browsing */ }
+    for (const deck of players) {
+        deck.preload = 'metadata'
+        deck.onended = () => { if (deck === player) advance() }
+        deck.onplaying = () => {
+            if (deck !== player) return
+            failures = 0
+            try { localStorage.setItem(key, sides[1-index].name) } catch { /* private browsing */ }
+        }
+        deck.onerror = () => {
+            // Stale notifications from the other element must never skip
+            // the playing song. Stop after two failed downloads.
+            if (deck === player && ++failures < sides.length) advance()
+        }
     }
-    player.onerror = () => {
-        // Skip a failed download, but never spin between two missing files.
-        if (++failures < sides.length) advance()
-    }
-    player.preload = 'metadata'
     load()
     return {
         get index() { return index },
+        get current() { return player },
         play() {
             running = true
             if (player.error) {

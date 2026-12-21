@@ -1,13 +1,15 @@
 import * as THREE from 'three'
 import type { AppState } from '../types'
-import { deskView, eyeHeight, frontMix, move, podiumHeight, routeToFloor, routeToPodium } from './path'
+import { deskView, eyeHeight, frontDance, move, podiumHeight, routeToFloor, routeToPodium,
+    routeThroughPassage, type PassageSide } from './path'
 
 export function inspecting(s: AppState) {
-    return s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
+    return !!s.helmet || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
         s.isFocusingOnButton || s.isFocusingOnBike || s.isFocusingOnCar
 }
 
 export function clearFocus(s: AppState) {
+    s.helmet = undefined
     s.isFocusingOnBooth = s.isFocusingOnScreen = s.isTypingOnScreen = s.isFocusingOnNotepad = false
     s.isFocusingOnButton = s.isFocusingOnIpod = s.isFocusingOnBike = s.isFocusingOnCar = false
 }
@@ -27,12 +29,15 @@ export class Walk {
     readonly pressed = new Set<string>()
     readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     readonly direction = new THREE.Vector3()
+    readonly drift = new THREE.Vector3()
+    private shot = 0
+    private saved?: { position: THREE.Vector2, yaw: number, pitch: number, seated: boolean, upper: boolean }
     yaw = 0
     pitch = 0
     cut = false
     atDesk = true
     touring = false
-    private returningToPodium = false
+    private destination: 'floor' | 'podium' | PassageSide = 'floor'
     private path: THREE.Vector2[] = []
     private lookAhead = new THREE.Vector2()
     private reveal = 0
@@ -40,8 +45,9 @@ export class Walk {
     private accent = -Infinity
     private startYaw = 0
     private startPitch = 0
-    private phase = 0
-    private stride = 0
+    readonly gait = { phase: 0, weight: 0, forward: 0, lateral: 0, slope: 0, breath: 0 }
+    private previous = new THREE.Vector2()
+    private upper = false
     private velocity = new THREE.Vector2()
     private delta = new THREE.Vector2()
 
@@ -63,13 +69,43 @@ export class Walk {
 
     get enabled() {
         return !this.state.isIntro && this.state.isCameraLocked && !this.state.isEmergencyStopped &&
-            !inspecting(this.state) && !this.state.pixelationAnimationStartTime && this.state.clubReady
+            !inspecting(this.state) && this.state.clubReady
     }
 
-    get downstairs() { return this.position.y >= 25 }
-    get onFloor() { return this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
+    get inPassage() { return this.position.x < -44.8 }
+    get upstairs() { return this.upper }
+    get downstairs() { return this.inPassage || this.position.y >= 25 }
+    get onFloor() { return !this.inPassage && this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
     get onPodium() { return this.onFloor && podiumHeight(this.position.x, this.position.y) === 5 }
-    get danceSpot() { return this.onPodium || (this.onFloor && frontMix(this.position.x,this.position.y) === 1) }
+    get danceSpot() { return this.onPodium || (this.onFloor && frontDance(this.position.x,this.position.y)) }
+    private get sensitivity() { return this.state.pixelationAnimationStartTime ? .34 : 1 }
+    private get inTunnel() { return this.state.trip?.portal === 1 && !this.state.trip.shot }
+
+    // Both glimpses are walkable. Keep a separate footprint for each so
+    // a skip never drops the visitor on a different floor of the building.
+    private switchShot(next: number) {
+        if (next === this.shot) return
+        if (this.saved) {
+            const { position, yaw, pitch, seated, upper } = this.saved
+            this.position.copy(position)
+            this.yaw = yaw
+            this.pitch = pitch
+            this.atDesk = seated
+            this.upper = upper
+            this.saved = undefined
+        }
+        if (next) {
+            this.saved = { position: this.position.clone(), yaw: this.yaw, pitch: this.pitch,
+                seated: this.atDesk, upper: this.upper }
+            this.atDesk = this.upper = false
+            this.position.set(0,next===1 ? 68 : 31)
+            this.yaw = Math.PI
+            this.pitch = 0
+        }
+        this.shot = next
+        this.velocity.set(0,0)
+        this.cut = true
+    }
 
     raiseHands() {
         if (!this.enabled || !this.danceSpot || this.motion.matches || this.touring) return false
@@ -83,6 +119,10 @@ export class Walk {
     }
 
     home(cut = false) {
+        this.shot = 0
+        this.saved = undefined
+        this.drift.set(0,0,0)
+        this.upper = false
         this.cut = cut
         this.stop()
         this.touring = false
@@ -100,12 +140,18 @@ export class Walk {
         this.pressed.clear()
         this.stick.set(0, 0)
         this.velocity.set(0, 0)
+        this.gait.weight = 0
     }
 
     look(dx: number, dy: number, touch: boolean) {
         if (!this.enabled) return
+        const sensitivity = this.sensitivity * (touch ? 2.45 : 1.8) / Math.max(300, Math.min(innerWidth, innerHeight))
+        if (this.inTunnel) {
+            this.drift.x += dx*sensitivity*2
+            this.drift.y -= dy*sensitivity*2
+            return
+        }
         this.atDesk = this.touring = false
-        const sensitivity = (touch ? 2.45 : 1.8) / Math.max(300, Math.min(innerWidth, innerHeight))
         this.yaw += dx * sensitivity
         this.pitch = clamp(this.pitch - dy * sensitivity, -1.52, 1.4)
     }
@@ -127,7 +173,7 @@ export class Walk {
         this.startYaw = this.yaw
         this.startPitch = this.pitch
         this.atDesk = false
-        this.returningToPodium = false
+        this.destination = 'floor'
         this.pan = undefined
         this.path = routeToFloor(this.position.x, this.position.y, side)
         this.touring = true
@@ -147,13 +193,55 @@ export class Walk {
             return
         }
         this.path = routeToPodium(this.position.x, this.position.y)
-        this.returningToPodium = this.touring = true
+        this.destination = 'podium'
+        this.touring = true
         this.pan = undefined
         const first = this.path.find(end => end.distanceTo(this.position)>1)
         if (first && (this.path.length>1 || first.distanceTo(this.position)>15)) {
             const heading = Math.atan2(first.x-this.position.x,this.position.y-first.y)
             if (Math.abs(shortest(heading-this.yaw))>.42) this.turnTo(heading)
         }
+    }
+
+    through(side: PassageSide) {
+        if (!this.enabled || this.touring) return
+        this.stop()
+        this.atDesk = false
+        this.reveal = 0
+        this.pan = undefined
+        this.path = routeThroughPassage(this.position.x,this.position.y,side)
+        this.destination = side
+        this.touring = true
+    }
+
+    private cross(dt: number, side: PassageSide) {
+        const entering = side === 'warehouse'
+        // Wait inside the sound lock if the second room is still loading.
+        // Moving or turning by hand cancels the walk, even while waiting.
+        const wait = entering && !this.state.warehouseReady
+        const end = this.path[this.path.length-1]
+        const heading = (entering ? -1 : 1)*Math.PI/2
+        const pitch = entering ? .068 : .02
+        if (this.motion.matches) {
+            if (wait) return
+            this.position.copy(end)
+            this.cut = true
+        } else {
+            this.delta.subVectors(this.path[0], this.position)
+            const distance = this.delta.length()
+            const target = Math.atan2(this.delta.x,-this.delta.y)
+            const aim = heading + shortest(target-heading)*THREE.MathUtils.smoothstep(distance,2,14)
+            const ease = 1-Math.exp(-dt*5)
+            this.yaw += shortest(aim-this.yaw)*ease
+            this.pitch += (pitch-this.pitch)*ease
+            if (wait && this.path.length === 1) return
+            this.position.addScaledVector(this.delta,Math.min(1,dt*16/Math.max(.001,distance)))
+            if (distance <= dt*16) this.path.shift()
+            if (this.path.length) return
+        }
+        this.touring = false
+        this.yaw = heading
+        this.pitch = pitch
     }
 
     // Both ends of the trip can require a full half-turn. Ease the look
@@ -165,7 +253,35 @@ export class Walk {
         this.pan = { start:this.yaw, pitch:this.pitch, angle, duration, time:0, step }
     }
 
+    // Measure displacement after collisions, including guided walks. Holding
+    // forward against a closed door should not keep the boots marching.
+    private stride(dt: number) {
+        const gait = this.gait
+        const d = this.delta.subVectors(this.position,this.previous)
+        const distance = d.length()
+        this.previous.copy(this.position)
+        if (this.cut || this.motion.matches || !this.enabled || dt<=0 || distance>3) {
+            gait.weight = gait.breath = 0
+            return 0
+        }
+        const pace = Math.sqrt(Math.min(1,distance/(16*dt)))
+        gait.weight = THREE.MathUtils.damp(gait.weight,pace,16,dt)
+        gait.phase += 9.8*pace*dt
+        gait.breath = Math.sin(performance.now()*.0023)
+        if (distance>.0001) {
+            const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
+            const ease = 1-Math.exp(-dt*17)
+            const height = eyeHeight(this.position.x,this.position.y,this.upper)
+            const rise = height-eyeHeight(this.position.x-d.x,this.position.y-d.y,this.upper)
+            gait.slope += (clamp(rise/distance,-.68,.68)-gait.slope)*ease
+            gait.forward += ((s*d.x-c*d.y)/distance-gait.forward)*ease
+            gait.lateral += (-(c*d.x+s*d.y)/distance-gait.lateral)*ease
+        }
+        return gait.weight
+    }
+
     update(dt: number, aspect: number) {
+        this.switchShot(this.state.trip?.shot ?? 0)
         const view = deskView(aspect)
         if (!this.enabled) {
             this.stop()
@@ -173,20 +289,33 @@ export class Walk {
             if (this.state.isEmergencyStopped) this.home()
         }
         const held = (key: string) => Number(this.pressed.has(key))
-        const dx = held('KeyD') - held('KeyA') + this.stick.x
-        const dz = held('KeyW') - held('KeyS') + held('ArrowUp') - held('ArrowDown') - this.stick.y
-        const turn = held('ArrowRight') - held('ArrowLeft')
+        let dx = held('KeyD') - held('KeyA') + this.stick.x
+        let dz = held('KeyW') - held('KeyS') + held('ArrowUp') - held('ArrowDown') - this.stick.y
+        let turn = held('ArrowRight') - held('ArrowLeft')
+        if (this.inTunnel) {
+            // Steer the point cloud without blindly walking into scenery.
+            this.velocity.set(0,0)
+            this.drift.x += (dx+turn)*dt*1.4
+            this.drift.z += dz*dt*1.4
+            this.drift.clampScalar(-1,1)
+            dx = dz = turn = 0
+        }
+        if (this.state.trip) this.drift.multiplyScalar(Math.exp(-dt*(this.inTunnel ? 1.23 : 5)))
+        else this.drift.set(0,0,0)
         if (dx || dz || turn) this.touring = this.atDesk = false
         if (this.atDesk) {
             this.position.set(view.x, view.z)
             this.yaw = view.yaw
             this.pitch = view.pitch
         }
-        if (this.touring && this.returningToPodium && !this.pan && this.path.length===1 &&
+        const podium = this.destination === 'podium'
+        if (this.touring && podium && !this.pan && this.path.length===1 &&
             this.path[0].distanceTo(this.position)<=15) {
             this.turnTo(Math.PI,this.position.clone())
         }
-        if (this.touring && this.pan) {
+        if (this.touring && (this.destination === 'warehouse' || this.destination === 'club')) {
+            this.cross(dt,this.destination)
+        } else if (this.touring && this.pan) {
             const pan = this.pan
             pan.time += dt
             const progress = THREE.MathUtils.smootherstep(pan.time,0,pan.duration)
@@ -209,9 +338,9 @@ export class Walk {
             const distance = this.delta.length()
             // Look ahead through the turns and line up with the stage on the final approach.
             const next = this.path[1] ?? stage
-            const look = this.path.length === 1 && !this.returningToPodium ? stage :
+            const look = this.path.length === 1 && !podium ? stage :
                 this.lookAhead.copy(this.path[0]).lerp(next, .55 * (1 - THREE.MathUtils.smoothstep(distance, 0, 12)))
-            const stairs = !this.returningToPodium && this.path.length === 3
+            const stairs = !podium && this.path.length === 3
             let heading = Math.atan2(look.x - this.position.x, this.position.y - look.y)
             if (stairs) {
                 // Look across the balustrade while descending. On narrow
@@ -224,43 +353,42 @@ export class Walk {
             const angle = heading - this.yaw
             const ease = 1 - Math.exp(-dt * 4.2)
             this.yaw += shortest(angle) * ease
-            const pitch = this.returningToPodium ? -.12 : stairs ? -.09 - .25 * THREE.MathUtils.smoothstep(distance, 3, 25) : this.path.length === 1 ? .04 : -.08
+            const pitch = podium ? -.12 : stairs ? -.09 - .25 * THREE.MathUtils.smoothstep(distance, 3, 25) : this.path.length === 1 ? .04 : -.08
             this.pitch += (pitch - this.pitch) * ease
             this.position.addScaledVector(this.delta, Math.min(1, dt * 17 / Math.max(.001, distance)))
             if (distance <= dt * 17) this.path.shift()
             if (!this.path.length) {
                 this.touring = false
                 this.yaw = Math.PI
-                this.pitch = this.returningToPodium ? -.12 : .04
+                this.pitch = podium ? -.12 : .04
             }
         } else {
-            this.yaw += turn * dt * 1.9
+            this.yaw += turn * dt * 1.9 * this.sensitivity
             const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
-            this.delta.set(dx * c + dz * s, dx * s - dz * c).clampLength(0, 1)
+            this.delta.set(dx * c + dz * s, dx * s - dz * c).clampLength(0, 1).multiplyScalar(this.sensitivity)
             this.velocity.lerp(this.delta, 1 - Math.exp(-dt * 14))
-            move(this.position, this.velocity.x * dt * 16, this.velocity.y * dt * 16)
+            this.upper = move(this.position, this.velocity.x * dt * 16, this.velocity.y * dt * 16, this.state.warehouseReady, this.upper)
         }
-        const speed = this.motion.matches ? 0 : this.velocity.length()
-        this.phase += speed * dt * 11
-        this.stride = Math.sin(this.phase) * speed * .085
+        const speed = this.stride(dt)
         const { x, y: z } = this.position
-        this.eye.set(x, eyeHeight(x, z) + this.stride, z)
+        this.eye.set(x, eyeHeight(x, z, this.upper) - Math.cos(2*this.gait.phase)*speed*.082, z)
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
         // Settle into a two-step at the front or on the rear platform.
         // Turning is independent of the rhythm. Walking away stops the dance.
-        const active = this.danceSpot && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        const active = (this.danceSpot || this.shot) && this.enabled && !this.motion.matches && !this.touring && speed < .1
         const dance = this.state.dance = THREE.MathUtils.damp(this.state.dance, active ? 1 : 0, 5, dt)
         if (dance > .001) {
             const phase = this.state.beat * Math.PI
             const sway = .62 * Math.sin(phase - .29) * dance
-            // Pivot over the collarbone as the visitor looks down at their
-            // feet. Keep the listener fixed to the footprint during the lean.
-            const lean = 1.24 * dance * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
-            this.eye.x += sway * Math.cos(this.yaw) + lean * Math.sin(this.yaw)
-            this.eye.z += sway * Math.sin(this.yaw) - lean * Math.cos(this.yaw)
+            this.eye.x += sway * Math.cos(this.yaw)
+            this.eye.z += sway * Math.sin(this.yaw)
             this.eye.y -= (.36 + .33 * Math.cos(phase * 2) - this.handsUp*.22) * dance
             this.direction.y += Math.sin(phase * 2 - .35) * dance * .018
         }
+        // Pivot over the collarbone when looking down, in every room.
+        const lean = 1.24 * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
+        this.eye.x += lean * Math.sin(this.yaw)
+        this.eye.z -= lean * Math.cos(this.yaw)
         this.target.copy(this.eye).addScaledVector(this.direction, 9)
         // Widen the lens over the seat on phones so both the Mac and the
         // right-hand page fit. Ease out of that framing as you turn or walk.

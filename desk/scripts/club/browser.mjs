@@ -8,7 +8,7 @@ import { createServer } from 'vite'
 async function checkAcoustics(page) {
     const levels = await page.evaluate(async () => {
         const { acoustics } = await import('/dev/src/club/acoustics.ts')
-        const render = async (z, fullLevel = false) => {
+        const render = async (x, z, fullLevel = false) => {
             const rate = 48000
             const ctx = new OfflineAudioContext(2,rate*2,rate)
             const bus = ctx.createGain(), spatial = ctx.createGain()
@@ -23,7 +23,7 @@ async function checkAcoustics(page) {
             reflection.gain.value = .25
             bus.connect(reflection).connect(spatial)
             const mix = acoustics(bus,spatial,ctx.destination)
-            mix(0,z)
+            mix(x,z)
             const audio = ctx.createBuffer(2,rate*2,rate)
             const left = audio.getChannelData(0), right = audio.getChannelData(1)
             for(let i=0;i<left.length;i++) {
@@ -46,12 +46,13 @@ async function checkAcoustics(page) {
                 return { error, peak, rms:Math.sqrt(energy/rate) }
             })
         }
-        return { podium:await render(31), wc:await render(145), stack:await render(93,true) }
+        return { podium:await render(0,31), front:await render(0,90),
+            wc:await render(0,145), stack:await render(23,93,true) }
     })
-    for (const {error} of levels.podium) assert.ok(error<.0001, JSON.stringify(levels))
+    for (const {error} of [...levels.podium,...levels.front]) assert.ok(error<.0001, JSON.stringify(levels))
     assert.ok(levels.wc[0].rms>.1 && levels.wc[1].rms<.001,JSON.stringify(levels))
     assert.ok(levels.stack[1].peak>.7 && levels.stack[1].peak<.95,JSON.stringify(levels))
-    console.log('Verified both podium channels, stack headroom and the bass-only washroom feed.',levels)
+    console.log('Verified both channels at the front and rear, stack headroom and the bass-only washroom feed.',levels)
 }
 
 async function checkSwipes(page, isChromium) {
@@ -221,10 +222,11 @@ try {
     console.log('Typed and resized the terminal.', sizes())
 
     await tap(30, 438)
-    await page.locator('.walk').waitFor({ state: 'hidden' })
+    await controls.waitFor({ state: 'detached' })
+    assert.ok(await stick.isVisible())
     await tap(195, 421)
-    await stick.waitFor()
-    console.log('Entered and skipped the reduced-motion sequence.')
+    await controls.waitFor({ state: 'attached' })
+    console.log('Kept the stick available and skipped the reduced-motion sequence.')
     // Discover the room by turning to the right and tapping the actual
     // flight. With reduced motion the landing is reached in a single cut.
     await drag(209, 17)
@@ -237,8 +239,13 @@ try {
     await decks.locator('[aria-pressed=false]').waitFor({ state: 'attached' })
     await tap(86, 421)
     await decks.locator('[aria-pressed=true]').waitFor({ state: 'attached' })
+    // The automatic cue changes every 64 beats. Slow software rendering
+    // can put the visitor in either starting cue by the time they arrive.
+    const show = decks.getByText(/next light show · currently/)
+    const before = await show.textContent()
     await tap(304, 421)
-    await decks.getByText('next light show · currently 3').waitFor({ state: 'attached' })
+    await page.waitForFunction(value => document.querySelector('.keyboard-actions button:last-child')?.textContent !== value, before)
+    assert.match(await show.textContent(), /currently [123]$/)
     await leave()
     // Turn back from the decks and step onto the physical podium.
     await drag(227, 27)
@@ -250,8 +257,26 @@ try {
     await steps.waitFor({ state: 'detached' })
     await page.locator('.home').tap()
     await decks.getByText('notebook').waitFor({ state: 'attached' })
+    // Cross both thresholds by tapping the two physical doorways.
+    await drag(209,17)
+    await drag(209,17)
+    await decks.getByText('stairs').waitFor({ state: 'attached' })
+    await tap(195,412)
+    await decks.getByText('DJ booth').waitFor({ state: 'attached' })
+    await drag(268,30)
+    await decks.getByText('walk to the warehouse').waitFor({ state: 'attached' })
+    await tap(195,421)
+    await decks.getByText(/RX-7 pop-up/).waitFor({ state: 'attached' })
+    assert.ok(models.some(path => path.endsWith('/warehouse.glb')))
+    for (let i=0;i<3;i++) await drag(227,16)
+    const exit = decks.getByText('walk to the club')
+    await exit.waitFor({ state: 'attached' })
+    await tap(195,421)
+    await exit.waitFor({ state: 'detached' })
+    await page.locator('.home').tap()
+    await decks.getByText('notebook').waitFor({ state: 'attached' })
     assert.deepEqual(errors, [])
-    console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium and return to desk.')
+    console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium, warehouse and return to desk.')
 } finally {
     await browser?.close()
     await server.close()

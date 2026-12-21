@@ -1,0 +1,291 @@
+varying vec3 world, point, face, paint;
+varying vec2 surface;
+uniform sampler2D grain, sunlight, atlas, contact;
+uniform mat4 toSun;
+uniform float time, spin, lightSize, lock, height;
+uniform vec3 sunDirection;
+const vec3 warmth=vec3(1.,.51,.19);
+const vec3 skylight=vec3(.69,.85,1.04);
+float noise2(vec2 uv){return texture2D(grain,uv/256.).r;}
+float sq(float v){return v*v;}
+float diffuse(vec3 n,vec3 l){return .15+.85*max(0.,dot(n,l));}
+float pool(vec3 r,float w){return 1./(1.+dot(r,r)/(w*w));}
+float rect(vec2 p,vec2 span){return 1.-smoothstep(-.05,.05,max(abs(p.x)-span.x,abs(p.y)-span.y));}
+
+vec3 carpet(vec3 p) {
+    // Two kilims share the weave and border, with different dyes.
+    bool upper=p.y>2.;
+    vec2 uv=upper?(p.xz+vec2(4.035,15.268))/vec2(2.206,1.942)
+                 :(p.xz+vec2(5.906,3.181))/vec2(1.997,1.948);
+    vec3 indigo=vec3(.024,.068,.071);
+    vec3 dye=upper?vec3(.16,.27,.25):vec3(.51,.095,.032);
+    vec3 yarn=vec3(.73,.567,.362);
+    float edge=max(abs(uv.x),abs(uv.y));
+    vec2 stitch=abs(fract(uv*vec2(2.25,2.25)+.5)-.5);
+    float diamond=stitch.x+stitch.y;
+    vec3 base=diamond<.32?indigo:dye;
+    if(diamond<.11 || abs(diamond-.33)<.023 || abs(diamond-.83)<.041) base=yarn;
+    if(edge>.817) {
+        float u=max(abs(uv.x),abs(uv.y))==abs(uv.x)?uv.y:uv.x;
+        base=(edge>.97 || edge<.833 || abs(edge-.937)<.009) ? yarn : indigo;
+        if(abs(edge-.889)+abs(fract(u*10.)-.5)*.081<.039) base=dye*1.35;
+    }
+    return base;
+}
+
+float sunVisibility(vec3 n, float incidence){
+    // PCF in the light's reference frame. Offset along the surface so
+    // near-parallel faces and thin steel do not shadow themselves.
+    vec3 at=(toSun*vec4(world+vec3(n.z,n.y,-n.x)*.14,1.)).xyz;
+    if(min(at.x,at.y)<0. || max(at.x,at.y)>1. || incidence<=0.)return 0.;
+    float depth=at.z-.0004;
+    float total=0.;
+    vec2 shift=vec2(.386,.579);
+    for(int i=0;i<9;i++){
+        vec2 uv=at.xy+shift*lightSize;
+        total+=smoothstep(depth-.00032,depth+.00020,texture2D(sunlight,uv).r);
+        shift=mat2(-.87,.79,-.79,-.87)*shift;
+    }
+    return total/9.;
+}
+vec3 sky(vec3 d){
+    float horizon=1.-smoothstep(.0,.6,max(0.,d.y));
+    return mix(vec3(.67,1.46,2.52),vec3(3.67,4.35,4.87),horizon)
+        +vec3(8.5,6.54,4.0)*pow(max(0.,dot(d,sunDirection)),19.);
+}
+
+// Mirror the industrial window grids in polished metal and the floor.
+vec3 windowLight(vec3 p,vec3 r,float rough){
+    float side=(9.4-p.x)/max(.001,r.x);
+    vec3 a=p+r*side;
+    float back=(13.+p.z)/max(.001,-r.z);
+    vec3 b=p+r*back;
+    bool right=side<back;
+    vec2 uv=right ? vec2(a.z+13.,a.y) : b.xy+vec2(.77,0.);
+    float span=right ? 13. : 10.21;
+    float glow=rect(uv-vec2(span*.5,4.),vec2(span*.5,2.93));
+    vec2 grid=abs(fract(uv/vec2(right?.724:.851,.75))-.5);
+    float bar=smoothstep(.367,.493,max(grid.x,grid.y));
+    float pillar=smoothstep(.413,.49,abs(fract(uv.x/(right?4.334:5.1))-.5));
+    float frame=mix((1.-bar*.77)*(1.-pillar*.92),.78,smoothstep(.17,.61,rough));
+    return skylight*glow*frame*(.69+max(0.,r.y)*1.6);
+}
+
+// Mirrored shield. The gold coating turns pale green at grazing
+// incidence. Reflect the window bars and the trusses overhead.
+vec3 visor(vec3 p,vec3 n,vec3 v){
+    vec3 r=reflect(-v,n);
+    float rim=1.-clamp(dot(n,v),0.,1.);
+    vec3 metal=mix(vec3(.86,.235,.006),vec3(1.,.57,.013),smoothstep(-.26,.36,r.y));
+    vec3 tint=mix(metal,vec3(.34,.96,.68),smoothstep(.33,.86,rim+.34*r.y));
+    vec3 ceiling=p+r*max(0.,7.41-p.y)/max(r.y,.02);
+    vec2 grid=abs(fract(ceiling.xz/vec2(2.33,4.33))-.5);
+    float roof=1.-smoothstep(.431,.493,max(grid.x,grid.y));
+    float value=.16+smoothstep(-.45,.36,r.y)*.65+smoothstep(-.19,-.135,r.y)*.58;
+    value*=1.-smoothstep(.19,.42,r.y)*(.86-.46*roof);
+    // Break the band of amber along the horizon with the uprights
+    // and dark lower bays opposite the bike.
+    float bay=abs(fract(1.95*atan(r.x,r.z)+p.x*.22)-.5);
+    float horizon=1.-smoothstep(.05,.34,abs(r.y+.04));
+    value*=1.-horizon*(.17+.59*smoothstep(.34,.39,bay));
+    value+=horizon*(1.-smoothstep(.012,.036,abs(bay-.316)))*.5;
+    value+=.96*(1.-smoothstep(.019,.046,abs(r.y-.17)));
+    vec3 panes=windowLight(p,r,.033);
+    vec3 sun=vec3(3.,2.8,2.4)*pow(max(0.,dot(r,sunDirection)),165.);
+    return tint*(value+2.1*panes)+.26*panes+sun+vec3(.03,.07,.092)*rim;
+}
+
+void main(){
+    vec3 p=point;
+    vec3 n=normalize(face)*(gl_FrontFacing?1.:-1.);
+    vec3 delta=cameraPosition-world;
+    vec3 v=normalize(vec3(-delta.z,delta.y,delta.x));
+    float edge=pow(1.-clamp(dot(n,v),0.,1.),4.);
+    #ifdef EXTERIOR
+        gl_FragColor=vec4(sky(-v),1.);
+        return;
+    #endif
+    #ifdef OUTSIDE
+        vec3 exterior=paint*(skylight*1.14+vec3(2.7,2.14,1.35)*max(0.,dot(n,sunDirection)));
+        gl_FragColor=vec4(mix(exterior,sky(-v),smoothstep(4.,65.,length(p.xz))* .73),1.);
+        return;
+    #endif
+    #ifdef GLASS
+        vec3 glass=windowLight(p,reflect(-v,n),.09);
+        gl_FragColor=vec4(paint*.48+glass, .061+.3*edge+glass.b*.045);
+        return;
+    #endif
+    int kind=int(floor(surface.x*32.));
+    #ifdef SOLID
+        if(kind==23){
+            gl_FragColor=vec4(visor(p,n,v),1.);
+            return;
+        }
+    #endif
+    vec3 col=paint;
+    float ao=clamp(surface.y,.12,1.);
+    if(kind==4 || kind==16 || kind==20){
+        if(p.y<.021 && n.y>.91){
+            vec2 uv=vec2(.5+p.x/19.,-p.z/19.);
+            ao=texture2D(contact,uv,.75).r;
+            if(height<.9){
+                vec2 car=abs(mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75)));
+                vec2 wheel=(car-vec2(.77,1.228))*vec2(6.7,5.3);
+                float tyre=exp(-dot(wheel,wheel));
+                float sill=rect(car,vec2(.887,2.1));
+                ao*=1.-(tyre*.61+sill*.285)*(1.-smoothstep(.0,.91,height));
+            }
+        }
+    }
+    #ifdef PRINT
+        vec4 mark=texture2D(atlas,surface);
+        if(mark.a<.39)discard;
+        col*=mark.rgb;
+        // The small return sign has a diffuser lit from behind.
+        if(surface.x<.18 && surface.y>.906) {
+            gl_FragColor=vec4(col*2.7,1.);
+            return;
+        }
+        ao=1.; kind=0;
+    #endif
+    vec2 uv=abs(n.y)>.68?p.xz:(abs(n.x)>.68?p.zy:p.xy);
+    float detail=noise2(uv*282.);
+    float fine=noise2(uv*62.);
+    float medium=noise2(uv*9.);
+    float cloud=noise2(uv*1.35);
+    float patina=detail*.26+fine*.27+medium*.28+cloud*.19;
+    float rough=.64;
+    float reflectivity=.032;
+    float metal=0.;
+    if(kind==1||kind==2){
+        metal=kind==1?.41:.87;
+        rough=kind==1?.38:.153;
+        reflectivity=kind==1?.18:.61;
+        col*=.89+.19*patina;
+    }else if(kind==3){
+        vec2 grainDir=abs(n.y)>.7?uv:uv.yx;
+        float fibres=noise2(grainDir*vec2(4.,128.)+medium*1.7);
+        float rings=.5+.5*sin(grainDir.y*110.+3.*noise2(grainDir*vec2(.84,7.))+.4*fibres);
+        col*=.6+.29*fibres+.18*rings+.3*patina;
+        rough=.45;
+    }else if(kind==4){
+        vec2 cell=abs(fract(uv/2.75)-.5);
+        float seam=smoothstep(.498,.4998,max(cell.x,cell.y));
+        float aggregate=smoothstep(.76,.97,detail*.45+fine*.55);
+        float stain=noise2(uv*2.35)*.32+patina*.5+noise2(uv*16.)*.18;
+        col*=(.55+.81*stain+aggregate*.19)*(1.-.39*seam);
+        rough=.36+.23*cloud;
+        reflectivity=.10;
+    }else if(kind==5 || kind==22){
+        vec2 brick=uv*vec2(3.61,11.31);
+        brick.x+=step(.5,fract(brick.y*.5))*.5;
+        float fired=noise2(floor(brick)*4.41);
+        vec2 edgeDist=(.5-abs(fract(brick)))*vec2(2.9,1.);
+        float joint=1.-smoothstep(.025,.079,min(edgeDist.x,edgeDist.y)+.04*fine);
+        col*=mix(vec3(.66,.38,.26)*(.54+fired*.66+patina*.35),vec3(.85),joint);
+        float wash=smoothstep(.22,.6,medium*.18+patina*.17+cloud*.35+.34*noise2(uv*.5));
+        col=mix(col,paint*(.64+.66*patina),wash*.86);
+        if(kind==22){
+            col=paint*(.74+.46*patina)*(1.-.33*joint);
+            col=mix(col,vec3(.39,.28,.19),smoothstep(.74,.97,medium*.38+fine*.62)*.56);
+        }
+    }else if(kind==6){
+        col*=.7+.51*patina+.11*cloud;
+        rough=.87;
+    }else if(kind==7){
+        rough=.126;
+        reflectivity=.18;
+    }else if(kind==8){
+        rough=.62;
+        col*=.9+.2*fine;
+    }else if(kind==9){
+        col*=.64+.57*detail+.13*medium;
+        col+=edge*.023;
+        rough=.96;
+    }else if(kind==10){
+        col*=.57+.7*patina+.25*max(0.,n.y);
+        rough=.42;
+        reflectivity=.087;
+    }else if(kind==11 || kind==12 || kind==15){
+        float power=kind==11?2.45:(kind==12?4.7:1.35);
+        gl_FragColor=vec4(col*power,1.);
+        return;
+    }else if(kind==13){
+        vec2 radial=p.xz-vec2(-8.884,-2.931);
+        float rad=length(radial);
+        float groove=.5+.5*cos(rad*1717.);
+        float sheen=pow(.5+.5*sin(2.*atan(radial.y,radial.x)-spin*.4),5.);
+        col+=vec3(.039,.052,.066)*sheen*(.45+.55*groove);
+        rough=.2; reflectivity=.17;
+    }else if(kind==16){
+        vec2 line=abs(fract(uv*3.)-.5);
+        col*=.82+.31*patina-.44*smoothstep(.485,.5,max(line.x,line.y));
+        rough=.28;
+    }else if(kind==17){
+        rough=.078;
+        reflectivity=.32;
+    }else if(kind==18){
+        float stone=smoothstep(.71,.81,detail*.2+fine*.8);
+        col*=.84+.27*patina-stone*vec3(.26,.36,.41);
+        rough=.29;
+        reflectivity=.109;
+    }else if(kind==19){
+        vec2 tile=uv*vec2(12.,4.7);
+        float pigment=noise2(floor(tile)*7.137);
+        float glaze=.66+.46*pigment+.27*patina;
+        vec2 grout=(.5-abs(fract(tile)-.5))*vec2(1.,2.55);
+        col=mix(col*glaze,vec3(.68,.59,.48),1.-smoothstep(.006,.029,min(grout.x,grout.y)));
+        rough=.16;
+        reflectivity=.16;
+    }else if(kind==20){
+        col=carpet(p)*(.57+.59*detail+.28*medium);
+        rough=.98;
+    }else if(kind==21){
+        vec2 dotUV=fract(uv*28.)-.5;
+        col*=.22+.78*smoothstep(.068,.161,length(dotUV));
+        rough=.55;
+        reflectivity=.082;
+    }
+
+    float rise=smoothstep(-13.1,-12.1,p.z);
+    float openSpace=mix(.47,1.,rise);
+    float right=exp(-max(0.,9.4-p.x)*.133);
+    float north=exp(-max(0.,p.z+13.)*.18)*smoothstep(-2.,3.,p.x);
+    float shade=clamp(.65+.35*n.y,.26,1.);
+    vec3 ambient=skylight*(.26+.54*right*diffuse(n,vec3(.83,.56,.0))+.72*north*diffuse(n,vec3(.0,.4,-.92)))*openSpace*shade;
+    ambient+=vec3(.345,.245,.178)*(.52+.3*n.y+.20*right)*(.75+.25*openSpace);
+    ambient+=warmth*(.68*pool(p-vec3(-4.9,2.49,-15.86),2.6)+.82*pool(p-vec3(-4.35,5.63,-14.87),2.51));
+    if(p.z < -13.1 && p.y<3.3) {
+        vec3 counter=p-vec3(-4.55,1.63,-17.53);
+        ambient+=warmth*1.06*pool(counter*vec3(.12,1.,1.),.62);
+        vec3 island=p-vec3(-4.495,1.97,-15.35);
+        ambient+=warmth*1.31*pool(island*vec3(.44,.81,1.),.78);
+    }
+    ambient+=warmth*.36*pool(p-vec3(-8.14,2.12,-4.),1.81);
+    ambient+=warmth*.86*pool(p-vec3(-5.62,1.51,-1.702),1.01);
+    vec3 bench=p-vec3(6.13,2.18,-12.49);
+    ambient+=vec3(.94,.73,.47)*pool(bench*vec3(.32,1.,1.4),.79);
+    if(p.z < -13.1 && p.y>3.5) {
+        ambient+=warmth*.84*pool(p-vec3(-5.662,4.52,-16.153),.77);
+        ambient+=warmth*.84*pool(p-vec3(-2.408,4.52,-16.153),.77);
+        ambient+=skylight*pool(p-vec3(-4.3,5.62,-17.95),1.62)*.81;
+    }
+    ambient+=warmth*.21*pool(p-vec3(-8.86,3.54,-8.6),2.95);
+    vec3 artwork=p-vec3(-9.17,3.83,-7.72);
+    float pictureLight=(.76+.24*max(0.,n.x))*smoothstep(-.16,.11,-artwork.y);
+    ambient+=vec3(.98,.86,.63)*pictureLight*pool(artwork*vec3(3.,.57,1.15),.62);
+    ambient+=lock*vec3(8.,.14,.033)*pool(p-vec3(-7.872,4.694,-12.646),.133);
+    float incidence=dot(n,sunDirection);
+    float sun=sunVisibility(n,incidence);
+    vec3 direct=vec3(4.35,3.33,2.29)*sun*max(0.,incidence);
+    if(kind==10 && incidence<0.)direct+=vec3(2.15,1.77,.67)*sunVisibility(-n,-incidence)*(-incidence);
+    vec3 r=reflect(-v,n);
+    float fresnel=reflectivity+(1.-reflectivity)*edge*.74;
+    vec3 spec=windowLight(p,r,rough)*(1.-rough)*fresnel;
+    vec3 halfVector=normalize(v+sunDirection);
+    float lobe=pow(max(0.,dot(n,halfVector)),mix(194.,8.,rough));
+    spec+=direct*lobe*fresnel*(2.5-rough);
+    spec+=skylight*(.009+fresnel*.108)*(1.-rough)*(.68+.32*r.y);
+    vec3 lit=col*(ambient*ao+direct*mix(.62,1.,ao))*(1.-metal*.4)+spec*ao*mix(vec3(1.),col,metal*.62);
+    gl_FragColor=vec4(max(vec3(.001),lit),1.);
+}

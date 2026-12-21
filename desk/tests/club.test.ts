@@ -6,6 +6,7 @@ import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/chor
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
+import { frontDance } from '../dev/src/club/path'
 
 test('the floor keeps a route to the decks and enough space for each dancer', () => {
     const people = crowdLayout()
@@ -103,6 +104,50 @@ test('elbows and wrists stay continuous through all six phrases', () => {
         previous.set(data)
     }
     expect(largest).toBeLessThan(.45)
+})
+
+test('the hands go up several rows before reaching the front stereo feed', () => {
+    for (const z of [72,77,82,85,90,92.4]) expect(frontDance(0,z)).toBeTrue()
+    expect(frontDance(4,77)).toBeTrue()
+    expect(frontDance(7,77)).toBeFalse()
+    expect(frontDance(0,68)).toBeFalse()
+    expect(roomMix(0,77).direct).toBe(0)
+    expect(roomMix(0,90).direct).toBe(1)
+})
+
+test('steps land and knees compress together on the kick, with different lead legs', () => {
+    const { pose, data } = choreographer(1)
+    for (const actor of crowdLayout().filter(p => p.role==='floor' || p.role==='visitor')) {
+        for (const beat of [0,5,11,16,27,42]) {
+            const hip = (offset: number) => {
+                pose(0,actor,beat+offset)
+                return point(data,0,'hips',0,7.36,0).y
+            }
+            const dip = hip(0)
+            for (const [s,tag] of [[-1,'L'],[1,'R']] as const) {
+                expect(point(data,0,'boot'+tag,s*1.04,.85,0).y).toBeCloseTo(.85,4)
+            }
+            expect(dip).toBeLessThan(hip(-.17))
+            expect(dip).toBeLessThan(hip(.17))
+        }
+    }
+})
+
+test('standing still relaxes the first-person rig and walking swings opposite arms and legs', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    pose(0,visitor,0,1,0)
+    const resting=data.slice()
+    pose(0,visitor,5.25,1,0)
+    // The head is omitted from the first-person model.
+    for (let i=0;i<data.length;i++) if (i<24 || i>=36) expect(data[i]).toBeCloseTo(resting[i],5)
+    for(const phase of [0,Math.PI]) {
+        pose(0,visitor,0,1,0,0,{phase,weight:1,forward:1,lateral:0,slope:0,breath:0})
+        const left=point(data,0,'handL',-2,6.52,.38)
+        const right=point(data,0,'handR',2,6.52,.38)
+        const leg=point(data,0,'bootR',1.04,.85,0).z-point(data,0,'bootL',-1.04,.85,0).z
+        expect((left.z-right.z)*leg).toBeGreaterThan(3)
+    }
 })
 
 test('the podium hears the unfiltered feed and both bathroom entrances lose treble', () => {
@@ -222,7 +267,7 @@ test('the sequence starts and ends on the unmodified room and honours reduced mo
         const frame = exposure(start+3*secondsPerBeat,false,.2)
         expect(frame.shot).toBe(shot)
         expect(frame.live).toBe(1)
-        expect(frame.time).toBeCloseTo(exposure(start+7*secondsPerBeat,false,.2).time)
+        expect(exposure(start+7*secondsPerBeat,false,.2).time).toBeGreaterThan(frame.time+1)
         expect(exposure(start+9*secondsPerBeat,false,.2).live).toBe(0)
         expect(exposure(start+3*secondsPerBeat,true).live).toBe(0)
     }
@@ -232,5 +277,26 @@ test('the sequence starts and ends on the unmodified room and honours reduced mo
         expect(exposure(end,still).amount).toBe(0)
         expect(exposure(end,still).portal).toBe(0)
         if (still) expect(exposure(1,still).time).toBe(exposure(4,still).time)
+    }
+})
+
+test('eyelids cover all camera cuts and the visual clock advances across both returns', () => {
+    for (const p of [secondsPerBeat,sphinx.period]) {
+        for (const delay of [0,.126,.98*p]) {
+            const frame = (t: number) => exposure(t,false,delay,p)
+            for(const beat of [48,56,68,76]) {
+                const cut = beat*p+delay
+                expect(frame(cut-.47).lid).toBe(0)
+                expect(frame(cut-.019).lid).toBe(1)
+                expect(frame(cut+.019).lid).toBe(1)
+                expect(frame(cut+.56).lid).toBe(0)
+                expect(frame(cut+.019).shot).not.toBe(frame(cut-.019).shot)
+                for(let i=-43;i<55;i++){
+                    const time = cut+i/60
+                    expect(frame(time+1/60).time-frame(time).time).toBeWithin(.009,.017)
+                }
+                expect(exposure(cut,true,delay,p).lid).toBe(0)
+            }
+        }
     }
 })

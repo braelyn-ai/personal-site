@@ -1,5 +1,5 @@
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import type { AppState } from '../types'
 
 
@@ -25,12 +25,22 @@ export { loadOscilloscope } from './OscilloscopeObject'
 export { loadNotepad } from './NotepadObject'
 export { loadDoor } from './Door'
 
+// Leave space to stand at the desk and turn around on the gallery.
+async function chairBesideDesk(loader: GLTFLoader, scene: THREE.Scene) {
+    const staged = new THREE.Scene()
+    await loadDeskChair(loader, staged)
+    const chair = staged.children[0]
+    chair.position.set(12.1,chair.position.y,1.3)
+    chair.rotation.y = 1.17
+    scene.add(chair)
+}
+
 // Load all simple objects that only need loader, scene, and state (or just loader and scene)
 // Note: Door is loaded separately in main.ts to ensure it loads first
 export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled([
         loadDesk(loader, scene),
-        loadDeskChair(loader, scene),
+        chairBesideDesk(loader, scene),
         loadRoboticArm(loader, scene, state),
         loadBarrier(loader, scene, state),
         loadWall(loader, scene, state),

@@ -52,10 +52,8 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         const time = Date.now() * 0.001
 
         state.beat = beatClock(state.track,time)
-        const previousShot = state.trip?.shot
         state.trip = state.pixelationAnimationStartTime ?
             exposure(time - state.pixelationAnimationStartTime * .001, state.softLights, state.untilKick, state.tripPeriod) : undefined
-        if (previousShot && !state.trip?.shot) deps.walk.cut = true
         updateCamera(camera, controls, state, deps.walk)
         // A dancing head can sway past the edge of the podium. Choose
         // the room mix at our feet, or follow the camera during a cut.

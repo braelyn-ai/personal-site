@@ -28,7 +28,7 @@ test('desktop opens at the original 75° desk camera looking at the origin', () 
     expect(Math.tan(camera.pitch) * Math.hypot(camera.x, camera.z)).toBeCloseTo(-4)
 })
 
-test('entry crosses the threshold after the swing and parks above the chair at every aspect', () => {
+test('entry crosses the threshold after the swing and stops at the desk at every aspect', () => {
     for (const aspect of [.39, .46, .65, .8, 1, 1.18, 2.4]) {
         const { x, z, fov } = deskView(aspect)
         expect(walkable(x, z)).toBeTrue()

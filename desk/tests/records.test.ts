@@ -1,64 +1,73 @@
 import { expect, test } from 'bun:test'
 import { records } from '../dev/src/club/records'
 
-// Model the media events independently of the animation clock. A real
-// element also starts at zero whenever its source changes.
+// ended is delivered after the last sample. An ended HTML element
+// rewinds automatically on play(), without needing a new src.
 function fixture(first = 0) {
     const starts: [string,number][] = []
-    let src = ''
-    const player = {
-        dataset: {} as DOMStringMap, paused: true, currentTime: 0,
-        set src(value: string) { src = value; this.currentTime = 0 },
-        get src() { return src },
-        onended() {}, onplaying() {}, onerror() {},
-        async play() {
-            this.paused = false
-            starts.push([this.dataset.record!, this.currentTime])
-            this.onplaying()
-        },
-        pause() { this.paused = true },
-        finish() { this.pause(); this.onended() },
+    function element() {
+        let src = ''
+        return {
+            dataset: {} as DOMStringMap, paused: true, ended: false, currentTime: 0, loads: 0,
+            set src(value: string) { src = value; this.currentTime = 0; this.loads++ },
+            get src() { return src },
+            onended() {}, onplaying() {}, onerror() {},
+            async play() {
+                if (this.ended) this.currentTime = 0
+                this.ended = this.paused = false
+                starts.push([this.dataset.record!, this.currentTime])
+                this.onplaying()
+            },
+            pause() { this.paused = true },
+            finish() { this.pause(); this.ended = true; this.onended() },
+        }
     }
-    const playlist = records(player as unknown as HTMLAudioElement, () => {}, first)
-    return { player, playlist, starts }
+    const a = element(), b = element()
+    const playlist = records([a,b] as unknown as [HTMLAudioElement,HTMLAudioElement], () => {}, first)
+    return { a,b,playlist,starts }
 }
 
-test('the mix and the excerpt finish before the next record starts at zero', () => {
-    const { player, playlist, starts } = fixture()
-    expect(player.src.endsWith('/berghain.mp3')).toBeTrue()
+test('the mix and excerpt finish before each handoff and keep their own decoders', () => {
+    const { a,b,playlist,starts } = fixture()
+    expect(a.src.endsWith('/berghain.mp3')).toBeTrue()
+    expect(b.src).toBe('')
     playlist.play()
     for (const t of [60,120,180,240,480,525.75]) {
-        player.currentTime = t
+        a.currentTime = t
         playlist.play()
-        expect(player.currentTime).toBe(t)
-        expect(player.dataset.record).toBe('club')
+        expect(a.currentTime).toBe(t)
+        expect(a.dataset.record).toBe('club')
     }
-    player.finish()
-    expect(player.src.endsWith('/sphinx.mp3')).toBeTrue()
-    player.currentTime = 54.2
+    a.finish()
+    expect(b.src.endsWith('/sphinx.mp3')).toBeTrue()
+    b.currentTime = 54.2
+    a.onerror()
+    a.onended()
     expect(starts).toEqual([['club',0],['sphinx',0]])
-    player.finish()
+    b.finish()
     expect(starts).toEqual([['club',0],['sphinx',0],['club',0]])
+    expect(a.loads).toBe(1)
+    expect(b.loads).toBe(1)
 })
 
 test('resuming a tab continues the current song, including when Sphinx opens', () => {
-    const { player, playlist, starts } = fixture(1)
+    const { a,b,playlist,starts } = fixture(1)
     playlist.play()
-    player.currentTime = 29
+    b.currentTime = 29
     playlist.pause()
     playlist.play()
     expect(starts).toEqual([['sphinx',0],['sphinx',29]])
     playlist.pause()
-    player.finish()
-    expect(player.paused).toBeTrue()
+    b.finish()
+    expect(a.paused).toBeTrue()
     playlist.play()
     expect(starts.at(-1)).toEqual(['club',0])
 })
 
 test('unavailable media can fall through once without a retry loop', () => {
-    const { player, playlist } = fixture()
-    player.onerror()
+    const { a,b,playlist } = fixture()
+    a.onerror()
     expect(playlist.index).toBe(1)
-    player.onerror()
+    b.onerror()
     expect(playlist.index).toBe(1)
 })

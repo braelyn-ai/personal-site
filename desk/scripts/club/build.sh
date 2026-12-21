@@ -3,10 +3,11 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 echo "Blender sources and uncompressed exports in $tmp"
-for model in hall crowd scope; do
+for model in hall crowd scope warehouse; do
     blender --background --python-exit-code 1 --python "scripts/club/$model.py" -- "${1:-public}" "$tmp/$model.glb"
     node_modules/.bin/gltf-transform meshopt "$tmp/$model.glb" "dev/src/club/assets/$model.glb"
 done
+cp "$tmp/footprint.png" dev/src/club/assets/
 
 # Previously the wall alone was three draws of 60k triangles, and a tiny
 # bagel was 53k. Keep the existing UVs, textures, materials and silhouettes.

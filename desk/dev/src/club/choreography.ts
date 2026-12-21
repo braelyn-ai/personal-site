@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, Vector4 } from 'three'
+import type { Walk } from './walk'
 
 const V = Vector3
 const { sin, cos, PI } = Math
@@ -164,7 +165,8 @@ export function choreographer(count: number) {
         joint(at+5,wrist,goal,q.premultiply(swing))
     }
 
-    function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0) {
+    function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0,
+        gait?: Walk['gait']) {
         row = index
         const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
@@ -172,14 +174,14 @@ export function choreographer(count: number) {
         const amount = (n: number) => (from===n ? 1-mix : 0)+(to===n ? mix : 0)
         const nod = amount(0)+amount(6)
         const stomp = amount(4), shuffle = amount(5), drive = amount(2)
-        // Phrase starts vary by whole beats. Slightly anticipating or
-        // sitting behind the kick keeps neighbours from moving in unison.
-        const count = beats + Math.round(phase) + .086*sin(phase*34)
+        // The feet change on whole kicks. Keep the spread of the actual
+        // impacts small (about 10 ms) while varying the lead leg and phrase.
+        const count = beats + Math.round(phase) + (player ? 0 : .022*sin(phase*34))
         const step = PI*count, long = PI*(beats+phase)/4
         const reply = sin(long*.5+.71)
-        const dip = .5+.5*cos(2*step-.55)
+        const dip = .5+.5*cos(2*step-.18)
         const bounce = dip*(.75+.25*dip)
-        const sway = cos(step-.42)
+        const sway = cos(step-.18)
         const push = energy*(.84+.16*reply)*(1-nod*(dj||waiting ? .38 : .18))
         const turn = push*((.18+.14*drive)*sin(step+.64)+.16*sin(long))
         const lift = .17+(.49+.27*stomp-(dj||waiting ? .25 : .119)*nod)*push*bounce
@@ -188,17 +190,26 @@ export function choreographer(count: number) {
         const raise = smoothstep(beatInBar,2.4,4.7)*(1-smoothstep(beatInBar,6.6,8.7))
         const sniff = smoothstep(beatInBar,5.63,6.12)*(1-smoothstep(beatInBar,6.21,6.78))
         pivot.set(dj ? .56*sin(long) : (.4+.14*shuffle)*sway*push,7.36-lift,-.17+.13*cos(step+.4))
-        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance,7.36-lift*dance,-1.13)
+        const idle = player ? 1-dance : 0
+        const speed = idle*(gait?.weight ?? 0)
+        const stride = speed*cos(gait?.phase ?? 0)
+        const shift = speed*sin(gait?.phase ?? 0)
+        const breath = idle*(gait?.breath ?? 0)
+        const armSwing = stride*(gait?.forward ?? 0)
+        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.15*shift,
+            7.36-lift*dance-.21*idle-.32*Math.abs(stride)-.12*speed,-1.13+.19*idle)
         if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
-        joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038,turn*.6,-.062*sway*push)))
+        joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038,turn*.6*(1-idle)-.13*armSwing,
+            -.062*sway*push*(1-idle)+.023*shift)))
         if (waiting) {
             rotate(1,0,waist,.083+.26*raise+.1*sniff,.07*sin(long),-.04*raise)
             rotate(2,1,neck,.28+.56*raise-.17*sniff,.24*sin(long)*(1-raise),.15*raise)
         } else {
             // The sternum follows the knees, shoulders counter-rotate the
             // hips. Head nods hit a fraction after the shoulders.
-            rotate(1,0,waist,player ? .01+lean*.19 : lean,-turn*.74,(.103+.077*shuffle)*push*sin(step+.75))
-            rotate(2,1,neck,lean+(.09+.16*push)*cos(2*step-1.11)+(dj ? .46 : .013),
+            rotate(1,0,waist,player ? .01+lean*.19*dance+.053*speed+.013*breath : lean,
+                -turn*.74*(1-idle)+.18*armSwing,(.103+.077*shuffle)*push*sin(step+.75)*(1-idle)-.04*shift)
+            rotate(2,1,neck,lean+(.09+.16*push)*cos(2*step-.59)+(dj ? .46 : .013),
                 .39*sin(long*.5)-turn,.078*sin(step+.14)*push)
         }
         for (let side = 0; side < 2; side++) {
@@ -206,15 +217,28 @@ export function choreographer(count: number) {
             const at = 3 + side * 6
             // One boot stays planted for the whole weight transfer. Only
             // the unloaded foot can swing, and it lands before the kick.
-            const foot = smoothstep(-s*sin(step+.09),.045,1)
+            const foot = smoothstep(-s*sin(step),.08,1)
             const weight = foot*push*(1-nod)
             const cross = .26+shuffle*(.78*sin(long)-.26)
-            const stride = .38+shuffle*(1.04*cos(long+side)-.48*cos(step)-.38)
+            const stepLength = .38+shuffle*(1.04*cos(long+side)-.48*cos(step)-.38)
                 +stomp*(.53-.58*s*cos(step))+drive*(.74*cos(long)-.36*s*cos(step)-.38)
             start.copy(hip).applyMatrix4(matrices[0])
-            goal.set(ankle.x+s*weight*cross,ankle.y+weight*(.32+.37*stomp+.22*shuffle),stride*weight)
-            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn,0,1)
-            joint(at+2,ankle,goal,q.setFromEuler(euler.set((.147+.113*shuffle)*weight,s*.12+.21*weight,0)))
+            goal.set(ankle.x+s*weight*cross,ankle.y+weight*(.32+.37*stomp+.22*shuffle),stepLength*weight)
+            if (idle) {
+                const travel = 2.08*s*stride
+                const climb = gait?.slope ?? 0
+                const rise = Math.max(0,-s*shift)
+                // Shorten the stride on a flight. Lift the unloaded boot
+                // above the next tread before shifting the body's weight.
+                const ahead = travel*(1-.56*Math.abs(climb))
+                dest.set(ankle.x+.76*s*stride*(gait?.lateral ?? 0),
+                    ankle.y+(.58+.61*Math.abs(climb))*rise+climb*ahead,
+                    -.74+ahead*(gait?.forward ?? 0))
+                goal.lerp(dest,idle)
+            }
+            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn*(1-idle),0,1)
+            joint(at+2,ankle,goal,q.setFromEuler(euler.set((.147+.113*shuffle)*weight*(1-idle)
+                +.17*Math.max(0,-s*shift),s*.12+.21*weight*(1-idle),0)))
             if (waiting) {
                 start.copy(shoulder).applyMatrix4(matrices[1])
                 if (side===0) {
@@ -259,23 +283,32 @@ export function choreographer(count: number) {
                 // DJ between the hands even in a tall phone viewport.
                 const t = PI*beats
                 const sweep = sin(.25*t+s*.95)
-                const pulse = sin(t+s*.71)
-                const up = dance*Math.max(hands,.92*smoothstep(sweep,-.46,.94))
+                const pulse = s*cos(t-.15)
+                const up = Math.max(hands,.92*smoothstep(sweep,-.46,.94))
                 const accent = .5+.5*sin(.5*t+s)
                 const inside = (2.18+.48*hands)*smoothstep(sin(t*.125-s*1.03),.05,.98)
                 const width = 1.06+1.46*clearance
                 const depth = 3.46-.49*clearance
                 const eye = -.62*sin(t-.29)*dance
-                const y = 8.86+up*(3.52+.42*sin(long+s))-.41*bounce+.22*pulse
+                const y = 8.86+up*(3.52+.42*sin(long+s))+(.81*up-.48)*bounce+.22*pulse
                 goal.set(eye+s*(width+(.16+.27*clearance)*pulse+.29*(1-up)),y,
                     depth-.64*(1-up)+.163*sin(long*2+s))
+                if (idle) {
+                    // Soft elbows, wrists just ahead of the thighs. The
+                    // trailing arm swings opposite the travelling boot.
+                    dest.set(s*(2.36+.14*speed+.04*breath),6.61+.28*speed+.24*Math.abs(armSwing)
+                        +.051*breath,.51-s*1.51*armSwing+.09*breath)
+                    goal.lerp(dest,idle)
+                }
                 reachGoal(at+3,shoulder,elbow,wrist,1.32*s,-1,.03)
-                finishHand(at,side,-s*(inside-.41+.19*pulse),s*(.22-.38*accent)+.14*pulse,
-                    .47+.45*up+.15*pulse, .56-.4*up+.19*accent,true)
+                finishHand(at,side,-s*((inside-.41+.19*pulse)*dance+1.23*idle),
+                    (s*(.22-.38*accent)+.14*pulse)*dance-.12*s*idle,
+                    (.47+.45*up+.15*pulse)*dance-idle,
+                    (.56-.4*up+.19*accent)*dance+(.3-.27*s*armSwing)*idle,true)
                 continue
             }
             const high = smoothstep(sin(long*.5+s*1.78),-.04,.78)*clearance
-            const leading = .5+.5*s*sin(step+.94)
+            const leading = .5+.5*s*cos(step-.1)
             const snap = leading*leading
             // Blend wrist goals, including the overhead response, before
             // solving the elbows. Mixing bone matrices would shorten the arms.

@@ -17,6 +17,7 @@ import { deckLabels } from './decks'
 import { addPosters } from './posters'
 import { flyposting, signature } from './flyposting'
 import { sightlines } from './sightlines'
+import { passage } from '../home/plan'
 
 const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn']
 const street = ['Facade','Street','Apartment','Tower','Beacon','Tarmac','Sky']
@@ -41,6 +42,10 @@ function noise() {
 export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const room = new THREE.Group()
+    const corridor = new THREE.Group()
+    const leaves: THREE.Mesh[] = []
+    corridor.name = 'Sound lock'
+    corridor.visible = false
     room.name = 'Turbinenhalle'
     const rig = clubRig()
     const throughDoors = sightlines()
@@ -52,6 +57,8 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         grain: { value: noise() },
         signature: { value: signature() },
         blockers: { value: shadows.texture },
+        sunlight: { value: null as THREE.DepthTexture | null },
+        toSun: { value: new THREE.Matrix4() },
         ...rig.uniforms,
         time: { value: 0 }, kick: { value: 0 },
         cue: { value: new THREE.Vector3() },
@@ -81,17 +88,19 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     async function load(loader: GLTFLoader) {
         const [hall, dance] = await Promise.all([
             loader.loadAsync(hallUrl),
-            fillFloor(room, loader, camera, state, walk, uniforms, shadows,throughDoors.visible).catch(error => {
+            fillFloor(room, corridor, loader, camera, state, walk, uniforms, shadows,throughDoors.visible).catch(error => {
                 console.warn('Floor performers unavailable', error)
                 return undefined
             }),
         ])
         crowd = dance
         const { scene } = hall
+        const tunnel: THREE.Mesh[] = []
         scene.traverse(child => {
             if (!(child instanceof THREE.Mesh)) return
             const finish = finishes.indexOf(child.material.name)
             if (finish >= 0) child.material = materials[finish]
+            if (/^(Passage|Baffle)/.test(child.name)) tunnel.push(child)
             const fixture = washroom.indexOf(child.material.name)
             if (fixture >= 0) child.material = fixtures[fixture]
             const exterior = street.indexOf(child.material.name)
@@ -110,6 +119,13 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
             }
             if (child.name.startsWith('Booth')) state.clubLinks.push(child)
         })
+        for (const mesh of tunnel) {
+            corridor.attach(mesh)
+            if (mesh.name.startsWith('Baffle')) {
+                mesh.userData.rest = mesh.position.z
+                leaves.push(mesh)
+            }
+        }
         rig.mount(scene)
         room.add(scene)
         addPosters(room, state)
@@ -118,15 +134,29 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     }
 
     function update(time: number) {
-        room.visible = !state.isIntro && !state.isEmergencyStopped && state.clubReady
-        if (!room.visible) return
+        const allowed = !state.isIntro && !state.isEmergencyStopped && state.clubReady
+        const x = camera.position.x
+        corridor.visible = allowed
+        room.visible = allowed && x > -61.5
+        if (allowed) {
+            const door = passage(x, state.warehouseReady)
+            for (const mesh of leaves) {
+                const gap = mesh.name[6] === '0' ? door.club : door.loft
+                mesh.visible = gap < 1
+                mesh.position.z = mesh.userData.rest + (mesh.name[7] === 'A' ? -5 : 5) * gap
+            }
+        }
+        if (!room.visible) {
+            if (allowed) crowd?.()
+            return
+        }
         camera.updateWorldMatrix(true,false)
         frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         throughDoors.update(camera.position,frustum)
         particles.visible = frustum.intersectsBox(pit) && throughDoors.visible(pit)
         for(const head of rig.heads) head.yoke.visible=particles.visible
         for (const { bounds, objects } of alleys) {
-            const visible = frustum.intersectsBox(bounds) && throughDoors.visible(bounds)
+            const visible = x > -49.1 && frustum.intersectsBox(bounds) && throughDoors.visible(bounds)
             for (const mesh of objects) mesh.visible = visible
         }
         labels()
@@ -151,5 +181,5 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         }
     }
 
-    return { room, load, update, uniforms }
+    return { room, corridor, load, update, uniforms }
 }

@@ -27,6 +27,7 @@ import { isMobileDevice, setupMobile, viewport } from './mobile'
 import { Walk } from './club/walk'
 import { createRenderer, loading, unavailable } from './club/entry'
 import { createHall } from './club/hall'
+import { warehouse } from './home/room'
 import { lighting } from '../lighting.js'
 
 const IS_MOBILE = isMobileDevice()
@@ -73,8 +74,11 @@ function start(renderer: THREE.WebGLRenderer) {
     budget.resize()
     const walk = new Walk(state)
     const hall = createHall(state, camera, walk)
+    scene.add(hall.corridor)
     const type = colorType(renderer)
     const studio = lighting(scene, camera, state, IS_MOBILE, hall.uniforms, type)
+    const home = warehouse(state, renderer, camera, studio.day, IS_MOBILE)
+    scene.add(home.building)
 
     // --- TERMINAL ---
     const terminal = new Terminal()
@@ -158,7 +162,7 @@ function start(renderer: THREE.WebGLRenderer) {
     composer.addPass(renderPass)
     composer.addPass(renderPixelatedPass)
 
-    const afterimage = new AfterimagePass(scene, camera, IS_MOBILE, type)
+    const afterimage = new AfterimagePass(scene, camera, IS_MOBILE, type, walk.drift)
 
     // Create death screen overlay
     createDeathOverlay()
@@ -171,7 +175,8 @@ function start(renderer: THREE.WebGLRenderer) {
     composer.addPass(crtPass)
 
     // --- INTERACTION ---
-    const updateControls = setupInteractions(camera, scene, state, notepad, terminal, crtPass, renderer.domElement, walk, () => prewarm(renderer, scene, camera))
+    const updateControls = setupInteractions(camera, scene, state, notepad, terminal, crtPass, renderer.domElement, walk, home,
+        () => prewarm(renderer, scene, camera))
     setupInputListeners(
         state,
         terminal,
@@ -191,6 +196,7 @@ function start(renderer: THREE.WebGLRenderer) {
         updateRoom(time) {
             updateLoading()
             hall.update(time)
+            home.update(time, loader)
             updateControls()
         },
         beforeRender: budget.beforeRender,

@@ -16,7 +16,9 @@ The scene target uses half floats when supported and falls back to 8-bit colour.
 
 The four moving heads use the position, direction and shutter of each physical lens for both surface light and scattering. Each four-bar phrase changes the geometry of the beams. A 72 × 72 RGBA texture holds one shadow depth per head in each pixel. The browser projects simplified volumes along the same bones that pose the dancers. Test shadows from the stairs and the podium, and check a beam crossing someone’s hands from the floor.
 
-The hidden passage samples the desk on first use. For 32 beats the image goes blue and resolves into larger pixels. While the camera is fully inside the CRT, the main render stops. The pass reuses the dancer rig to draw the solo and its echoes. The tunnel pauses for two eight-beat glimpses of the real room with motion trails, first on the floor and then on the podium. Check the transition back to the same camera pose, the music filter and the terminal after a full run and after skipping.
+The hidden passage samples the desk on first use. For 32 beats the image goes blue and resolves into larger pixels. Walking and looking slow to 34% of their usual rate. Inside the CRT, the controls steer the tunnel and orbit while the gallery position stays put. The pass reuses the dancer rig to draw the solo and its echoes.
+
+The visual clock advances through two eight-beat glimpses of the real room, first on the floor and then on the podium. Each has its own walkable starting point. The eyelids mask the cut after bloom. Only render the room when it contributes to the frame, and clear the light trails between shots. Check the view, music filter and terminal after a full run and after skipping from either floor.
 
 The drawing buffer starts at up to about 2.1 megapixels. Sustained frame times above 36 ms lower the internal resolution in steps. Five consecutive fast sampling windows below 20 ms restore a step. Text views keep their own resolution budget. The task shadow refreshes at most once per 75 ms during normal motion when the desk is in view. The entrance hides the room until the hinge moves. A small offscreen draw prepares the desk before entry.
 
@@ -24,7 +26,9 @@ The drawing buffer starts at up to about 2.1 megapixels. Sustained frame times a
 
 The original stereo mix (128 BPM) alternates with the unmodified 54-second mono cut of Dax J’s “Sphinx” (142 BPM) from Am Wriezener Bahnhof. One media element plays each file from the beginning until its natural end. Its playhead drives the choreography. The next visit starts on the other record when storage is available. If Web Audio stays blocked, a plain media element can play the same sequence without room processing.
 
-Check the muffled knock and swing over the podium, then follow a side aisle into the WC. The high end should disappear and a metallic rattle should follow the bass. Try both doorways. Stand on the podium, turn a full circle and raise your hands. The signal bypasses the panner, low-pass filter, echo and reverb there. The visitor’s feet determine the mix while dancing. The browser test checks the two channels independently and measures rejection of the high tones behind the wall.
+Check the muffled knock and swing over the podium, then follow a side aisle into the WC. The high end should disappear and a metallic rattle should follow the bass. Try both doorways. Stand on the rear podium and again in the centre five feet from the DJ. Turn a full circle and raise your hands. Both spots bypass the panner, low-pass filter, echo and reverb. The visitor’s feet determine the mix while dancing. The browser test checks the two channels independently and measures rejection of the high tones behind the wall.
+
+Walk through the doorway to the right of the stage. The first sliding doors mute the club as the record on the other side comes into focus. Check both directions, including reversing halfway through. The loudest part of the room is the listening area near the speakers. Pausing the turntable should hold the record in its groove. Opening the sleeve brings up a separate credited player. Playback of the local record resumes if the player fails or closes.
 
 ## Refreshing the desk light field
 

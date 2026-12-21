@@ -210,7 +210,18 @@ for sign in (-1, 1):
             box(x-sign*.88, bottom+.096, z, 1.77, .12, width+.7, oxide)
 
         window(-7 if z == 7 else -2, 24)
-        if z in (55,79,103):
+        if sign == -1 and z == 79:
+            # Service entrance under the west balcony, to the right as
+            # you face the decks. Keep the high steel window overhead.
+            box(x, -6.25, z, 1, 8.5, width, cement, 'Stone')
+            for side in (-1, 1):
+                box(x, -19.25, z+side*6, 1, 17.5, 2, cement, 'Stone')
+                box(x+.46, -18.77, z+side*5, .76, 16.56, .47, black)
+                box(x+.86, -18.77, z+side*5, .07, 16.56, .22, zinc)
+                box(x+.96, -18.1, z+side*5, .09, 1.16, .23, 0xFFD58D, 'Amber')
+            box(x+.46, -10.43, z, .81, .64, 10.46, black)
+            box(x+.9, -10.74, z, .55, .28, 8.05, 0xffc777, 'Amber')
+        elif z in (55,79,103):
             box(x, -6.75, z, 1, 9.5, width, cement, 'Stone')
             window(-21.7, -11.5)
             box(x, -24.85, z, 1, 6.3, width, cement, 'Stone')
@@ -256,7 +267,8 @@ for sign in (-1, 1):
     zone = 'West services' if sign < 0 else 'East services'
     for z in (44, 68, 92):
         for j in range(3):
-            tube((sign*(45.8+.33*j), -11.8, z-1), (sign*(45.8+.33*j), -11.8, z+22.9), .128, zinc)
+            level = -10.22 if sign < 0 else -11.8
+            tube((sign*(45.8+.33*j), level, z-1), (sign*(45.8+.33*j), level, z+22.9), .128, zinc)
         for k in range(4):
             t = z+.67+k*1.78
             box(sign*47.18, -21.2, t, 2.98, 11.6, 1.74, steel if k!=1 else oxide)
@@ -280,8 +292,8 @@ for sign in (-1, 1):
         for i in range(3):
             box(sign*x+.55*i-.58, -16.6, 24.54, .24, .38, .11, 0xff5711, 'Ruby')
     for z in (50, 74):
-        wire((sign*31, -8, z), (sign*37, -10, z+20), 5, .15)
-        wire((sign*31, -8, z), (sign*37, -10, z+20), 6.7, .07)
+        wire((sign*31, -8, z), (sign*37, -10, z+20), 2.1, .15)
+        wire((sign*31, -8, z), (sign*37, -10, z+20), 2.72, .07)
 
 # The rear riser is five treads high on all three open edges. Keep in sync
 # with podiumHeight() in path.ts. Rubber flooring and worn aluminium noses.
@@ -588,6 +600,42 @@ for sign in (-1, 1):
 
 # Daylight openings look into two different service streets.
 sys.path.insert(0, str(Path(__file__).parent))
+# Sliding acoustic doors close in sequence. The corridor and leaves are
+# independent meshes so you can still look back from either entrance.
+zone = 'Passage'
+box(-61.6, -27.32, 79, 25.2, .74, 11.2, steel)
+box(-61.8, -9.98, 79, 25.2, .91, 11.2, steel)
+for side in (-1, 1):
+    a = 79 + side*5
+    box(-61.8, -18.75, a+side*.36, 25.2, 16.65, .72, 0x5F5448)
+    for level in (-26.5, -12):
+        box(-61.8, level, a-side*.08, 24.9, .91, .21, black)
+    box(-61.8, -25.91, a-side*.08, 24.9, .073, .23, 0xffaf52, 'Amber')
+    for i in range(10):
+        box(-50.9-i*2.39, -18.71, a-side*.06, .12, 16.2, .16, 0x302a2b)
+    for offset in (.24, .69, 1.11):
+        tube((-50, -11.12, a-side*offset), (-74, -11.12, a-side*offset), .156, zinc)
+for x in (-51, -72.7):
+    box(x, -26.92, 79, 1.3, .11, 9.95, zinc)
+    for side in (-1, 1):
+        box(x, -18.71, 79+side*4.82, 1.18, 16.42, .37, black)
+    box(x, -10.95, 79, 1.18, .99, 10, black)
+for x in (-56.4, -66.5):
+    box(x, -10.71, 79, 1.58, .48, 6.7, black)
+    box(x, -10.98, 79, .76, .12, 6.12, 0xFFD898, 'Amber')
+for index, x in enumerate((-51, -72.7)):
+    for side in (-1, 1):
+        zone = 'Baffle%d%s' % (index, 'A' if side < 0 else 'B')
+        z = 79+side*2.47
+        box(x, -19, z, .42, 16.16, 4.95, 0x443f3d)
+        for a in (-1, 1):
+            box(x+a*.24, -23.6, z, .07, 5.86, 4.7, steel)
+            box(x+a*.23, -18.85, z-side*2.21, .22, 15.91, .26, black)
+            box(x+a*.23, -15.36, z-side*1.41, .14, 6.38, .48, black)
+            box(x+a*.31, -15.36, z-side*1.41, .048, 5.94, .22, 0xffdda7, 'Amber')
+            for i in range(6):
+                box(x+a*.34, -12.56-i*1.13, z-side*1.41, .03, .07, .3, black)
+
 from alley import build_alley
 for sign in (-1, 1):
     zone = 'West street' if sign < 0 else 'East street'

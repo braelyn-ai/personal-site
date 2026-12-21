@@ -1,7 +1,9 @@
 varying vec3 world,face,paint,rest;
 uniform sampler2D ink;
+uniform sampler2D sunlight;
+uniform mat4 toSun;
 uniform vec3 cue;
-uniform float kick;
+uniform float kick,daylight;
 
 void main(){
     vec3 n=normalize(face);
@@ -50,6 +52,25 @@ void main(){
         float white=pow(max(dot(r,key),0.),25.);
         rgb=c*(.015+.22*edge+.08*bounce+cue*(.21+max(r.z,0.)*1.2)
             +cool*(rail*2.7+truss*.77)+white*2.8+beam*3.);
+    }
+    if(daylight>0.){
+        vec3 sun=normalize(vec3(-.35,.577,-1.));
+        vec3 sampleAt=(toSun*vec4(world,1.)).xyz;
+        float lit=0.;
+        vec2 shift=vec2(.00039,.00028);
+        for(int i=0;i<8;i++){
+            float dist=texture2D(sunlight,sampleAt.xy+shift).r;
+            lit+=.125*smoothstep(sampleAt.z-.002,sampleAt.z,dist);
+            shift=mat2(-.87,.79,-.79,-.87)*shift;
+        }
+        float window=max(0.,dot(n,sun))*lit;
+        float specular=pow(max(0.,dot(reflect(-eye,n),sun)),24.);
+        vec3 ambient=vec3(.33,.31,.29)+vec3(.34,.4,.48)*(.5+.5*n.y);
+        vec3 warm=vec3(1.,.72,.46);
+        vec3 day=c*(ambient+warm*(window*.79))+edge*vec3(.063,.087,.11);
+        day+=warm*specular*lit*(skin>.5 ? .14 : .43);
+        if(c.b>.14 && skin<.5)day+=c*(.08+1.74*edge+3.1*specular*lit);
+        rgb=mix(rgb,day,daylight);
     }
     gl_FragColor=vec4(rgb,1.);
 }

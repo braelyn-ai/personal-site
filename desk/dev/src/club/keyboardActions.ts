@@ -3,8 +3,11 @@ import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
 import { cycleShow } from '../animations/raveLights'
 import { inspecting, type Walk } from './walk'
+import { passageTarget } from './path'
+import type { Warehouse } from '../home/room'
 
 interface Actions {
+    home: Warehouse
     enter: () => void
     openDoorLink: (link: Object3D) => void
     openPost: (row: number) => void
@@ -29,11 +32,15 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
     let posts = paper.blogPosts
     let updateDecks: (() => void) | undefined
     return () => {
+        const nearby = walk.inPassage ? actions.home.nearby() : []
+        const doorway = passageTarget(walk.eye,walk.direction)
         const mode = state.pixelationAnimationStartTime || !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
             state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
+            doorway ? doorway :
+            walk.inPassage ? nearby[0]?.label ?? 'off' :
             walk.onPodium ? 'dance' : walk.danceSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
@@ -47,7 +54,11 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         updateDecks = undefined
         group.replaceChildren()
         group.hidden = mode === 'off'
-        if (mode === 'door') {
+        if (mode === 'warehouse' || mode === 'club') {
+            add('walk to the '+mode, () => walk.through(mode))
+        } else if (walk.inPassage && mode !== 'off') {
+            for (const action of nearby) add(action.label,action.run)
+        } else if (mode === 'door') {
             add('enter', actions.enter)
             for (const link of state.doorUI!.children) {
                 if (link.userData.url) add(link.userData.label, () => actions.openDoorLink(link))

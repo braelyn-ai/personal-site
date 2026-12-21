@@ -1,5 +1,8 @@
 varying vec2 vUv;
 uniform sampler2D depthMap,grain;
+uniform sampler2D sunlight;
+uniform mat4 toSun;
+uniform vec3 sunDirection;
 uniform mat4 unproject;
 uniform vec3 eye,spill,cue;
 uniform float time,door,kick,clubTime,showClub;
@@ -78,6 +81,25 @@ void main(){
     float jitter=hash(gl_FragCoord.xy);
     vec3 fog=vec3(0.);
     float trans=1.;
+    if(eye.x< -61.){
+        // Integrate light scattering through the same depth map used by
+        // the floor, so every mullion and leaf interrupts the shafts.
+        ds=min(length(ray),186.)/float(STEPS);
+        vec3 sun=vec3(sunDirection.z,sunDirection.y,-sunDirection.x);
+        float forward=.49+1.16*pow(max(0.,dot(dir,sun)),6.);
+        for(int j=0;j<STEPS;j++){
+            float t=(float(j)+jitter)*ds;
+            vec3 p=eye+dir*t;
+            if(p.x> -74.)continue;
+            vec3 q=(toSun*vec4(p,1.)).xyz;
+            float lit=step(q.z,texture2D(sunlight,q.xy).r);
+            float scatter=ds*.00088*(.7+.61*mist(p*.16));
+            fog+=scatter*(vec3(.118,.142,.163)+vec3(1.44,1.19,.81)*lit*forward);
+            trans*=1.-scatter;
+        }
+        gl_FragColor=vec4(fog,trans);
+        return;
+    }
     for(int j=0;j<STEPS;j++){
         float t=(float(j)+jitter)*ds;
         vec3 p=eye+dir*t;

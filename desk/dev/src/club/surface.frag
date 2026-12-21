@@ -26,6 +26,16 @@ void main(){
     float stain = hash(uv*.54)*.35 + hash(uv*1.6)*.25 + hash(uv*6.)*.14 + grit*.26;
     float edge = pow(1.-clamp(dot(n,v),0.,1.),3.);
     vec3 c = paint;
+    if(world.x< -49. && p.z>73. && p.z<85. && p.y< -9.93 && finish==0) {
+        float light=falloff(vec2(min(abs(p.x-56.4),abs(p.x-66.5)),p.y+11.),6.);
+        float stripe=band(p.y,-25.8,1.3)+band(p.z,74.,1.4)+band(p.z,84.,1.4);
+        float warm=smoothstep(56.,74.,p.x);
+        vec3 hue=mix(vec3(.44,.49,.62),vec3(1.,.73,.42),warm);
+        c*=hue*(.23+1.86*light)*(.62+.7*stain);
+        c+=sodium*(.014+.025*stain)*stripe+vec3(.014,.02,.034)*edge;
+        gl_FragColor=vec4(c,1.);
+        return;
+    }
     vec3 shafts = p.z>25. && p.y<13. ? lightAt(world,n) : vec3(0.);
     if(finish <= 2){
         vec3 base = paint * (.44+stain*.87);
@@ -48,6 +58,8 @@ void main(){
         float diffuse = .48 + .52 * dot(n,key);
         float spec = pow(max(dot(n,normalize(v+key)),0.),18.);
         c = base*(sky+lamps*diffuse+wash*mainHall+3.1*shafts);
+        float threshold=falloff(vec2((world.x+49.)*.64,world.z-79.),4.6);
+        c+=base*sodium*1.91*threshold*(1.-smoothstep(-23.,-7.,p.y));
         if(finish == 0){
             // Pitted steel with chipped enamel and oxidised fasteners.
             float chip = smoothstep(.62,.749,stain*.64+grit*.36);

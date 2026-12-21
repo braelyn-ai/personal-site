@@ -62,24 +62,25 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
             }
         }
     } else if (state.trip?.shot) {
-        // A pair of remembered cuts, in the real room. Keep Walk untouched
-        // so skipping on any frame still returns to the exact desk pose.
+        // Keep the walk camera, including its floor height and user input.
+        // Add only a small moving head tilt over that pose.
         const { count, shot } = state.trip
         const platform = shot === 2
         const b = count * Math.PI
-        const hit = (.5+.5*Math.cos(b*2-.25))**1.45
+        const hit = (.5+.5*Math.cos(b*2-.18))**1.45
         const sway = Math.sin(b*(platform ? .5 : 1)-.29)
-        const pan = platform ? -.18*Math.cos(b*.2) : .42*Math.cos(.16*b+.38)
-        const tilt = platform ? -.14+.12*Math.sin(.28*b) : .064+.145*Math.sin(.21*b-.53)
-        eye.set(sway*.58, (platform ? -9 : -14) - .59*hit, (platform ? 31 : 68)+.17*Math.sin(.5*b))
-        target.set(Math.sin(pan),tilt+.026*hit,Math.cos(pan)).add(eye)
-        roll = .027*sway + .052*Math.sin(b*.27+.68)
+        const pan = platform ? -.11*Math.cos(b*.2) : .22*Math.cos(.16*b+.38)
+        const tilt = platform ? -.11+.085*Math.sin(.28*b) : .055+.102*Math.sin(.21*b-.53)
+        const pitch = THREE.MathUtils.clamp(walk.pitch+tilt+.026*hit,-1.52,1.4)
+        const yaw = walk.yaw-pan
+        target.set(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)).add(eye)
+        roll = .023*sway + .039*Math.sin(b*.27+.68)
         fov = (camera.aspect<1 ? 89 : 74)+3.6*Math.sin(b*.35)-hit*1.6
         blend = 1
     } else {
         const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
-            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : null
+            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet
         if (focus) {
             let height = focus.height
             if (focus === screen) {
@@ -96,7 +97,9 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
     }
 
     controls.target.lerp(target, blend)
-    camera.position.lerp(eye, blend)
+    // Let navigation ease into place, then follow the actual kick without
+    // adding the camera's smoothing delay to a stationary two-step.
+    camera.position.lerp(eye, walk.enabled ? THREE.MathUtils.lerp(blend,1,state.dance) : blend)
     rotation.setFromRotationMatrix(look.lookAt(eye, target, camera.up))
     camera.quaternion.slerp(rotation, blend)
     if (roll) camera.rotateZ(roll)

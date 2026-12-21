@@ -46,6 +46,12 @@ export function flyposting(room: THREE.Group) {
     c.fillText('UNISEX',356,160,148)
     c.fillRect(357,92,139,8)
     c.fillRect(357,179,139,8)
+    c.fillStyle = '#141316'
+    c.fillRect(2,2,507,46)
+    c.fillStyle = '#ffe1a0'
+    c.font = 'bold 47px monospace'
+    c.fillText('W A R E H O U S E',51,42,407)
+    for (const x of [18,490]) c.fillRect(x,22,6,6)
     const tags = [
         'M27 29 Q132 7 28 142 Q241 31 24 83 M86 35 Q132 134 107 133 L153 18 L133 97 L176 26 L134 143 L226 24 M54 162 Q132 95 219 93 L146 145',
         'M75 132 C183 41 36 21 21 79 Q12 113 118 26 L38 142 L164 27 L76 116 L166 66 L139 119 L223 28 L159 140 Q224 28 236 114 M25 162 L169 131 L102 169',
@@ -144,12 +150,15 @@ export function flyposting(room: THREE.Group) {
             const dx = (a-.5)*width, dy = (b-.5)*height
             const along = dx*cos(lean)-dy*sin(lean)
             position.push(x+along*cos(angle),y+dy*cos(lean)+dx*sin(lean),z-along*sin(angle))
-            uv.push(u+.002+a*(id===0 ? .496 : .246),v-.002-(1-b)*(id>6 ? .496 : .246))
+            if (id===0) uv.push(.002+a*.496,.951-(1-b)*.197)
+            else if (id===11) uv.push(.003+a*.493,.997-(1-b)*.043)
+            else uv.push(u+.002+a*.246,v-.002-(1-b)*(id>6 ? .496 : .246))
             colors.push(color.r,color.g,color.b)
         }
     }
+    apply(11,-50.34,-11.43,79,PI/2,8.94,1.22,0xffe6bf)
     for (const s of [-1,1]) {
-        apply(0,s*40.85,-11.86,116.451,PI,6.1,2.52,0xffac79)
+        apply(0,s*40.85,-12.1,116.451,PI,6.1,2.02,0xffac79)
         apply(s<0?4:5,s*39,-15.32,131.39,PI,11.8,7.9,0x732024,-.1*s)
         apply(6,s*37.9,-17.35,132.28,0,9.3,7.6,0x364346,.21*s)
         apply(1,s*17.53,-16.43,122.259,0,1.4,1.4,0x6a8080,.32*s)

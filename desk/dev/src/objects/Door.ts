@@ -53,6 +53,7 @@ export function releaseDoor(state: AppState) {
         group?.traverse(object => {
             if (!(object instanceof THREE.Mesh)) return
             geometry.add(object.geometry)
+            if (object.customDepthMaterial) materials.add(object.customDepthMaterial)
             for (const material of [object.material].flat()) materials.add(material)
         })
     }
@@ -76,6 +77,10 @@ export function releaseDoor(state: AppState) {
 export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<void> {
     return new Promise((resolve) => {
         loader.load(doorUrl, (gltf) => {
+        // The default shadow material can retain its last map when the next
+        // caster is untextured. Keep those uniforms private to the entrance
+        // so the desk's shadows never try to upload a closed door bitmap.
+        const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })
         const model = gltf.scene
         const box = new THREE.Box3().setFromObject(model)
         const size = box.getSize(new THREE.Vector3())
@@ -105,6 +110,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
         model.traverse(child => {
             if (child instanceof THREE.Mesh) {
                 child.castShadow = true
+                child.customDepthMaterial = depth
                 child.receiveShadow = true
                 // Make door material not reflect lights
                 if (child.material) {
@@ -338,6 +344,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
             leftWallModel.traverse(child => {
                 if (child instanceof THREE.Mesh) {
                     child.castShadow = true
+                    child.customDepthMaterial = depth
                     child.receiveShadow = true
                 }
             })
@@ -359,6 +366,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
             rightWallModel.traverse(child => {
                 if (child instanceof THREE.Mesh) {
                     child.castShadow = true
+                    child.customDepthMaterial = depth
                     child.receiveShadow = true
                 }
             })

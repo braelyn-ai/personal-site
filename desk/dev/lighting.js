@@ -33,7 +33,14 @@ export function lighting(scene, camera, state, mobile, hall, type) {
   key.shadow.normalBias = 0.012
   key.shadow.bias = -0.00022
   key.shadow.radius = 2
+  const day = {
+    grain: hall.grain,
+    sunlight: hall.sunlight,
+    toSun: hall.toSun,
+    sunDirection: { value: new T.Vector3(1,.577,-.35).normalize() },
+  }
   const uniforms = {
+    ...day,
     bounceField: { value: probes(new Uint8Array(4), 1, 1, 1) },
     roomOn: { value: 1 },
     spill: { value: new T.Vector3() },
@@ -49,7 +56,6 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     aim: hall.aim,
     optics: hall.optics,
     radiance: hall.radiance,
-    grain: hall.grain,
     blockers: hall.blockers,
     unproject: { value: new T.Matrix4() },
   }
@@ -109,10 +115,13 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     uniforms.paper.value = state.isFocusingOnNotepad && !state.isBlackout ? .96 : 0
     const text = state.isFocusingOnScreen || state.isFocusingOnNotepad ||
       state.isFocusingOnIpod || state.isFocusingOnBooth
-    crt.uniforms.reading.value = text ? 1 : 0
-    bloom.strength = text ? .105 : .68
-    if (text !== pass.reading) {
-      pass.reading = text
+    const daylight = T.MathUtils.smoothstep(-camera.position.x, 57, 78)
+    crt.uniforms.reading.value = text ? 1 : .93 * daylight
+    crt.uniforms.daylight.value = daylight
+    bloom.strength = text ? .105 : .68 - .53 * daylight
+    const detail = text || daylight > .3
+    if (detail !== pass.reading) {
+      pass.reading = detail
       pass.setPixelSize(pass.pixelSize)
     }
     uniforms.roomOn.value = state.isBlackout ? 0 : 1
@@ -210,6 +219,8 @@ export function lighting(scene, camera, state, mobile, hall, type) {
   }
   const crt = new ShaderPass({ ...CRTShader, fragmentShader: finish })
   crt.uniforms.reading = { value: 0 }
+  crt.uniforms.daylight = { value: 0 }
+  crt.uniforms.lid = { value: 0 }
   const pass = new DeskPass()
-  return { shade, pass, bloom, crt }
+  return { shade, pass, bloom, crt, day }
 }

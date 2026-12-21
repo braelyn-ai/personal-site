@@ -4,7 +4,7 @@ varying vec3 world, face, paint;
 varying float energy;
 #ifdef VISITOR
 varying vec3 rest;
-uniform float beat;
+uniform float beat,dance;
 #endif
 mat3x4 joint(int i,int actor) {
     return mat3x4(texelFetch(poses,ivec2(i*3,actor),0),
@@ -30,7 +30,7 @@ void main() {
     float reach=5.56-position.y;
     if(reach>0. && (skinIndex.x==8.||skinIndex.x==14.)){
         float side=sign(position.x);
-        float bend=.34+.29*sin(beat*1.5708+side*2.+position.z*3.)+.19*sin(beat*3.1416-side);
+        float bend=.34+dance*(.29*sin(beat*1.5708+side*2.+position.z*3.)+.19*sin(beat*3.1416-side));
         float a=-side*bend*reach*1.48;
         mat2 fold=mat2(cos(a),sin(a),-sin(a),cos(a));
         vec2 knuckle=vec2(1.91*side,5.56);

@@ -106,7 +106,7 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
         camera.updateWorldMatrix(true, false)
         view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
         throughDoors.update(camera.position,view)
-        deskProps.visible = throughDoors.visible(gallery)
+        deskProps.visible = camera.position.x > -61.5 && throughDoors.visible(gallery)
         if (!state.isIntro && !state.isEmergencyStopped) {
             for (const { mesh, box } of architecture) mesh.visible = view.intersectsBox(box) && throughDoors.visible(box)
         }

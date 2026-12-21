@@ -106,6 +106,10 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     // in so it exits the close-up without sending an extra byte to the PTY.
     window.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || e.isComposing || state.isIntro || !state.isCameraLocked) return
+        if (state.vinyl?.close()) {
+            e.preventDefault()
+            return
+        }
         if (state.pixelationAnimationStartTime) {
             e.preventDefault()
             close()
@@ -135,8 +139,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     let previous = ''
     return () => {
         const focus = inspecting(state)
-        const mode = !state.isCameraLocked || state.pixelationAnimationStartTime ? 'off' : state.isIntro ? 'intro' :
-            state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar ? 'model' :
+        const mode = !state.isCameraLocked ? 'off' : state.isIntro ? 'intro' : state.pixelationAnimationStartTime ? 'trip' :
+            state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar || state.helmet ? 'model' :
             focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' : 'explore'
         const key = mode + state.clubReady
         if (key === previous) return
@@ -144,7 +148,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         root.hidden = mode === 'off'
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
         rotateHint.hidden = mode !== 'model'
-        controls.hidden = focus
+        controls.hidden = focus || mode === 'trip'
         instructions.hidden = !state.clubReady || mode !== 'desk'
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady
         if (stick.hidden || root.hidden) holder.cancel()
@@ -167,7 +171,7 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
         moved = true
         x = e.clientX
         y = e.clientY
-        const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : null
+        const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : state.helmet?.pivot
         if (prop) prop.rotation.y += dx * 6 / Math.min(innerWidth, innerHeight)
         else if (state.isFocusingOnScreen) terminal.scroll(-dy)
         else walk.look(dx, dy, e.pointerType === 'touch')

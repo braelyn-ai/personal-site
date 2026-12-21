@@ -22,6 +22,9 @@ export class AfterimagePass extends Pass {
     private writeLight: T.WebGLRenderTarget
     private lastLight: T.WebGLRenderTarget
     private lastCount = -1
+    private lastView = new T.Quaternion()
+    private relativeView = new T.Quaternion()
+    private lastTime = 0
     private period = secondsPerBeat
     private surface?: T.Mesh
     private points?: T.Points<T.InstancedBufferGeometry>
@@ -36,6 +39,7 @@ export class AfterimagePass extends Pass {
         memory: { value: null as T.Texture | null },
         previous: { value: null as T.Texture | null },
         trail: { value: 0 }, live: { value: 0 }, count: { value: 0 },
+        shutter: { value: new T.Vector2() }, steer: { value: new T.Vector3() }, lid: { value: 0 },
         pattern: { value: null as T.Texture | null },
         hasPattern: { value: 0 },
         terminal: { value: null as T.Texture | null },
@@ -54,7 +58,8 @@ export class AfterimagePass extends Pass {
         fragmentShader: dreamShader,
     }))
 
-    constructor(private world: T.Scene, private eye: T.PerspectiveCamera, private mobile: boolean, type: T.TextureDataType) {
+    constructor(private world: T.Scene, private eye: T.PerspectiveCamera, private mobile: boolean,
+        type: T.TextureDataType, private drift: T.Vector3) {
         super()
         this.enabled = false
         this.stage.background = new T.Color(0)
@@ -138,6 +143,20 @@ export class AfterimagePass extends Pass {
         if (!this.points) this.prepare()
         const { time:t, amount, portal } = frame
         const { lens, eye, uniforms } = this
+        // Approximate an angular shutter in screen space. A cut has no
+        // meaningful velocity and never drags the last view into the next.
+        const now = performance.now()
+        const delta = now-this.lastTime
+        const angle = this.relativeView.copy(this.lastView).invert().multiply(eye.quaternion)
+        const scale = 1/Math.tan(eye.fov*Math.PI/360)
+        const sameShot = frame.live === uniforms.live.value
+        if (!still && sameShot && this.lastTime && delta>0 && delta<180) {
+            uniforms.shutter.value.set(-angle.y/eye.aspect,angle.x).multiplyScalar(118*scale/delta).clampLength(0,.14)
+        } else uniforms.shutter.value.set(0,0)
+        this.lastView.copy(eye.quaternion)
+        this.lastTime = now
+        uniforms.steer.value.copy(this.drift)
+        uniforms.lid.value = frame.lid
         uniforms.amount.value = amount
         uniforms.onset.value = frame.onset
         uniforms.live.value = frame.live
@@ -172,6 +191,9 @@ export class AfterimagePass extends Pass {
             const crane = ease(t,14.2,18.3), home = ease(t,18.18,21.38)
             lens.position.set(-5.65*crane,.53+7.86*crane,10.6+1.4*(1-wide)-3.4*crane)
             lens.lookAt(0,0,0)
+            lens.translateX(this.drift.x*1.72)
+            lens.translateY(this.drift.y*1.35)
+            lens.translateZ(-this.drift.z*2.7)
             lens.position.lerp(eye.position,home)
             lens.quaternion.slerp(eye.quaternion,home)
             lens.fov = T.MathUtils.lerp(fov,eye.fov,home)
@@ -192,7 +214,7 @@ export class AfterimagePass extends Pass {
         }
         if (live.value > 0) {
             const step = count.value-this.lastCount
-            trail.value = this.lastCount >= 0 && step > 0 ? Math.min(.69, Math.exp(-step*9)) : 0
+            trail.value = this.lastCount >= 0 && step > 0 ? Math.min(.87, Math.exp(-step*4.2)) : 0
             previous.value = this.lastLight.texture
             renderer.setRenderTarget(this.writeLight)
             this.diffusion.render(renderer)
@@ -208,6 +230,8 @@ export class AfterimagePass extends Pass {
 
     stop() {
         this.enabled = false
+        this.lastTime = 0
+        this.uniforms.shutter.value.set(0,0)
         this.uniforms.room.value = null
         this.snapshot.dispose()
         this.writeLight.dispose()

@@ -1,0 +1,69 @@
+import { MathUtils } from 'three'
+
+// The passage is on the west wall (negative X). In the workshop we
+// measure in metres, with -Z ahead as you enter, +X on the window side.
+export const entrance = { x: -74, z: 79, floor: -27, units: 8 }
+export const across = (z: number) => (entrance.z - z) / entrance.units
+export const depth = (x: number) => (x - entrance.x) / entrance.units
+export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
+const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
+const landing = 3.52
+
+// The two pocket doors never reveal the day and night scenes together.
+// Progress is a function of distance, so a reversal never traps anyone.
+export function passage(x: number, ready: boolean) {
+    return {
+        club: 1 - MathUtils.smoothstep(-x, 54, 60),
+        loft: ready ? MathUtils.smoothstep(-x, 62, 70) : 0,
+    }
+}
+
+// The gallery overlaps the kitchen approach. The only place the two
+// paths join is at the foot of the stairs, well clear of the counter.
+export function onGallery(x: number, z: number, upper: boolean) {
+    const v = depth(x)
+    return v <= -11.3 && v >= -12.64 && (upper || across(z) < -7.85)
+}
+
+export function warehouseFloor(x: number, z: number, upper = false) {
+    if (upper) return landing
+    const u = across(z), v = depth(x)
+    if (u >= -7.52 || v > -5.42 || v < -12.64) return 0
+    return landing * MathUtils.clamp((-v - 5.42) / 5.88, 0, 1)
+}
+
+export function warehouseWalk(x: number, z: number, ready: boolean, upper = false) {
+    const u = across(z), v = depth(x)
+    if (v > -.29) return Math.abs(u) < .385 && (ready || x >= -69.6)
+    if (Math.abs(u) > 9.09 || v < -17.91) return false
+
+    // A continuous path up the floating treads, across the gallery and
+    // up to (but never through) the bedroom door and glazed partition.
+    if (upper) return v >= -12.64 && (u < -7.85 || u <= -4.43 && v < -11.61)
+    if (u < -7.52 && v < -5.42 && v > -13.46) return u < -7.85 && v >= -12.64
+    if (v <= -12.61 && v >= -13.46 && (u < -6.54 || u > -1.96)) return false
+    if (v < -13.46) {
+        if (u < -8.97 || u > -1.18 || v < -17.07) return false
+        if (u < -7.51 && v < -16.93 || u > -2.13 && v < -16.77) return false
+        if (u < -7.89 && v > -14.49) return false
+        return !(u > -6.41 && u < -2.58 && v > -16.21 && v < -14.13)
+    }
+    const inside = (a: number, b: number, w: number, d: number) => Math.abs(u - a) < w && Math.abs(v - b) < d
+    if (inside(-8.78, -3.2, .63, 1.89) || inside(-8.54, -.73, .75, .68)) return false
+    if (inside(-4.81, -3.14, .83, 1.82) || inside(-6.43, -3.16, .6, .99)) return false
+    if (inside(-7.3, -9.45, .34, 3.95)) return false
+    if (inside(-6.88, -6.18, .49, .47) || inside(-6.68,-11.74,.81,.76)) return false
+    if (inside(-6.57,-.64,.77,.55) || inside(-3.17,-.74,.58,.54) || inside(-2.16,-.59,.41,.42)) return false
+    if (inside(8.33,-1.11,1.31,.64) || inside(8.65,-2.49,.42,.48) || inside(1.37,-.55,.47,.42)) return false
+    if (inside(4.51, -.51, 2.01, .54)) return false
+    if (inside(8.72,-10.31,.54,.63) || inside(7.81,-11.39,.42,.45)) return false
+    if (inside(6.26, -12.5, 3.34, .86) || inside(8.97, -6.72, .68, 2.82)) return false
+    if (inside(4.84, -4.14, .82, .74) || inside(1.16, -8.24, .45, .73)) return false
+    if (inside(-.29, -5.91, .54, .52)) return false
+    if (inside(-.32, -11.42, 1, 1.35) || inside(1.61, -11.46, 1, 1.35)) return false
+    // Bring collision into the rotated footprint of the car. Leave space
+    // to walk around the nose and between either wing and the lift towers.
+    const a = Math.abs((u - bay.x) * cs - (v - bay.z) * sn)
+    const b = (u - bay.x) * sn + (v - bay.z) * cs
+    return !(a < 1.12 && Math.abs(b) < 2.46 || a < 1.95 && Math.abs(b + .12) < .53)
+}

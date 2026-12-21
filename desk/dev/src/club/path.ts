@@ -1,8 +1,10 @@
-import { MathUtils, Vector2 } from 'three'
+import { MathUtils, Vector2, type Vector3 } from 'three'
+import { entrance, onGallery, warehouseFloor, warehouseWalk } from '../home/plan'
 
 // Floor plan in Blender world coordinates (X, Z). Inset each edge so a
 // visitor can look straight down without putting the lens through a rail.
-export function walkable(x: number, z: number) {
+export function walkable(x: number, z: number, homeReady = true, upper = false) {
+    if (x < -44.8) return warehouseWalk(x, z, homeReady, upper)
     const side = Math.abs(x)
     if (z < -2 || z > 165.5 || side > 44.8) return false
     // Both side aisles continue behind the stacks. Pass either end of
@@ -22,7 +24,7 @@ export function walkable(x: number, z: number) {
     // At arm's length from the controls, the front row can reach up and
     // turn sideways without putting a hand through the lip of the booth.
     if (z > 92.4 + 2.6*MathUtils.smoothstep(side,4.4,11)) return false
-    if (z < 5.2 && side < 8.6) return false // desk
+    if (z < 5.2 && x > -8.6 && x < 16.25) return false // desk and chair
     if (z < 9 && side < 43) return true
     if (side > 31.4 && side < 42.6 && z >= 8 && z <= 39) return true
     if (side < 28.5 && z < 22.3) return true
@@ -33,12 +35,14 @@ export function walkable(x: number, z: number) {
 
 // The Vector2's y component is world Z. Resolve axes separately to slide along
 // rails, and substep long frames so the camera never crosses a narrow barrier.
-export function move(position: Vector2, dx: number, dz: number) {
+export function move(position: Vector2, dx: number, dz: number, homeReady = true, upper = false) {
     const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / .5)
     for (let i = 0; i < steps; i++) {
-        if (walkable(position.x + dx / steps, position.y)) position.x += dx / steps
-        if (walkable(position.x, position.y + dz / steps)) position.y += dz / steps
+        if (walkable(position.x + dx / steps, position.y, homeReady, upper)) position.x += dx / steps
+        if (walkable(position.x, position.y + dz / steps, homeReady, upper)) position.y += dz / steps
+        upper = onGallery(position.x, position.y, upper)
     }
+    return upper
 }
 
 // Five one-unit treads around the rear rostrum. The visitor can approach
@@ -48,14 +52,20 @@ export function podiumHeight(x: number, z: number) {
     return MathUtils.clamp(5 - edge / 1.15, 0, 5)
 }
 
-// The DJ stands at z=104.25. Around five feet away, the centre aisle
-// opens into a small oval. Use the same footprint for the dance and audio.
+// The DJ stands at z=104.25. Keep the unfiltered feed in the sweet spot.
 export function frontMix(x: number, z: number) {
     const distance = Math.hypot(x*1.28,z-90)
     return 1-MathUtils.smoothstep(distance,5.25,8.5)
 }
 
-export function eyeHeight(x: number, z: number) {
+// Carry the hands-up response a few more rows down the centre aisle.
+// Stepping back into the crowd still brings back the sound of the room.
+export function frontDance(x: number, z: number) {
+    return Math.hypot(x*1.28, Math.max(0,77-z,z-90)) <= 5.25
+}
+
+export function eyeHeight(x: number, z: number, upper = false) {
+    if (x < entrance.x) return -14 + entrance.units * warehouseFloor(x,z,upper)
     if (Math.abs(x) < 30) return z < 24 ? 4 : -14 + podiumHeight(x, z)
     return 4 - 18 * MathUtils.clamp((z - 10) / 28, 0, 1)
 }
@@ -72,8 +82,44 @@ export function routeToPodium(x: number, z: number) {
     return route
 }
 
-// At full sweep the latch travels 9.1 units behind the frame. The back
-// of the wooden chair ends at z=9.72, including its caster wheels.
+export type PassageSide = 'warehouse' | 'club'
+
+// Only the lit frame and the space between the jambs count as a tap.
+// Check the angle against both the club entrance and the door back.
+export function passageTarget(eye: Vector3, direction: Vector3): PassageSide | undefined {
+    const inward = direction.x < 0
+    const { x, z } = eye
+    if (eye.y > -11 || Math.abs(direction.x) < .1) return
+    if (inward) {
+        if (x > 5 || x < -72 || z < 40 || z > 95) return
+    } else {
+        if (x > -49 || x < -105 || Math.abs(z-79) > (x < -83 ? 15 : 5)) return
+    }
+    const wall = inward ? x > -48 ? -49 : -73 : x < -74 ? -74 : -48
+    const t = (wall-x)/direction.x
+    const y = eye.y + t*direction.y
+    if (y < -27 || y > -8.57 || Math.abs(z+t*direction.z-79) > 5.2) return
+    return inward ? 'warehouse' : 'club'
+}
+
+export function routeThroughPassage(x: number, z: number, side: PassageSide) {
+    const route = []
+    if (side === 'warehouse') {
+        // Clear the supports before lining up with the narrow corridor.
+        if (x > -29.7) route.push(new Vector2(-28,79))
+        else if (x > -36.3) route.push(new Vector2(-38,z))
+        if (x >= -44.8) route.push(new Vector2(-43,79))
+        if (x > -68) route.push(new Vector2(-68,79))
+        route.push(new Vector2(-83,79))
+    } else {
+        if (x < -83) route.push(new Vector2(-83,79))
+        if (x <= -76.32) route.push(new Vector2(-77,79))
+        route.push(new Vector2(-40,79))
+    }
+    return route
+}
+
+// At full sweep the latch travels 9.1 units behind the frame.
 export const doorZ = 20.25
 
 export function entryProgress(elapsed: number) {

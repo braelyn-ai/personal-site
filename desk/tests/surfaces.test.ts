@@ -154,8 +154,27 @@ test('each dancer has two detail levels rigged for the same pose texture', async
     }
 })
 
+test('the two sliding doors, warehouse mechanisms and their print surfaces survive export', async () => {
+    const hall = await glb('hall')
+    for (const side of ['0A','0B','1A','1B']) {
+        expect(hall.nodes.some(n => n.name === 'Baffle'+side+' Iron')).toBeTrue()
+    }
+    const house = await glb('warehouse')
+    for (const name of ['FC_Solid','FC_Print','FC_Glass','LeftEye_Solid','RightEye_Solid',
+        'LiftArms_Solid','Posts_Solid','LiftPanel_Solid','SuperDuke_Solid','MT10_Solid','LockLever_Solid',
+        'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
+        'BedroomDoor_Solid','Loft_Glass','Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
+        const node = house.nodes.find(n => n.name === name)
+        const primitive = house.meshes[node.mesh].primitives[0]
+        expect(house.materials[primitive.material].name).toBe(name.split('_')[1])
+        for (const attr of ['POSITION','NORMAL','TEXCOORD_0','COLOR_0']) {
+            expect(primitive.attributes[attr]).toBeDefined()
+        }
+    }
+})
+
 test('local derivatives contain actual Meshopt glTF data and require no Draco decoder', async () => {
-    for (const file of ['monitor', 'wall', 'bike', 'car', 'bagel', 'plane', 'scope', 'hall','crowd']) {
+    for (const file of ['monitor', 'wall', 'bike', 'car', 'bagel', 'plane', 'scope', 'hall','crowd','warehouse']) {
         const asset = await glb(file)
         expect(asset.extensionsRequired).toContain('EXT_meshopt_compression')
         expect(asset.extensionsRequired).not.toContain('KHR_draco_mesh_compression')

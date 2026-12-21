@@ -14,6 +14,8 @@ float lampDistance(vec3 q, vec3 ray){
     return length(q-ray*clamp(dot(q,ray)/dot(ray,ray),0.,1.));
 }
 void main() {
+    // The enclosed service bridge crosses the west access lane.
+    if(world.x< -49. && world.x> -74.4 && world.y< -10. && abs(world.z-79.)<5.3) discard;
     vec3 n=normalize(face);
     vec3 p=vec3(abs(world.x),world.yz);
     vec3 eye=vec3(cameraPosition.x*sign(world.x),cameraPosition.yz);

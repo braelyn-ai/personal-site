@@ -1,0 +1,130 @@
+import * as T from 'three'
+import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import type { AppState } from '../types'
+import vertexShader from './daylight.vert?raw'
+import fragmentShader from './daylight.frag?raw'
+import { entrance } from './plan'
+import { listener } from '../sound'
+import { mechanisms } from './mechanisms'
+import { graphics } from './graphics'
+import warehouseUrl from '../club/assets/warehouse.glb?url'
+import contactUrl from '../club/assets/footprint.png?url'
+
+export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.Camera,
+    light: { grain: T.IUniform, sunlight: T.IUniform, toSun: T.IUniform, sunDirection: T.IUniform }, mobile: boolean) {
+    // Separate scene to let the orthographic sun see only the day room.
+    const building = new T.Scene()
+    building.name = 'Workshop'
+    building.position.set(entrance.x, entrance.floor, entrance.z)
+    building.rotation.y = Math.PI / 2
+    building.scale.setScalar(entrance.units)
+    building.visible = false
+    const resolution = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 3072)
+    const uniforms = {
+        grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
+        atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
+        lightSize: { value: 1.21 / resolution }, time: { value: 0 },
+        spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 },
+    }
+    const surfaces = new Map<string,T.ShaderMaterial>()
+    function finish(kind: string) {
+        let surface = surfaces.get(kind)
+        if (!surface) {
+            surface = new T.ShaderMaterial({
+                name: kind, uniforms, vertexShader, fragmentShader, vertexColors: true,
+                defines: { [kind.toUpperCase()]: 1 },
+                side: T.DoubleSide, transparent: kind === 'Glass', depthWrite: kind !== 'Glass', forceSinglePass: true,
+            })
+            surfaces.set(kind, surface)
+        }
+        return surface
+    }
+
+    const sun = new T.OrthographicCamera(-108,108,90,-90,10,388)
+    const focus = new T.Vector3(-126,-8,79)
+    const { x, y, z } = uniforms.sunDirection.value
+    sun.position.copy(focus).addScaledVector(new T.Vector3(z,y,-x),200)
+    sun.lookAt(focus)
+    sun.layers.set(3)
+    sun.updateMatrixWorld()
+    uniforms.toSun.value.makeScale(.5,.5,.5).setPosition(.5,.5,.5)
+        .multiply(sun.projectionMatrix).multiply(sun.matrixWorldInverse)
+    const cast = new T.MeshDepthMaterial({ side: T.DoubleSide, colorWrite: false })
+    const shadows = new T.WebGLRenderTarget(resolution,resolution, {
+        depthTexture: new T.DepthTexture(resolution,resolution,T.UnsignedIntType),
+        format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
+    })
+    let dirty = true
+    renderer.domElement.addEventListener('webglcontextrestored', () => { dirty = true })
+
+    function traceSun() {
+        const previous = renderer.getRenderTarget()
+        try {
+            building.overrideMaterial = cast
+            renderer.setRenderTarget(shadows)
+            renderer.clear()
+            renderer.render(building, sun)
+            uniforms.sunlight.value = shadows.depthTexture
+            dirty = false
+        } finally {
+            building.overrideMaterial = null
+            renderer.setRenderTarget(previous)
+        }
+    }
+
+    const interactive = mechanisms(state,listener)
+    let pending = false
+    let retry = 0
+    async function load(loader: GLTFLoader) {
+        if (state.warehouseReady || pending || performance.now() < retry) return
+        pending = true
+        try {
+            const [{ scene }, sheet, contact] = await Promise.all([
+                loader.loadAsync(warehouseUrl), graphics(), new T.TextureLoader().loadAsync(contactUrl),
+            ])
+            uniforms.atlas.value = sheet
+            uniforms.contact.value = contact
+            scene.traverse(child => {
+                if (!(child instanceof T.Mesh)) return
+                const kind = child.name.startsWith('Outside') && child.material.name === 'Solid' ? 'Outside' : child.material.name
+                child.material = finish(kind)
+                if (kind === 'Solid') child.layers.enable(3)
+            })
+            interactive.mount(scene)
+            building.add(scene)
+            state.warehouseReady = true
+        } catch (error) {
+            retry = performance.now() + 6000
+            console.warn('Workshop model unavailable', error)
+        } finally {
+            pending = false
+        }
+    }
+    let frame = 0, shadowTime = 0
+    function update(time: number, loader: GLTFLoader) {
+        const active = !state.isIntro && !state.isEmergencyStopped && state.clubReady
+        // A brief flash of the floor in the desk sequence is not an
+        // approach to the warehouse. Avoid loading the model over the cut.
+        if (active && !state.trip && camera.position.z > 28 && camera.position.x < 14) void load(loader)
+        building.visible = active && state.warehouseReady && camera.position.x < -61
+        if (!building.visible) return
+        uniforms.time.value = state.softLights ? 0 : time % 3600
+        const { moving, spin, lock, height } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
+        frame = time
+        uniforms.spin.value = spin
+        uniforms.lock.value = lock
+        uniforms.height.value = height
+        dirty ||= moving
+        if (dirty && (!moving || time-shadowTime > .12)) {
+            traceSun()
+            shadowTime = time
+        }
+    }
+    return {
+        building, update, load,
+        hit: (ray: T.Raycaster) => building.visible ? interactive.hit(ray) : undefined,
+        nearby: () => building.visible ? interactive.nearby(camera.position) : [],
+    }
+}
+
+export type Warehouse = ReturnType<typeof warehouse>

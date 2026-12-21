@@ -20,11 +20,12 @@ export function tunnel(uniforms: Record<string,T.IUniform>) {
         blending:T.AdditiveBlending, forceSinglePass:true,
         vertexShader:`
             uniform float time, pulse;
+            uniform vec3 steer;
             varying float side, opacity, depth;
             varying vec2 coord;
             void main(){
                 float t=time-3.63;
-                float age=t*.98+.64*sin(t*.71);
+                float age=t*.98+.64*sin(t*.71)+steer.z*.49;
                 float index=mod(float(gl_InstanceID)-age*3.4,64.);
                 float distance=1.44+index*(.43+.021*index);
                 float offset=distance*.066;
@@ -33,6 +34,7 @@ export function tunnel(uniforms: Record<string,T.IUniform>) {
                 vec2 ring=position.xy*(vec2(2.56,1.81)+vec2(1.)*(position.z-.5)*.24);
                 ring=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*ring;
                 ring+=twist*offset*vec2(sin(offset*.86-.69*t)*1.3,cos(offset-.6*t))*.65;
+                ring-=steer.xy*(.51+.055*distance);
                 float departure=1.-smoothstep(3.,6.5,t);
                 float returnTrip=smoothstep(10.,13.4,t);
                 ring*=1.+twist*.09*sin(index*.88+.35*t)+.019*pulse+3.1*returnTrip;
