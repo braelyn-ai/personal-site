@@ -20,8 +20,8 @@ ENV VITE_BLOG_API_URL=$VITE_BLOG_API_URL
 ENV VITE_BUCKET_URL=$VITE_BUCKET_URL
 ENV VITE_API_URL=$VITE_API_URL
 
-# Build the app
-RUN bun run build
+# Check bundled meshes and interaction geometry before publishing the build
+RUN bun test tests && bun run build
 
 # Production stage
 FROM nginx:alpine

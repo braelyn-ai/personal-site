@@ -6,11 +6,18 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && vite build --config dev/vite.config.js",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:browser": "node scripts/club/browser.mjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.3.0",
+    "@gltf-transform/core": "^4.3.0",
+    "@gltf-transform/extensions": "^4.3.0",
+    "@types/omggif": "^1.0.5",
     "@vitejs/plugin-react": "^5.1.2",
+    "meshoptimizer": "^1.0.1",
+    "playwright": "1.58.2",
+    "sharp": "^0.34.5",
     "vite": "^7.2.2"
   },
   "dependencies": {
@@ -18,6 +25,7 @@
     "@xterm/addon-canvas": "^0.7.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
+    "omggif": "1.0.10",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "three": "^0.181.2",

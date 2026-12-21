@@ -1,0 +1,2 @@
+# Small, versioned Blender derivatives ship with the hashed JS build.
+*.glb -filter -diff -merge -text

@@ -6,6 +6,10 @@ An immersive 3D desk environment built with Three.js, featuring interactive obje
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat&logo=vite&logoColor=white)
 
+## Club preview
+
+Open [braelyn.ai/dev](https://braelyn.ai/dev) or [localhost:5173/dev/](http://localhost:5173/dev/) to try the walkable club on desktop or mobile. The homepage retains the original scene. See the [club guide](dev/CLUB.md) for controls, Blender sources and tests.
+
 ## Features
 
 ### 🖥️ Interactive Terminal

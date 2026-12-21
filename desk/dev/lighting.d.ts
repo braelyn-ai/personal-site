@@ -1,0 +1,14 @@
+import type * as THREE from 'three'
+import type { Pass } from 'three/examples/jsm/postprocessing/Pass.js'
+import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
+import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import type { AppState } from './src/types'
+
+export function lighting(scene: THREE.Scene, camera: THREE.PerspectiveCamera, state: AppState, mobile: boolean, hall: {
+    time: THREE.IUniform, kick: THREE.IUniform, cue: THREE.IUniform
+}, type: THREE.TextureDataType): {
+    shade(object: THREE.Object3D | null): void
+    pass: Pass & { pixelSize: number; setPixelSize(size: number): void }
+    bloom: UnrealBloomPass
+    crt: ShaderPass
+}

@@ -1,0 +1,78 @@
+# The desk and the club
+
+The steel door still opens onto Braelyn’s desk. Turn around and the muffled music has a source. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to the decks. The suspended scope mirrors the one on the desk. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
+
+## Run locally
+
+From `desk/` with [Bun](https://bun.sh/) and a WebGL 2 browser, run
+
+```sh
+bun install --frozen-lockfile
+bun dev
+```
+
+Open [the club at /dev/](http://localhost:5173/dev/). To try it from a phone on your own network, use `bun dev --host` and append `/dev/` to the network URL Vite prints. The computer and iPod need a reachable [API](../../api/README.md) for a live shell and Last.fm. A development server on the phone’s `localhost` points back to the phone.
+
+A checkout with Git LFS files uses the originals in `public/`. When only pointer files are present, Vite proxies media and blog requests to the public hosts during development and preview. Run the website with the checked-in Blender exports. Blender is only needed to change them.
+
+| Optional environment variable | Use |
+| --- | --- |
+| `VITE_API_URL` | FastAPI origin for terminal sessions, Last.fm and analytics. Defaults to `http://localhost:8000`. |
+| `VITE_BLOG_API_URL` | Origin serving `posts.json`. Defaults to the public blog. |
+| `VITE_BUCKET_URL` | URL of the original media directory, including its `/desk` prefix. The bucket must allow the site origin and byte-range requests for music. |
+| `VITE_CAPTURE` | Set to `true` for a desktop desk lighting capture at `/dev/`. See [lighting notes](README.md). |
+
+## Explore
+
+- Click or tap **enter**, or press Enter. The speaker and sun buttons control sound and flashing from the entrance onward. Reduced motion starts with steady lights and skips animated travel to the floor.
+- Drag or swipe to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
+- **club** turns toward the hall and walks downstairs. Move or drag to take over. **desk** returns home. **back** or Escape leaves a close-up and restores the previous view.
+- Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
+- The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
+- Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
+- Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
+
+## Edit the room
+
+[Blender](https://www.blender.org/) builds the hall. Three.js renders the exported geometry, lights, interactive surfaces, audio and effects. The homepage loads `src/main.ts` and the club preview loads `dev/src/main.ts`. Both reuse the original desk loaders, lights, scope and shaders. All paths in this table start at `desk/`.
+
+| File | Responsibility |
+| --- | --- |
+| `scripts/club/hall.py` | Architecture, fixtures, speaker arrays, turntables and mixer, with baked contact shadows in vertex colours |
+| `dev/src/club/hall.ts`, `surface.frag`, `signal.ts` | Materials, reflected lights, audio spectrum and phosphor traces |
+| `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
+| `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
+| `dev/src/club/controls.ts`, `dev/src/interaction.ts` | Touch input, object picking and CRT distortion correction |
+| `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
+| `dev/src/meshes/Terminal.ts`, `dev/src/terminalSession.ts` | Canvas layers on the glass, keyboard, viewport fit and WebSocket PTY |
+| `dev/src/sound.ts` | Streamed spatial music, filter, reverb, analyser, effects and master volume |
+| `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, shafts, bloom, CRT and reading mode |
+
+The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9 and the dance floor at Y = −27. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
+
+To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall and intermediate exports.
+
+```sh
+bash scripts/club/build.sh public
+# Or supply a separate unpacked copy of desk/public
+# bash scripts/club/build.sh /path/to/desk-media
+node scripts/club/prints.mjs
+```
+
+The print script reads four photos under `../blog/assets/` using Sharp. It also refreshes `recentPosts.json` from the blog. This local sheet keeps five links available while the live feed loads or if the request fails. The build script keeps the monitor screen and hinge geometry intact, simplifies the original scope around its live UVs, and optimizes the wall and desk miniatures. It also runs `textures.mjs` to cap static texture sizes on phones. These copies mirror the source paths inside `dev/src/club/assets/mobile/`. The live CRT and notebook keep their full canvas textures.
+
+The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Model credits](public/credits.txt) are also served at `/dev/credits.txt`.
+
+## Verify and build
+
+```sh
+bun test tests
+bun run build
+bun run preview
+```
+
+For the touch regression test, install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser. The test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
+
+Vite builds the homepage and admin first, then bundles the preview into `dist/dev/`. The preview uses absolute asset paths under `/dev/` so both `/dev` and `/dev/` work on nginx. The Docker context omits original media. Set the bucket URL for production. The preview defaults to the public bucket inside Docker. For an independent static deployment from an LFS pointer checkout, set the bucket and blog URLs explicitly when building. The Vite preview proxy only runs locally.
+
+The tests cover camera poses, walks from both sides of the gallery, collisions, the mobile keyboard, all notebook rows, the exported meshes and adaptive resolution. Check the real entrance and readable surfaces on portrait and landscape screens as well. See [lighting and performance](README.md) for the comparison procedure.

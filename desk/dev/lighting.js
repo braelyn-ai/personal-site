@@ -18,7 +18,7 @@ function probes(bytes, w, h, d) {
   field.needsUpdate = true
   return field
 }
-export function lighting(scene, camera, state, loadRoom) {
+export function lighting(scene, camera, state, mobile, hall, type) {
   const spots = state.raveLights
     .filter((item) => item.type === 'spot')
     .map((item) => item.light)
@@ -39,13 +39,17 @@ export function lighting(scene, camera, state, loadRoom) {
     door: { value: 1 },
     time: { value: 0 },
     eye: { value: camera.position },
+    cue: hall.cue,
+    kick: hall.kick,
+    clubTime: hall.time,
+    showClub: { value: 0 },
+    paper: { value: 0 },
     direction: { value: spots.map(() => new T.Vector3()) },
     beamColor: { value: spots.map(() => new T.Vector3()) },
     unproject: { value: new T.Matrix4() },
   }
   // A failed probe download leaves the physically lit originals usable.
-  if (loadRoom)
-    fetch(giUrl)
+  fetch(giUrl)
       .then((r) => r.arrayBuffer())
       .then((buffer) => {
         if (buffer.byteLength !== 112 * 48 * 64 * 4)
@@ -64,6 +68,8 @@ export function lighting(scene, camera, state, loadRoom) {
         for (const map of [mat.map, mat.normalMap, mat.roughnessMap]) {
           if (map && !map.isCanvasTexture) map.anisotropy = 2
         }
+        const page = mat.name === 'Notebook page'
+        if (page) mat.customProgramCacheKey = () => 'notebook'
         mat.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, uniforms)
           shader.fragmentShader = shader.fragmentShader
@@ -78,6 +84,13 @@ export function lighting(scene, camera, state, loadRoom) {
         reflectedLight.indirectDiffuse+=roomOn*reflectedRoom(P,worldN,worldV,diffuseColor.rgb,roughnessFactor,metalnessFactor);
       `,
             )
+          // Keep the original BRDF on the desk. In close-up a diffuse
+          // reading light keeps ink black through the red/white light cues.
+          if (page) shader.fragmentShader = 'uniform float paper;\n' +
+            shader.fragmentShader.replace('#include <opaque_fragment>', `
+              outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.46, 1.36, 1.23), paper);
+              #include <opaque_fragment>
+            `)
         }
         mat.needsUpdate = true
       }
@@ -87,6 +100,16 @@ export function lighting(scene, camera, state, loadRoom) {
     const now = performance.now()
     uniforms.time.value = now * 0.001
     uniforms.door.value = state.isIntro ? 1 : 0
+    uniforms.showClub.value = !state.isIntro && !state.isEmergencyStopped && state.clubReady ? 1 : 0
+    uniforms.paper.value = state.isFocusingOnNotepad && !state.isBlackout ? .96 : 0
+    const text = state.isFocusingOnScreen || state.isFocusingOnNotepad ||
+      state.isFocusingOnIpod || state.isFocusingOnBooth
+    crt.uniforms.reading.value = text ? 1 : 0
+    bloom.strength = text ? .105 : .68
+    if (text !== pass.reading) {
+      pass.reading = text
+      pass.setPixelSize(pass.pixelSize)
+    }
     uniforms.roomOn.value = state.isBlackout ? 0 : 1
     const spill = uniforms.spill.value.setScalar(0)
     spots.forEach((s, i) => {
@@ -105,13 +128,13 @@ export function lighting(scene, camera, state, loadRoom) {
     constructor() {
       super()
       this.hdr = new T.WebGLRenderTarget(1, 1, {
-        type: T.HalfFloatType,
+        type,
         depthTexture: new T.DepthTexture(1, 1),
         minFilter: T.NearestFilter,
         magFilter: T.NearestFilter,
       })
       this.haze = new T.WebGLRenderTarget(1, 1, {
-        type: T.HalfFloatType,
+        type,
         depthBuffer: false,
       })
       this.pixel = new T.Vector2()
@@ -125,6 +148,7 @@ export function lighting(scene, camera, state, loadRoom) {
         new T.ShaderMaterial({
           vertexShader,
           fragmentShader: volume,
+          defines: { STEPS: mobile ? 16 : 24 },
           uniforms: shared,
           depthTest: false,
           depthWrite: false,
@@ -140,6 +164,7 @@ export function lighting(scene, camera, state, loadRoom) {
         }),
       )
       this.pixelSize = 1.5
+      this.reading = false
     }
     setSize(w, h) {
       this.width = w
@@ -149,13 +174,14 @@ export function lighting(scene, camera, state, loadRoom) {
     setPixelSize(size) {
       this.pixelSize = size
       const scale = Math.min(
-        1.32 / size,
-        Math.sqrt(1280000 / (this.width * this.height)),
+        (this.reading ? 1.5 : 1.32) / size,
+        Math.sqrt((this.reading ? 2073600 : 1280000) / (this.width * this.height)),
       )
       const w = Math.max(1, Math.floor(this.width * scale)),
         h = Math.max(1, Math.floor(this.height * scale))
       this.hdr.setSize(w, h)
-      this.haze.setSize(Math.ceil(w / 3), Math.ceil(h / 3))
+      const factor = mobile ? 4 : 3
+      this.haze.setSize(Math.ceil(w / factor), Math.ceil(h / factor))
       this.pixel.set(1 / w, 1 / h)
     }
     render(renderer, write) {
@@ -178,6 +204,11 @@ export function lighting(scene, camera, state, loadRoom) {
     }
   }
   const bloom = new Bloom(new T.Vector2(1, 1), 0.68, 0.46, 0.74)
+  for (const target of [bloom.renderTargetBright, ...bloom.renderTargetsHorizontal, ...bloom.renderTargetsVertical]) {
+    target.texture.type = type
+  }
   const crt = new ShaderPass({ ...CRTShader, fragmentShader: finish })
-  return { shade, pass: new DeskPass(), bloom, crt }
+  crt.uniforms.reading = { value: 0 }
+  const pass = new DeskPass()
+  return { shade, pass, bloom, crt }
 }

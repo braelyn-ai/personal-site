@@ -1,0 +1,233 @@
+import * as THREE from 'three'
+import type { AppState } from './types'
+import { assetUrl } from '../../src/utils/assetUrl'
+
+// Put music, the entrance and the hidden effects on one master volume.
+export const listener = new THREE.AudioListener()
+
+export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppState) {
+    camera.add(listener)
+
+    // Anchor the music to the sound system, so its direction changes on the stairs.
+    const sound = new THREE.PositionalAudio(listener)
+    sound.setRefDistance(43)
+    sound.setRolloffFactor(.48)
+    sound.position.set(0, -16, 97)
+    scene.add(sound)
+    state.technoMusic = sound
+
+    // Create muffled effect (low-pass filter) - starts very muffled, opens up when door opens
+    const filter = listener.context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 400 // Start very muffled, will increase when door opens
+    sound.setFilter(filter)
+    state.musicFilter = filter
+
+    // Add Reverb to the filtered signal
+    const convolver = listener.context.createConvolver()
+    const reverbGain = listener.context.createGain()
+    reverbGain.gain.value = 0.3
+
+    // Generate impulse response for reverb
+    const rate = listener.context.sampleRate
+    const length = rate * 1.5 // 1.5 seconds tail
+    const impulse = listener.context.createBuffer(2, length, rate)
+    const leftChannel = impulse.getChannelData(0)
+    const rightChannel = impulse.getChannelData(1)
+
+    for (let i = 0; i < length; i++) {
+        const decay = Math.pow(1 - i / length, 2.0)
+        // Add some noise to each channel
+        leftChannel[i] = (Math.random() * 2 - 1) * decay
+        rightChannel[i] = (Math.random() * 2 - 1) * decay
+    }
+    convolver.buffer = impulse
+
+    // Connect wet path: Filter -> Convolver -> ReverbGain -> MasterGain
+    filter.connect(convolver)
+    convolver.connect(reverbGain)
+    reverbGain.connect(sound.gain)
+
+    const audioLoader = new THREE.AudioLoader()
+
+    // --- MUSIC ---
+    // The entry sequence waits for playback, with a timeout for muted browsers.
+    let musicWanted = false
+    let musicStart: Promise<void> | null = null
+    // Stream the eight-minute track through the existing spatial graph. A
+    // decoded stereo AudioBuffer would keep ~190 MB resident on a phone.
+    const stream = new Audio()
+    stream.crossOrigin = 'anonymous'
+    stream.preload = 'metadata'
+    stream.loop = true
+    stream.src = assetUrl('berghain.mp3') + '#t=120'
+    sound.setMediaElementSource(stream)
+    sound.setVolume(.5)
+    const analyser = new THREE.AudioAnalyser(sound, 256)
+    state.analyser = analyser
+
+    // Must run synchronously inside a user gesture for browsers to allow it
+    function resumeAudio(): void {
+        const ctx = listener.context
+        if (ctx.state !== 'running') {
+            ctx.resume().catch((err: unknown) => console.warn('[audio] resume() rejected:', err))
+        }
+    }
+
+    // Backup player. Some browsers keep Web Audio suspended even after a click; a plain
+    // <audio> element goes through a different autoplay path and usually still plays.
+    // The backup bypasses the filters and only downloads media if the primary
+    // route fails. A later gesture can unlock it on restrictive browsers.
+    const fallbackMusic = new Audio()
+    fallbackMusic.loop = true
+    fallbackMusic.preload = 'none'
+    let usingFallback = false
+    let muted = false
+
+    function unlockFallback(): void {
+        if (!fallbackMusic.paused) return
+        if (!fallbackMusic.src) fallbackMusic.src = stream.src
+        fallbackMusic.muted = muted
+        fallbackMusic.play().catch((err: unknown) => console.warn('[audio] <audio> play() rejected:', err))
+    }
+
+    function stopMusic(): void {
+        musicWanted = false
+        state.isAudioPlaying = false
+        stream.pause()
+        fallbackMusic.pause()
+    }
+
+    function webAudioAudible(): boolean {
+        const ctx = listener.context
+        return ctx.state === 'running' && !stream.paused && stream.readyState >= 3 && stream.currentTime > 0
+    }
+
+    function fallbackAudible(): boolean {
+        return !fallbackMusic.paused && fallbackMusic.readyState >= 3 && fallbackMusic.currentTime > 0
+    }
+
+    // Give a suspended context 1.5s or a buffering stream 3.5s, then try the
+    // backup. Let the visitor in after 8s even if playback remains blocked.
+    function waitUntilAudible(): Promise<void> {
+        const waitStart = performance.now()
+        return new Promise(resolve => {
+            const check = () => {
+                const elapsed = performance.now() - waitStart
+                if (!usingFallback && webAudioAudible()) {
+                    resolve()
+                    return
+                }
+                if (!usingFallback && (stream.error || elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
+                    console.warn('[audio] Switching to the browser audio player')
+                    usingFallback = true
+                    stream.pause()
+                    fallbackMusic.muted = muted
+                    fallbackMusic.volume = 0.5
+                    unlockFallback()
+                }
+                if (usingFallback && fallbackAudible()) {
+                    resolve()
+                    return
+                }
+                if (elapsed > 8000) {
+                    console.warn('[audio] Could not confirm music playback, opening the door anyway')
+                    resolve()
+                    return
+                }
+                setTimeout(check, 50)
+            }
+            check()
+        })
+    }
+
+    // Call from a user gesture. Safe to call repeatedly.
+    function startMusic(): Promise<void> {
+        musicWanted = true
+        resumeAudio()
+        if (!musicStart) {
+            stream.play().catch(error => console.warn('Streaming audio unavailable', error))
+            musicStart = waitUntilAudible().then(() => {
+                state.isAudioPlaying = true
+                state.introMusicReady = true
+            })
+        }
+        return musicStart
+    }
+
+    // Any later gesture retries a blocked or interrupted context (e.g. iOS after a call)
+    function resumeMusic() {
+        if (!musicWanted || document.hidden) return
+        resumeAudio()
+        if (usingFallback) unlockFallback()
+        else if (stream.paused) void stream.play().catch(() => {})
+    }
+    for (const type of ['click', 'touchend', 'keydown']) {
+        window.addEventListener(type, resumeMusic, { capture: true })
+    }
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            stream.pause()
+            fallbackMusic.pause()
+        } else resumeMusic()
+    })
+
+    // Emergency switch sound
+    const emergencySwitchSound = new THREE.Audio(listener)
+    audioLoader.load(assetUrl('loud-switch.mp3'), function (buffer) {
+        emergencySwitchSound.setBuffer(buffer)
+        emergencySwitchSound.setLoop(false)
+        emergencySwitchSound.setVolume(1.0)
+    }, undefined, function (error) {
+        console.warn('Failed to load loud-switch.mp3:', error)
+    })
+    state.emergencySwitchSound = emergencySwitchSound
+
+    // Lamp buzz sound for backrooms (with reverb) - positioned above camera
+    const buzzPosition = new THREE.Object3D()
+    buzzPosition.position.set(0, 4, 0) // Above the camera
+    camera.add(buzzPosition)
+
+    const lampBuzzSound = new THREE.PositionalAudio(listener)
+    lampBuzzSound.setRefDistance(3)
+    lampBuzzSound.setRolloffFactor(0.3)
+    buzzPosition.add(lampBuzzSound)
+
+    // Create reverb for lamp buzz
+    const buzzConvolver = listener.context.createConvolver()
+    const buzzReverbGain = listener.context.createGain()
+    buzzReverbGain.gain.value = 0.15 // Subtle reverb
+
+    // Generate impulse response for reverb (shorter tail for ambient hum)
+    const buzzLength = rate * 0.8 // 0.8 seconds tail
+    const buzzImpulse = listener.context.createBuffer(2, buzzLength, rate)
+    const buzzLeft = buzzImpulse.getChannelData(0)
+    const buzzRight = buzzImpulse.getChannelData(1)
+
+    for (let i = 0; i < buzzLength; i++) {
+        const decay = Math.pow(1 - i / buzzLength, 2.5)
+        buzzLeft[i] = (Math.random() * 2 - 1) * decay
+        buzzRight[i] = (Math.random() * 2 - 1) * decay
+    }
+    buzzConvolver.buffer = buzzImpulse
+
+    audioLoader.load(assetUrl('lamp-buzz.mp3'), function (buffer) {
+        lampBuzzSound.setBuffer(buffer)
+        lampBuzzSound.setLoop(true)
+
+        // Connect reverb: source -> convolver -> reverbGain -> output
+        lampBuzzSound.gain.connect(buzzConvolver)
+        buzzConvolver.connect(buzzReverbGain)
+        buzzReverbGain.connect(listener.getInput())
+    }, undefined, function (error) {
+        console.warn('Failed to load lamp-buzz.mp3:', error)
+    })
+    state.lampBuzzSound = lampBuzzSound
+
+    function mute(off: boolean) {
+        muted = off
+        listener.setMasterVolume(muted ? 0 : 1)
+        fallbackMusic.muted = muted
+    }
+    return { startMusic, stopMusic, mute }
+}

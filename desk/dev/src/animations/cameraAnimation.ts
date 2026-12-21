@@ -1,0 +1,96 @@
+import * as THREE from 'three'
+import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type { AppState } from '../types'
+import { inspecting, type Walk } from '../club/walk'
+import { terminalBand, viewport } from '../mobile'
+import { releaseDoor } from '../objects/Door'
+
+const V = THREE.Vector3
+const station = (eye: THREE.Vector3, center: THREE.Vector3, width: number, height: number) =>
+    ({ eye, center, width, height })
+
+// Aim normal to the convex tube, and down the turned page. The short tilt
+// above the page establishes its up direction without a roll discontinuity.
+const screen = station(new V(-3.76, 2.76, 1.48), new V(-4.39, 2.59, -.43), 2.32, 1.85)
+const notebook = station(new V(2.89, 2.63, 1.97), new V(2.98, .23, 1.64), 1.97, 2.69)
+const booth = station(new V(0, -4.5, 94.2), new V(0, -15.7, 100.3), 24, 13.4)
+const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)
+const ipod = station(new V(1.5, 1.2, 1.63), new V(1.5, .08, 1.55), .61, 1.04)
+const bike = station(new V(-6, 2.12, 1.5), new V(-5.4, 1.68, .6), 1.38, 1.15)
+const car = station(new V(-2.2, 2.16, .91), new V(-3, 1.6, -.22), 1.56, 1.18)
+const intro = new V(1, 4, 20)
+const origin = new V()
+const offset = new V()
+const rotation = new THREE.Quaternion()
+const look = new THREE.Matrix4()
+let lastFrame = 0
+
+export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, state: AppState, walk: Walk) {
+    const now = performance.now()
+    const dt = Math.min(.12, (now - lastFrame) / 1000)
+    lastFrame = now
+    if (!state.isCameraLocked) {
+        controls.update()
+        return
+    }
+
+    let fov = walk.update(dt, camera.aspect)
+    let eye = walk.eye, target = walk.target
+    let blend = walk.motion.matches || walk.cut ? 1 : 1 - Math.exp(-dt * (inspecting(state) ? 5.7 : 12))
+    walk.cut = false
+    if (state.isIntro) {
+        if (state.introDoorOpenStartTime && state.introAnimationProgress) {
+            const elapsed = Date.now() - state.introDoorOpenStartTime - 2500
+            state.introAnimationProgress = Math.max(state.introAnimationProgress, elapsed * .0009)
+        }
+        const t = 1 - (1 - Math.min(1, state.introAnimationProgress)) ** 3
+        // Center the lettering in portrait. Keep the desktop offset and hinge.
+        intro.x = THREE.MathUtils.smoothstep(camera.aspect, .54, 1.15)
+        const doorFov = camera.aspect < 1 ? Math.max(75, THREE.MathUtils.radToDeg(2 * Math.atan(.5 / camera.aspect))) : 75
+        fov = THREE.MathUtils.lerp(doorFov, fov, t)
+        // Preserve the original clearance through the hinge as portrait
+        // framing pulls the resting eye farther back from the desk.
+        const retreat = (eye.z - 8) * t
+        if (state.doorPivot) state.doorPivot.position.z = 12 + retreat
+        if (state.doorLight) state.doorLight.position.z = 16 + retreat
+        for (const wall of state.doorWalls) wall.position.z = 12 + retreat
+        eye.lerp(intro, 1 - t)
+        target.lerp(origin, 1 - t)
+        blend = 1
+        if (t >= 1) {
+            state.isIntro = false
+            state.introAnimationProgress = 0
+            releaseDoor(state)
+            if (state.doorLight) {
+                state.doorLight.intensity = 0
+                state.doorLight.shadow.autoUpdate = false
+            }
+        }
+    } else {
+        const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
+            state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
+            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : null
+        if (focus) {
+            let height = focus.height
+            if (focus === screen) {
+                const view = viewport()
+                height *= terminalBand(view.width, view.height)
+            }
+            const size = Math.max(height, focus.width / camera.aspect)
+            const distance = focus.eye.distanceTo(focus.center)
+            const fit = Math.max(distance, size / 1.75)
+            target = focus.center
+            eye = offset.subVectors(focus.eye, target).setLength(fit).add(target)
+            fov = THREE.MathUtils.radToDeg(2 * Math.atan(size / (2 * fit)))
+        }
+    }
+
+    controls.target.lerp(target, blend)
+    camera.position.lerp(eye, blend)
+    rotation.setFromRotationMatrix(look.lookAt(eye, target, camera.up))
+    camera.quaternion.slerp(rotation, blend)
+    if (Math.abs(fov - camera.fov) > .001) {
+        camera.fov = THREE.MathUtils.lerp(camera.fov, fov, blend)
+        camera.updateProjectionMatrix()
+    }
+}

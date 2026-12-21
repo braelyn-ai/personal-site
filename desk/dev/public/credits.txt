@@ -1,0 +1,96 @@
+braelyn.ai
+3D model credits
+
+This work is based on "Mazda RX-7 FC3S ("Akagi's White Comet") [remake]" (https://sketchfab.com/3d-models/mazda-rx-7-fc3s-akagis-white-comet-remake-de2dd3c49fc8467aa8af0ec934a40c15) by Myedsu (https://sketchfab.com/myedsu) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Simplified and compressed for the desk miniature.
+
+This work is based on "Notepad with ringbinders" (https://sketchfab.com/3d-models/notepad-with-ringbinders-0d6afdab83314807ad3d33da9408f6d2) by SamIsTwisted (https://sketchfab.com/samtwisted) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+The paper carries a live blog texture.
+
+This work is based on "Personal Computer" (https://sketchfab.com/3d-models/personal-computer-b943e06de72c4b2b9ac6b9d7ca813f8f) by Juan Foo (https://sketchfab.com/juanotron) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Compressed for the web. The screen carries a live xterm texture.
+
+This work is based on "Metal Desk" (https://sketchfab.com/3d-models/metal-desk-d7585fb0086748808ee0a8ed0803efdb) by HASSAN (https://sketchfab.com/7ASSAN) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Scaled and placed on the mezzanine.
+
+This work is based on "Laboratory Oscilloscope 20MHz" (https://sketchfab.com/3d-models/laboratory-oscilloscope-20mhz-a8975bc6c48d440a896c57167cf58c80) by aonohono64 (https://sketchfab.com/aonohono64) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Simplified in Blender and compressed for the live oscilloscope display.
+
+This work is based on "DJ Toilet 3.0 Speaker" (https://sketchfab.com/3d-models/dj-toilet-30-speaker-d0675b46459c4127bb8255f777ec12b2) by rendy.six (https://sketchfab.com/rendyman) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Scaled and mirrored for the rear wall.
+
+Additional models
+
+“Cocaine Pile” by streetpharmacy (https://sketchfab.com/streetpharmacy)
+https://sketchfab.com/3d-models/cocaine-pile-f7bcb95c55284e3ba950b1e6d01ec6f4
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“concrete wall” by felix.starkof (https://sketchfab.com/felix.starkof)
+https://sketchfab.com/3d-models/concrete-wall-44ac498a30f5449fabd740f92787a58a
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“Emergency Stop Button” by Miljan Bojovic (https://sketchfab.com/phoenix-storms)
+https://sketchfab.com/3d-models/emergency-stop-button-012e4809a41445ca9de17286f677fabb
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Interactive switch with a moving cap.
+
+“Industrial Factory Broken Brick Concrete Wall” by Christians (https://sketchfab.com/Realitycapturestudio)
+https://sketchfab.com/3d-models/industrial-factory-broken-brick-concrete-wall-cacb2db3d4934ff5b1007bae838ad089
+SKETCHFAB Standard (https://sketchfab.com/licenses)
+Simplified, tiled and compressed for the rear wall.
+
+“Steel Road Barrier” by Gianluca Gatto (https://sketchfab.com/shockproof)
+https://sketchfab.com/3d-models/steel-road-barrier-438c36d48ab04ec4b5178c6989d3ab3b
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“Wooden Desk Chair” by lena-wachs (https://sketchfab.com/lena-wachs)
+https://sketchfab.com/3d-models/wooden-desk-chair-3713a51bb44b4ae3bbc919a9e896e46f
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“Yamaha R1” by ejsnowy (https://sketchfab.com/ejsnowy)
+https://sketchfab.com/3d-models/yamaha-r1-7b3343ad0c0f4cbe94238c734e1b731a
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Simplified and compressed for the rotating miniature.
+
+“ROBOTIC ARM” by Stefan_Spasevski_Art (https://sketchfab.com/Stefan_Spasevski)
+https://sketchfab.com/3d-models/robotic-arm-bd6a77c81eb943fb891f17af6ef01223
+CC-BY-ND-4.0 (http://creativecommons.org/licenses/by-nd/4.0/)
+
+“Backrooms Map Packed_Blender 3.2.0” by ultramirage10 (https://sketchfab.com/ultramirage10)
+https://sketchfab.com/3d-models/backrooms-map-packed-blender-320-cccf027acc214c4e9370f1fefebda4bf
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“Cessna172” by KOG_THORNS (https://sketchfab.com/ioai25312)
+https://sketchfab.com/3d-models/cessna172-d1b15841c29c43d0862667300bad55a4
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Simplified with smaller textures for the model on the desk.
+
+“Door” by DJMaesen (https://sketchfab.com/bumstrum)
+https://sketchfab.com/3d-models/door-2738468b94d74c5f827e7e5df7be8359
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+WebP texture conversion for the entrance.
+
+“Everything Bagel” by Scaniverse (https://sketchfab.com/scaniverse)
+https://sketchfab.com/3d-models/everything-bagel-9ac53169b26845289767e822656d3afb
+CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)
+Simplified and compressed. The optimized model is shared under the same CC BY-NC-SA 4.0 licence.
+
+“Floor material” by DJMaesen (https://sketchfab.com/bumstrum)
+https://sketchfab.com/3d-models/floor-material-fb32b41a61f447a8bb4e6218d7920a02
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Reused on the upper floor and stair landings.
+
+“iPod Classic” by Jacob Mougharbel (https://sketchfab.com/jacobmougharbel)
+https://sketchfab.com/3d-models/ipod-classic-6839a82c7c644fe5a99fce0bf11be727
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Live now-playing display.
+
+“Napkin” by max123xim (https://sketchfab.com/max123xim)
+https://sketchfab.com/3d-models/napkin-8c396e90e3de4f69879800ef95bd0c6c
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+“Smily horror monster” by Bento (https://sketchfab.com/gostbento)
+https://sketchfab.com/3d-models/smily-horror-monster-3d3fc31eddaa409a8f2df564823154e1
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+
+The room uses the original models at scene scale. The mobile build also stores smaller texture sizes for the metal desk, arm, barrier, chair, concrete wall, switch, floor and speakers.
