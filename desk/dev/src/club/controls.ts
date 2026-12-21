@@ -4,6 +4,53 @@ import { inspecting } from './walk'
 import { isMobileDevice, viewport } from '../mobile'
 import type { Terminal } from '../meshes/Terminal'
 
+// Track one finger per control. A browser can end a swipe without delivering
+// lostpointercapture to the original element, especially across a tab switch.
+function trackPointer(element: HTMLElement, end: (up?: PointerEvent) => void, dragging = () => true) {
+    let id: number | null = null
+    function finish(e?: PointerEvent) {
+        if (id === null || (e && e.pointerId !== id)) return
+        id = null
+        end(e?.type === 'pointerup' ? e : undefined)
+    }
+    const cancel = () => finish()
+    // Listen above the target so a release over another control still counts
+    // if the browser declined capture. Only a normal release can complete a tap.
+    window.addEventListener('pointerup', finish, true)
+    window.addEventListener('pointercancel', finish, true)
+    element.onlostpointercapture = e => {
+        if (e.target === element) finish(e)
+    }
+    // A native fling can consume the next tap even with touch-action: none.
+    // Leave small movements alone so a slightly unsteady tap still clicks.
+    element.addEventListener('touchmove', e => {
+        if (id !== null && dragging() && e.cancelable) e.preventDefault()
+    }, { passive: false })
+    window.addEventListener('blur', cancel)
+    window.addEventListener('pagehide', cancel)
+    document.addEventListener('visibilitychange', cancel)
+
+    return {
+        begin(e: PointerEvent) {
+            if (e.button !== 0) return false
+            // If every end event went missing, the next contact can reclaim
+            // the control. Never steal it from a finger still dragging.
+            if (id !== null && id !== e.pointerId && element.hasPointerCapture?.(id)) return false
+            cancel()
+            id = e.pointerId
+            try {
+                element.setPointerCapture(id)
+            } catch {
+                // A short touch can already be over when its down event runs.
+            }
+            return true
+        },
+        get active() { return id !== null },
+        owns: (e: PointerEvent) => id === e.pointerId,
+        cancel,
+    }
+}
+
 const icon = (path: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
 
@@ -84,27 +131,21 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         if (inspecting(state)) close()
         else reset()
     }, true)
-    let holder: number | null = null
+    const holder = trackPointer(stick, () => {
+        walk.stick.set(0, 0)
+        thumb.style.transform = ''
+    })
     function moveThumb(e: PointerEvent) {
-        if (e.pointerId !== holder) return
+        if (!holder.owns(e)) return
         const rect = stick.getBoundingClientRect()
         walk.stick.set(e.clientX - rect.x - rect.width / 2, e.clientY - rect.y - rect.height / 2)
             .divideScalar(rect.width * .35).clampLength(0, 1)
         thumb.style.transform = `translate(${walk.stick.x * 28}px,${walk.stick.y * 28}px)`
     }
     stick.onpointerdown = e => {
-        if (holder !== null) return
-        holder = e.pointerId
-        stick.setPointerCapture(holder)
-        moveThumb(e)
+        if (holder.begin(e)) moveThumb(e)
     }
     stick.onpointermove = moveThumb
-    stick.onlostpointercapture = e => {
-        if (holder !== e.pointerId) return
-        holder = null
-        walk.stick.set(0, 0)
-        thumb.style.transform = ''
-    }
     let previous = ''
     return () => {
         const focus = inspecting(state)
@@ -122,6 +163,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         instructions.hidden = !state.clubReady || (mode !== 'desk' && !dance)
         instructions.textContent = dance ? (mobile ? 'tap to raise your hands' : 'click or press space to raise your hands') : entryHint
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady
+        if (stick.hidden || root.hidden) holder.cancel()
         home.hidden = walk.atDesk
         floor.hidden = (mode !== 'desk' && mode !== 'explore') || !state.clubReady
         podium.hidden = mode !== 'club' || !walk.onFloor
@@ -132,59 +174,58 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
 // Keep actual taps as native clicks to allow new tabs and the iOS keyboard.
 export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState, terminal: Terminal,
     tap: (x: number, y: number) => void, hover: (x: number, y: number) => void, close: () => void) {
-    let drag: { id: number, x: number, y: number } | null = null
-    let startX = 0, startY = 0
-    let moved = false
+    let startX = 0, startY = 0, x = 0, y = 0
+    let moved = false, tapped = false
     let pending = false
     let mx = 0, my = 0
+    function move(e: PointerEvent) {
+        const dx = e.clientX - x, dy = e.clientY - y
+        if (!dx && !dy) return
+        if (!moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 8 : 4)) return
+        moved = true
+        x = e.clientX
+        y = e.clientY
+        const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : null
+        if (prop) prop.rotation.y += dx * 6 / Math.min(innerWidth, innerHeight)
+        else if (state.isFocusingOnScreen) terminal.scroll(-dy)
+        else walk.look(dx, dy, e.pointerType === 'touch')
+        if (walk.enabled || prop) canvas.style.cursor = 'grabbing'
+    }
+    const drag = trackPointer(canvas, up => {
+        // A fast flick may reach pointerup before the last move is delivered.
+        if (up) move(up)
+        canvas.style.cursor = ''
+        tapped = !!up && !moved
+        if (!up || !moved || !inspecting(state)) return
+        // Pull down to leave a close-up. Reserve the rest of the CRT for scrolling.
+        const rect = canvas.getBoundingClientRect()
+        if (state.isFocusingOnScreen && startY - rect.top > Math.max(44, rect.height * .15)) return
+        const dy = up.clientY - startY
+        if (dy > Math.min(85, rect.height * .28) && dy > Math.abs(up.clientX - startX) * 1.6) close()
+    }, () => moved)
     canvas.onpointerdown = e => {
-        if (drag || e.button !== 0) return
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
-        startX = e.clientX
-        startY = e.clientY
-        moved = false
-        canvas.setPointerCapture(e.pointerId)
+        if (!drag.begin(e)) return
+        startX = x = e.clientX
+        startY = y = e.clientY
+        moved = tapped = false
     }
     canvas.onpointermove = e => {
-        if (drag) {
-            if (e.pointerId !== drag.id) return
-            const dx = e.clientX - drag.x, dy = e.clientY - drag.y
-            if (!moved && Math.hypot(dx, dy) < (e.pointerType === 'touch' ? 8 : 4)) return
-            moved = true
-            drag.x = e.clientX
-            drag.y = e.clientY
-            const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : null
-            if (prop) prop.rotation.y += dx * 6 / Math.min(innerWidth, innerHeight)
-            else if (state.isFocusingOnScreen) terminal.scroll(-dy)
-            else walk.look(dx, dy, e.pointerType === 'touch')
-            if (walk.enabled || prop) canvas.style.cursor = 'grabbing'
+        if (drag.active) {
+            if (drag.owns(e)) move(e)
         } else if (e.pointerType === 'mouse') {
             mx = e.clientX
             my = e.clientY
             if (!pending) requestAnimationFrame(() => {
-                if (!drag) hover(mx, my)
+                if (!drag.active) hover(mx, my)
                 pending = false
             })
             pending = true
         }
     }
-    // Pull down to leave a close-up. The terminal scrolls everywhere except
-    // for a pull that starts along the very top of the glass.
-    canvas.onpointerup = e => {
-        if (e.pointerId !== drag?.id || !moved || !inspecting(state)) return
-        const rect = canvas.getBoundingClientRect()
-        if (state.isFocusingOnScreen && startY - rect.top > Math.max(44, rect.height * .15)) return
-        const dy = e.clientY - startY
-        if (dy > Math.min(85, rect.height * .28) && dy > Math.abs(e.clientX - startX) * 1.6) close()
-    }
-    canvas.onlostpointercapture = e => {
-        if (e.pointerId === drag?.id) {
-            drag = null
-            canvas.style.cursor = ''
-        }
-    }
     canvas.onclick = e => {
-        if (!moved) tap(e.clientX, e.clientY)
+        if (!tapped) return
+        tapped = false
+        tap(e.clientX, e.clientY)
     }
     canvas.onwheel = e => {
         if (!state.isFocusingOnScreen) return

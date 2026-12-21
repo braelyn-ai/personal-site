@@ -5,6 +5,55 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
+async function checkSwipes(page, isChromium) {
+    const canvas = page.locator('body > canvas')
+    const home = page.locator('.home')
+    const returnToDesk = async () => {
+        await home.tap()
+        await home.waitFor({ state: 'hidden' })
+        await page.locator('.floor').waitFor()
+    }
+
+    // Drop the capture notification on purpose. The release alone must end
+    // the drag and the next finger must be able to take over.
+    await page.evaluate(() => {
+        window.addEventListener('lostpointercapture', e => e.stopPropagation(), { capture: true, once: true })
+    })
+    await page.mouse.move(270, 451)
+    await page.mouse.down()
+    await page.mouse.move(93, 408)
+    await page.mouse.up()
+    await home.waitFor()
+    assert.equal(await canvas.evaluate(el => el.style.cursor), '')
+    await returnToDesk()
+
+    if (isChromium) {
+        // The touch API in Playwright supports taps. Use CDP for two real
+        // contacts, an OS cancellation and a fast swipe immediately afterward.
+        const client = await page.context().newCDPSession(page)
+        const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+        const stick = page.locator('.stick')
+        const { x, y, width, height } = await stick.boundingBox()
+        const thumb = { x: x + width / 2, y: y + height / 2, id: 1 }
+        const start = { x: 290, y: 430, id: 2 }
+        const end = { x: 110, y: 435, id: 2 }
+        await touch('touchStart', thumb)
+        await touch('touchStart', thumb, start)
+        await touch('touchMove', thumb, end)
+        await home.waitFor()
+        assert.match(await stick.locator('i').evaluate(el => el.style.transform), /translate/)
+        await touch('touchCancel')
+        assert.equal(await stick.locator('i').evaluate(el => el.style.transform), '')
+        await returnToDesk()
+        await touch('touchStart', start)
+        await touch('touchMove', end)
+        await touch('touchEnd')
+        await returnToDesk()
+        await client.detach()
+    }
+    console.log('Recovered from interrupted drags and returned to the desk on the first tap.')
+}
+
 const server = await createServer({
     server: { host: '127.0.0.1', port: 0, open: false, hmr: false },
     define: { 'import.meta.env.VITE_API_URL': JSON.stringify('http://127.0.0.1:8000') },
@@ -83,6 +132,7 @@ try {
     assert.ok(models.some(path => path.endsWith('/mobile/metal_desk/scene.glb')))
     assert.ok(!models.some(path => path.endsWith('/metal_desk/scene.glb') && !path.includes('/mobile/')))
     console.log('Entered the room with the mobile desk.')
+    await checkSwipes(page, browser.browserType() === chromium)
 
     // Fixed screen coordinates check what a visitor actually sees, including
     // curvature, UV transforms and camera framing. Never call a handler directly.
