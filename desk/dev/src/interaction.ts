@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { periodOf } from './club/rhythm'
 import type { AppState } from './types'
 import type { Terminal } from './meshes/Terminal'
 import type { Notepad } from './meshes/Notepad'
@@ -138,8 +139,15 @@ export function setupInteractions(
     }
 
     function clubObject() {
-        if (!state.clubReady || state.isEmergencyStopped || (inspecting(state) && !state.isFocusingOnBooth)) return
+        if (!state.clubReady || state.isEmergencyStopped || walk.position.y > 95 ||
+            (inspecting(state) && !state.isFocusingOnBooth)) return
         const hit = raycaster.intersectObjects(state.clubLinks, false)[0]
+        if (hit?.object.userData.stairs) {
+            // Only the real flight and its banister. Steam pipes and the
+            // flyer at the top share the same batched Blender mesh.
+            const { x, y, z } = hit.point
+            if (walk.downstairs || z < 9.8 || z > 38 || y > -1 || Math.abs(x) > 44.1) return
+        }
         if (hit?.object.userData.podium && (!walk.onFloor || walk.onPodium)) return
         if (hit && hit.distance < (hit.object.userData.url ? 32 : 45)) return hit
     }
@@ -188,6 +196,8 @@ export function setupInteractions(
         if (link) {
             if (link.object.userData.url) {
                 window.open(link.object.userData.url, '_blank', 'noopener')
+            } else if (link.object.userData.stairs) {
+                walk.descend(Math.sign(link.point.x))
             } else if (link.object.userData.podium) {
                 walk.toPodium()
             } else if (!state.isFocusingOnBooth) {
@@ -226,6 +236,8 @@ export function setupInteractions(
             case 'powder':
                 if (!state.pixelationAnimationStartTime) {
                     state.pixelationAnimationStartTime = Date.now()
+                    state.tripPeriod = periodOf(state.track)
+                    state.untilKick = (Math.ceil(state.beat)-state.beat)*state.tripPeriod
                     if (state.sniffSound?.buffer && !state.sniffSound.isPlaying) state.sniffSound.play()
                     trackEvent({ eventType: 'power_pile_click' })
                     markFound('powder')

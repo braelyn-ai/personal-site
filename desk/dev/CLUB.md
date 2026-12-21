@@ -26,12 +26,13 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 - Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and gives the hidden sequence a shorter, stationary version.
 - Drag or swipe to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
-- **club** turns toward the hall and walks downstairs. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
-- Take the steps by the rear shutters or select **podium** from the floor. Stand still on top to dance. Tap, click or press Space to raise both hands. Walk off to stop.
+- Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
+- Take the steps by the rear shutters or tap the platform from the floor. Stand still on top to dance. Tap, click or press Space to raise both hands. Walk off to stop. Both stairs and platform are discoverable in the room without a navigation prompt.
+- Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
 - Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
-- The powder by the keyboard leads through the monitor. Tap anywhere or press Escape to return early.
+- The powder by the keyboard leads through the monitor. Let the whole sequence play to see the dance floor and podium come back into focus. Tap anywhere or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
 ## Edit the room
@@ -41,16 +42,19 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | File | Responsibility |
 | --- | --- |
 | `scripts/club/hall.py` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
-| `scripts/club/crowd.py` | Eight rigged figures, their distance models and the DJ’s headphones |
-| `dev/src/club/hall.ts`, `rig.ts`, `surface.frag` | Room materials, gimbals, mirror reflections and mixer meters |
+| `scripts/club/alley.py`, `washroom.py` | Service streets, fire escapes, stalls, plumbing and stainless steel fixtures |
+| `scripts/club/crowd.py`, `hands.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones, keys, first-person arms and jewellery |
+| `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
+| `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
-| `dev/src/animations/afterimage.ts`, `particles.ts`, `tunnel.ts` | Surface sampling, the original striped GIF, a passage through the CRT and particle choreography |
+| `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
+| `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | Blue pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
 | `dev/src/club/controls.ts`, `dev/src/interaction.ts` | Touch input, object picking and CRT distortion correction |
 | `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
 | `dev/src/meshes/Terminal.ts`, `dev/src/terminalSession.ts` | Canvas layers on the glass, keyboard, viewport fit and WebSocket PTY |
-| `dev/src/sound.ts`, `dev/src/club/rhythm.ts` | Streamed spatial music, filter, reverb, analyser, delays and the shared 128 BPM clock |
+| `dev/src/sound.ts`, `dev/src/club/records.ts`, `rhythm.ts`, `acoustics.ts` | Two players, tempo, delay, room acoustics, the full-range podium feed and bass behind the stage |
 | `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, shafts, bloom, CRT and reading mode |
 
 The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
@@ -66,7 +70,9 @@ node scripts/club/prints.mjs
 
 The print script reads four photos under `../blog/assets/` using Sharp. It also refreshes `recentPosts.json` from the blog. This local sheet keeps five links available while the live feed loads or if the request fails. The build script keeps the monitor screen and hinge geometry intact, simplifies the original scope around its live UVs, and optimizes the wall and desk miniatures. It also runs `textures.mjs` to cap static texture sizes on phones. These copies mirror the source paths inside `dev/src/club/assets/mobile/`. The live CRT and notebook keep their full canvas textures.
 
-The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Model credits](public/credits.txt) are also served at `/dev/credits.txt`.
+The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code and the reference photos stay out of the web bundle.
+
+The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Credits](public/credits.txt) are also served at `/dev/credits.txt`.
 
 ## Verify and build
 

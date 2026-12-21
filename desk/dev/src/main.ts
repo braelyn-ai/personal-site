@@ -1,3 +1,4 @@
+import { doorZ } from './club/path'
 import { colorType, createRenderBudget } from './utils/renderBudget'
 import './style.css'
 import { trackPageview } from './utils/trackEvent'
@@ -38,8 +39,8 @@ function start(renderer: THREE.WebGLRenderer) {
     // --- CONSTANTS ---
     const DEFAULT_POS = new THREE.Vector3(1, 4, 8)
     const DEFAULT_TARGET = new THREE.Vector3(0, 0, 0)
-    const INTRO_POS = new THREE.Vector3(1, 4, 20)
-    const INTRO_TARGET = new THREE.Vector3(0, 0, 0)
+    const INTRO_POS = new THREE.Vector3(1, 4, doorZ + 8)
+    const INTRO_TARGET = new THREE.Vector3(0, 0, doorZ - 12)
 
     // --- SCENE SETUP ---
     const scene = new THREE.Scene()

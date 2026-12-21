@@ -3,8 +3,9 @@ import { Matrix4, Vector3 } from 'three'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
 import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
-import { beatClock, secondsPerBeat } from '../dev/src/club/rhythm'
-import { exposure } from '../dev/src/animations/exposure'
+import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
+import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
+import { roomMix } from '../dev/src/club/acoustics'
 
 test('the floor keeps a route to the decks and enough space for each dancer', () => {
     const people = crowdLayout()
@@ -30,6 +31,68 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     const transform = (i: number) => x*data[i]+y*data[i+1]+z*data[i+2]+data[i+3]
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
+
+test('front rows move harder and keep some quiet dancers between them', () => {
+    const floor = crowdLayout().filter(p => p.role==='floor')
+    const back = floor.filter(p => p.z<55)
+    const front = floor.filter(p => p.z>76)
+    const { pose, data } = choreographer(1)
+    const motion = (people: typeof floor) => people.map(person => {
+        let travel=0
+        let bob=0
+        for(let frame=0;frame<16*8;frame++) {
+            pose(0,person,frame/8)
+            travel+=point(data,0,'bootL',-1.04,.85,0).y-.85
+            bob+=7.36-point(data,0,'hips',0,7.36,0).y
+        }
+        return { travel,bob }
+    })
+    const rear = motion(back)
+    const rail = motion(front)
+    const mean = (moves: typeof rail) => moves.reduce((n,m)=>n+m.bob+m.travel,0)/moves.length
+    expect(mean(rail)).toBeGreaterThan(mean(rear)*1.3)
+    expect(rear.some(m=>m.travel<.01)).toBeTrue()
+    expect(rail.filter(m=>m.travel>5).length).toBeGreaterThan(rail.length/2)
+    expect(crowdLayout().filter(p=>p.role==='corner')).toHaveLength(2)
+})
+
+test('elbows and wrists stay continuous while the hands travel overhead', () => {
+    const people = crowdLayout()
+    const { pose,data } = choreographer(people.length)
+    const previous = new Float32Array(data.length)
+    let largest = 0
+    for (let frame=0;frame<=16*24;frame++) {
+        people.forEach((person,i)=>pose(i,person,frame/24))
+        if (frame) for (let i=0;i<data.length;i+=12) {
+            const bone = (i/12)%joints.length
+            if (bone<6 || (bone>8 && bone<12)) continue
+            // trace(R2 * transpose(R1)) = 1 + 2*cos(angle)
+            let trace=0
+            for(let j=0;j<12;j++) if(j%4!==3) trace+=data[i+j]*previous[i+j]
+            largest=Math.max(largest,Math.acos(Math.max(-1,Math.min(1,(trace-1)/2))))
+        }
+        previous.set(data)
+    }
+    expect(largest).toBeLessThan(.45)
+})
+
+test('the podium hears the unfiltered feed and both bathroom entrances lose treble', () => {
+    for (const x of [-9,0,9]) for (const z of [25,31,35]) {
+        expect(roomMix(x,z)).toEqual({ direct:1, throughWall:0, hall:0 })
+    }
+    for(const x of [-41,41]) {
+        let last=0
+        for(let z=96;z<137;z+=.125) {
+            const { throughWall,direct,hall } = roomMix(x,z)
+            expect(direct).toBe(0)
+            expect(hall+throughWall).toBeCloseTo(1)
+            expect(throughWall).toBeGreaterThanOrEqual(last)
+            expect(throughWall-last).toBeLessThan(.012)
+            last=throughWall
+        }
+        expect(last).toBe(1)
+    }
+})
 
 test('the pose atlas keeps knees joined, one boot down and the DJ above the deck', () => {
     const people = crowdLayout()
@@ -88,16 +151,33 @@ test('the playhead drives the dance, even when streaming starts at two minutes',
     record.currentTime += 2*secondsPerBeat
     expect(beatClock(record,90)).toBe(258)
     expect(beatClock(undefined,3600+secondsPerBeat)).toBe(1)
+    const second = { ...record, dataset: { record: 'sphinx' }, currentTime: sphinx.lead+64*sphinx.period }
+    expect(beatClock(second as HTMLAudioElement, 0)).toBeCloseTo(64)
+    expect(exposure(51*sphinx.period,false,0,sphinx.period).live).toBe(1)
 })
 
 test('the sequence starts and ends on the unmodified room and honours reduced motion', () => {
     expect(exposure(0,false).amount).toBe(0)
-    expect(exposure(1,false).portal).toBeLessThan(1)
-    expect(exposure(6,false).portal).toBe(1)
-    expect(exposure(18,false).portal).toBe(1)
-    expect(exposure(23,false).portal).toBeLessThan(1)
+    for (let t=0; t<=buildup; t+=.25) {
+        expect(exposure(t,false).portal).toBe(0)
+        expect(exposure(t,false).amount).toBe(0)
+        expect(exposure(t,false).onset).toBeGreaterThanOrEqual(exposure(t-.25,false).onset)
+    }
+    expect(exposure(buildup,false).onset).toBe(1)
+    expect(exposure(buildup+6,false).portal).toBe(1)
+    expect(exposure(buildup+18,false).portal).toBe(1)
+    expect(exposure(tripDuration-1,false).portal).toBeLessThan(1)
+    for (const [beat,shot] of [[16,1],[36,2]]) {
+        const start = buildup+beat*secondsPerBeat+.2
+        const frame = exposure(start+3*secondsPerBeat,false,.2)
+        expect(frame.shot).toBe(shot)
+        expect(frame.live).toBe(1)
+        expect(frame.time).toBeCloseTo(exposure(start+7*secondsPerBeat,false,.2).time)
+        expect(exposure(start+9*secondsPerBeat,false,.2).live).toBe(0)
+        expect(exposure(start+3*secondsPerBeat,true).live).toBe(0)
+    }
     for (const still of [false,true]) {
-        const end = still ? 5.4 : 24
+        const end = still ? 5.4 : tripDuration
         expect(exposure(end,still).done).toBeTrue()
         expect(exposure(end,still).amount).toBe(0)
         expect(exposure(end,still).portal).toBe(0)

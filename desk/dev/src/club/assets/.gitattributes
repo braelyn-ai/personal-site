@@ -1,2 +1,5 @@
 # Small, versioned Blender derivatives ship with the hashed JS build.
 *.glb -filter -diff -merge -text
+
+# The 54-second loop is part of the preview, not the shared LFS media.
+sphinx.mp3 -filter -diff -merge -text

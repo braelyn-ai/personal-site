@@ -6,6 +6,22 @@ void main(){
     vec3 n=normalize(face);
     vec3 eye=normalize(cameraPosition-world);
     float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+    if(world.z>119.){
+        // The masonry shields this corner from all four moving heads.
+        // A red fan light comes through the grille and the nearest strip
+        // picks out the key, the bridge of a nose and the wet tile.
+        vec3 strip=normalize(vec3(.79,.57,-.06));
+        float bounce=max(0.,dot(strip,n));
+        float fan=max(0.,dot(n,normalize(vec3(-.14,.42,1.))));
+        vec3 green=vec3(.39,.73,.75), ember=vec3(1.,.04,.013);
+        vec3 ambient=green*(.024+.16*bounce)+ember*.38*fan;
+        vec3 c=paint*ambient+edge*(green*.079*bounce+ember*.22*fan);
+        float metal=smoothstep(.15,.43,paint.b);
+        c+=green*pow(max(0.,dot(normalize(eye+strip),n)),25.)*(.018+1.23*metal);
+        c+=metal*green*(.2+.49*edge);
+        gl_FragColor=vec4(c*smoothstep(-27.6,-17.,world.y),1.);
+        return;
+    }
     vec3 light=lightAt(world,n);
     // Edge light on shoulders, cheekbones and the upper edges of clothing.
     // Keep silhouettes in the gaps between sweeps.

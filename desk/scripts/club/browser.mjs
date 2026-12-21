@@ -5,13 +5,62 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
+async function checkAcoustics(page) {
+    const levels = await page.evaluate(async () => {
+        const { acoustics } = await import('/dev/src/club/acoustics.ts')
+        const render = async (z, fullLevel = false) => {
+            const rate = 48000
+            const ctx = new OfflineAudioContext(2,rate*2,rate)
+            const bus = ctx.createGain(), spatial = ctx.createGain()
+            const pan = ctx.createStereoPanner()
+            // Simulate a full turn while standing on the podium. A
+            // positional leak would change one channel, even at unity EQ.
+            pan.pan.setValueAtTime(-1,0).linearRampToValueAtTime(1,2)
+            bus.connect(pan).connect(spatial).connect(ctx.destination)
+            // A correlated return represents the peak of an early
+            // reflection reaching the same channel as a hard-panned kick.
+            const reflection = ctx.createGain()
+            reflection.gain.value = .25
+            bus.connect(reflection).connect(spatial)
+            const mix = acoustics(bus,spatial,ctx.destination)
+            mix(0,z)
+            const audio = ctx.createBuffer(2,rate*2,rate)
+            const left = audio.getChannelData(0), right = audio.getChannelData(1)
+            for(let i=0;i<left.length;i++) {
+                left[i]=Math.sin(2*Math.PI*60*i/rate)*(fullLevel ? 1 : .69)
+                right[i]=fullLevel ? left[i] : Math.sin(2*Math.PI*8000*i/rate)*.52+Math.sin(2*Math.PI*16000*i/rate)*.19
+            }
+            const track = ctx.createBufferSource()
+            track.buffer = audio
+            track.connect(bus)
+            track.start()
+            const output = await ctx.startRendering()
+            return [0,1].map(channel => {
+                const ref = audio.getChannelData(channel), wave = output.getChannelData(channel)
+                let error=0, energy=0, peak=0
+                for(let i=rate;i<wave.length;i++) {
+                    error=Math.max(error,Math.abs(wave[i]-.47*ref[i]))
+                    peak=Math.max(peak,Math.abs(wave[i]))
+                    energy+=wave[i]**2
+                }
+                return { error, peak, rms:Math.sqrt(energy/rate) }
+            })
+        }
+        return { podium:await render(31), wc:await render(145), stack:await render(93,true) }
+    })
+    for (const {error} of levels.podium) assert.ok(error<.0001, JSON.stringify(levels))
+    assert.ok(levels.wc[0].rms>.1 && levels.wc[1].rms<.001,JSON.stringify(levels))
+    assert.ok(levels.stack[1].peak>.7 && levels.stack[1].peak<.95,JSON.stringify(levels))
+    console.log('Verified both podium channels, stack headroom and the bass-only washroom feed.',levels)
+}
+
 async function checkSwipes(page, isChromium) {
     const canvas = page.locator('body > canvas')
     const home = page.locator('.home')
     const returnToDesk = async () => {
         await home.tap()
         await home.waitFor({ state: 'hidden' })
-        await page.locator('.floor').waitFor()
+        await page.locator('.stick').waitFor()
     }
 
     // Drop the capture notification on purpose. The release alone must end
@@ -43,7 +92,7 @@ async function checkSwipes(page, isChromium) {
         await home.waitFor()
         assert.match(await stick.locator('i').evaluate(el => el.style.transform), /translate/)
         await touch('touchCancel')
-        assert.equal(await stick.locator('i').evaluate(el => el.style.transform), '')
+        await page.waitForFunction(() => document.querySelector('.stick i').style.transform === '')
         await returnToDesk()
         await touch('touchStart', start)
         await touch('touchMove', end)
@@ -116,18 +165,26 @@ try {
         }
         assert.fail('Unexpected terminal sizes ' + JSON.stringify(sizes()))
     }
-    const controls = page.locator('.controls')
-    const floor = page.locator('.floor'), podium = page.locator('.podium')
+    const controls = page.locator('.controls:not([hidden])')
+    const stick = page.locator('.stick')
+    const decks = page.locator('.keyboard-actions')
+    const drag = async (dx, dy) => {
+        await page.mouse.move(334, 416)
+        await page.mouse.down()
+        await page.mouse.move(334 + dx, 416 + dy)
+        await page.mouse.up()
+    }
     const leave = async () => {
-        await controls.waitFor({ state: 'hidden' })
+        await controls.waitFor({ state: 'detached' })
         await tap(24, 46)
-        await controls.waitFor()
+        await controls.waitFor({ state: 'attached' })
     }
     await page.goto(new URL('/dev', server.resolvedUrls.local[0]).href)
+    await checkAcoustics(page)
     await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
-    assert.equal(await page.locator('.audio, .lights, .back').count(), 0)
+    assert.equal(await page.locator('.audio, .lights, .back, .floor, .podium').count(), 0)
     await tap(195, 527)
-    await floor.waitFor()
+    await stick.waitFor()
     assert.ok(models.some(path => path.endsWith('/crowd.glb')))
     assert.ok(models.some(path => path.endsWith('/mobile/metal_desk/scene.glb')))
     assert.ok(!models.some(path => path.endsWith('/metal_desk/scene.glb') && !path.includes('/mobile/')))
@@ -137,7 +194,7 @@ try {
     // Fixed screen coordinates check what a visitor actually sees, including
     // curvature, UV transforms and camera framing. Never call a handler directly.
     await tap(315, 449)
-    await controls.waitFor({ state: 'hidden' })
+    await controls.waitFor({ state: 'detached' })
     for (const y of [324, 374, 426, 480, 535, 591]) await tap(195, y)
     const archive = 'https://blog.braelyn.ai/posts/'
     assert.deepEqual(await page.evaluate(() => window.links),
@@ -166,23 +223,33 @@ try {
     await tap(30, 438)
     await page.locator('.walk').waitFor({ state: 'hidden' })
     await tap(195, 421)
-    await floor.waitFor()
+    await stick.waitFor()
     console.log('Entered and skipped the reduced-motion sequence.')
-    await floor.tap()
-    await podium.waitFor()
+    // Discover the room by turning to the right and tapping the actual
+    // flight. With reduced motion the landing is reached in a single cut.
+    await drag(-209, -17)
+    await drag(-209, -17)
+    await decks.getByText('stairs').waitFor({ state: 'attached' })
+    await tap(195, 412)
+    await decks.getByText('DJ booth').waitFor({ state: 'attached' })
     await tap(195, 522)
-    await controls.waitFor({ state: 'hidden' })
-    const decks = page.locator('.keyboard-actions')
+    await controls.waitFor({ state: 'detached' })
     await decks.locator('[aria-pressed=false]').waitFor({ state: 'attached' })
     await tap(86, 421)
     await decks.locator('[aria-pressed=true]').waitFor({ state: 'attached' })
     await tap(304, 421)
     await decks.getByText('next light show · currently 3').waitFor({ state: 'attached' })
     await leave()
-    await podium.tap()
-    await podium.waitFor({ state: 'hidden' })
+    // Turn back from the decks and step onto the physical podium.
+    await drag(-227, -27)
+    await drag(-227, -27)
+    await drag(-227, -27)
+    const steps = decks.getByText('rear steps')
+    await steps.waitFor({ state: 'attached' })
+    await tap(195, 421)
+    await steps.waitFor({ state: 'detached' })
     await page.locator('.home').tap()
-    await floor.waitFor()
+    await decks.getByText('notebook').waitFor({ state: 'attached' })
     assert.deepEqual(errors, [])
     console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium and return to desk.')
 } finally {

@@ -1,7 +1,6 @@
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import type { AppState } from '../types'
 import type { AfterimagePass } from './afterimage'
-import { exposure } from './exposure'
 
 export function updateEffects(
     crt: ShaderPass,
@@ -11,14 +10,14 @@ export function updateEffects(
 ) {
     // A float uniform cannot represent sub-seconds at epoch magnitudes.
     crt.uniforms.time.value = performance.now() * .001 % 4096
-    if (state.pixelationAnimationStartTime) {
-        const seconds = (Date.now()-state.pixelationAnimationStartTime)*.001
-        const frame = exposure(seconds,state.softLights)
+    if (state.trip) {
+        const frame = state.trip
         if (!frame.done) {
-            pass.update(frame,state.beat,state.softLights)
-            desk.enabled = frame.portal < 1
+            pass.update(frame,state.beat,state.softLights,state.tripPeriod)
+            desk.enabled = frame.portal < 1 || frame.live > 0
             crt.uniforms.vignetteStrength.value = 1-.57*frame.amount
-            state.afterimageMix?.(frame.amount)
+            // Ease down through the old ~800 Hz cutoff before the echo takes over.
+            state.afterimageMix?.(frame.amount*(1-.96*frame.live) + .6*frame.onset*(1-frame.amount))
             return
         }
         state.pixelationAnimationStartTime = undefined

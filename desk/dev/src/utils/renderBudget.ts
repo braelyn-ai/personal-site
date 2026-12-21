@@ -3,6 +3,7 @@ import { viewport } from '../mobile'
 import * as THREE from 'three'
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import type { AppState } from '../types'
+import { sightlines } from '../club/sightlines'
 
 // Some mobile WebGL 2 drivers only support 8-bit colour attachments.
 export function colorType(renderer: THREE.WebGLRenderer) {
@@ -12,9 +13,12 @@ export function colorType(renderer: THREE.WebGLRenderer) {
 
 export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRenderer, state: AppState) {
     const room = new THREE.Group()
+    const deskProps = new THREE.Group()
+    const throughDoors = sightlines()
     const miniatures = new THREE.Group()
     miniatures.name = 'Desk miniatures'
-    room.add(miniatures)
+    room.add(deskProps)
+    deskProps.add(miniatures)
     room.visible = false
     scene.add(room)
     const architecture: { mesh: THREE.Mesh, box: THREE.Box3 }[] = []
@@ -24,7 +28,7 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
         for (const group of [hall, ...state.wallPivots]) {
             group.updateWorldMatrix(true, true)
             group.traverse(mesh => {
-                if (mesh instanceof THREE.Mesh && !mesh.userData.moving) {
+                if (mesh instanceof THREE.Mesh && !mesh.userData.moving && !mesh.userData.windowView) {
                     architecture.push({ mesh, box: new THREE.Box3().setFromObject(mesh) })
                 }
             })
@@ -37,7 +41,8 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
         for (const child of [...staging.children]) {
             if (child instanceof THREE.Light) scene.add(child)
             else if (detail.has(child)) miniatures.add(child)
-            else room.add(child)
+            else if (child===hall) room.add(child)
+            else deskProps.add(child)
         }
     }
 
@@ -67,6 +72,7 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
     const view = new THREE.Frustum()
     const projection = new THREE.Matrix4()
     const desk = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 8)
+    const gallery = new THREE.Box3(new THREE.Vector3(-49,-24,-35),new THREE.Vector3(49,33,23))
     let lastShadow = -Infinity
     let lastWalls = -1
     let previousDoor: THREE.SpotLight | null = null
@@ -99,8 +105,10 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
         }
         camera.updateWorldMatrix(true, false)
         view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+        throughDoors.update(camera.position,view)
+        deskProps.visible = throughDoors.visible(gallery)
         if (!state.isIntro && !state.isEmergencyStopped) {
-            for (const { mesh, box } of architecture) mesh.visible = view.intersectsBox(box)
+            for (const { mesh, box } of architecture) mesh.visible = view.intersectsBox(box) && throughDoors.visible(box)
         }
         const near = camera.position.lengthSq() < 36 ** 2
         miniatures.visible = near || !state.isCameraLocked

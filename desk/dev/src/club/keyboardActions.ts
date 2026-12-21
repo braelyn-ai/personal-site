@@ -33,7 +33,11 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
             state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
-            walk.atDesk ? 'desk' : walk.position.y >= 58 && Math.abs(walk.position.x) < 20 ? 'floor' : 'off'
+            walk.atDesk ? 'desk' : walk.touring ? 'off' :
+            walk.onPodium ? 'dance' :
+            !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
+            walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
+            walk.onFloor && walk.position.y >= 58 && Math.abs(walk.position.x) < 20 && walk.direction.z > .5 ? 'floor' : 'off'
         if (mode === previous && (mode !== 'posts' || posts === paper.blogPosts)) {
             updateDecks?.()
             return
@@ -61,6 +65,12 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         } else if (mode === 'posts') {
             paper.blogPosts.forEach((post, index) => add(post.title, () => actions.openPost(index)))
             add('all posts', () => actions.openPost(paper.blogPosts.length))
+        } else if (mode === 'stairs') {
+            add('stairs', () => walk.descend(Math.sign(walk.direction.x)))
+        } else if (mode === 'platform') {
+            add('rear steps', () => walk.toPodium())
+        } else if (mode === 'dance' && !walk.motion.matches) {
+            add('raise hands', () => walk.raiseHands())
         } else if (mode === 'floor') {
             add('DJ booth', () => { state.isFocusingOnBooth = true })
         } else if (mode === 'decks') {

@@ -4,7 +4,21 @@ import { MathUtils, Vector2 } from 'three'
 // visitor can look straight down without putting the lens through a rail.
 export function walkable(x: number, z: number) {
     const side = Math.abs(x)
-    if (z < -2 || z > 95 || side > 44.8) return false
+    if (z < -2 || z > 165.5 || side > 44.8) return false
+    // Both side aisles continue behind the stacks. Pass either end of
+    // the privacy screen, keeping out of the basins, pipes and cubicles.
+    if (z > 95) {
+        if (z < 121.8) return side > 37.4
+        if (z < 128.2 && side < 15) return false
+        if (z > 129.6 && z < 134 && side > 28) return false
+        if (z > 151 && side < 24) {
+            if (z > 160 || (x>0 && x<11)) return false
+            const cubicle = side % 11
+            if (cubicle < 2.55 || cubicle > 8.45) return false
+        }
+        if (x < -34 && z > 151) return false
+        return true
+    }
     if (z < 5.2 && side < 8.6) return false // desk
     if (z < 9 && side < 43) return true
     if (side > 31.4 && side < 42.6 && z >= 8 && z <= 39) return true
@@ -48,24 +62,38 @@ export function routeToPodium(x: number, z: number) {
     return route
 }
 
+// At full sweep the latch travels 9.1 units behind the frame. The back
+// of the wooden chair ends at z=9.72, including its caster wheels.
+export const doorZ = 20.25
+
+export function entryProgress(elapsed: number) {
+    // The leaf has cleared the opening before we cross the sill.
+    return MathUtils.smootherstep(elapsed, 990, 3770)
+}
+
 export function deskView(aspect: number) {
     const portrait = 1 - MathUtils.smoothstep(aspect, .48, 1.17)
     const homePitch = -Math.atan2(4, Math.hypot(8, 1))
     return {
         x: 1 - .9 * portrait,
-        z: 8 + 5.65 * portrait,
-        yaw: Math.atan2(-1 + .48 * portrait, 8 + 5.65 * portrait),
-        pitch: MathUtils.lerp(homePitch, -.246, portrait),
-        fov: 75 + 11 * portrait,
+        z: 8 + 1.05 * portrait,
+        yaw: Math.atan2(-1 + .48 * portrait, 8 + 1.05 * portrait),
+        pitch: MathUtils.lerp(homePitch, -.355, portrait),
+        fov: 75 + 33 * portrait,
+        walkingFov: 75 + 11 * portrait,
     }
 }
 
 // A sharp turn at the head of the stairs is necessary to clear the rail.
 // Aim at the nearest landing when starting from the side of the mezzanine.
-export function routeToFloor(x: number, z: number) {
-    const side = x < 0 ? -1 : 1
+export function routeToFloor(x: number, z: number, side = x < 0 ? -1 : 1) {
     const route = []
-    if (Math.abs(x) < 30 && z > 8) route.push(new Vector2(side * 26, 7.4))
+    // If the visitor picked the opposite flight, cross along the open
+    // gallery between the two rails, clear of the back of the desk.
+    if (x * side < 0) {
+        route.push(new Vector2(x, 7.4))
+        z = 7.4
+    } else if (Math.abs(x) < 30 && z > 8) route.push(new Vector2(side * 26, 7.4))
     if (z <= 9 || Math.abs(x) < 30) route.push(new Vector2(side * 37, 7.4))
     route.push(new Vector2(side * 37, 41), new Vector2(side * 26, 43), new Vector2(0, 62))
     return route

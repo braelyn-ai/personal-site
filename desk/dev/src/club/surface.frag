@@ -27,9 +27,9 @@ void main(){
     vec3 c = paint;
     vec3 shafts = p.z>25. && p.y<13. ? lightAt(world,n) : vec3(0.);
     if(finish <= 2){
-        vec3 base = paint * (.53+stain*.84);
-        vec3 sky = cold * (.043 + .18*max(0.,n.y) + .09*max(0.,n.z));
-        // Cool spill from the tall sealed windows and pools under the balconies.
+        vec3 base = paint * (.44+stain*.87);
+        vec3 sky = cold * (.036 + .161*max(0.,n.y) + .078*max(0.,n.z));
+        // Cool spill from the tall wired windows and pools under the balconies.
         float side = smoothstep(12.,50.,r);
         sky += cold*side*.46*falloff(vec2(bay-11.,p.y-9.),12.);
         vec3 lamps = sodium*1.32*falloff(vec2(r-37.,p.z-8.),7.);
@@ -48,6 +48,12 @@ void main(){
         float spec = pow(max(dot(n,normalize(v+key)),0.),18.);
         c = base*(sky+lamps*diffuse+wash*mainHall+3.1*shafts);
         if(finish == 0){
+            // Pitted steel with chipped enamel and oxidised fasteners.
+            float chip = smoothstep(.62,.749,stain*.64+grit*.36);
+            float scale = hash(uv*vec2(4.,.29));
+            float rust = smoothstep(.64,.863,scale*.54+.46*stain);
+            c *= mix(vec3(1.),vec3(.69,.255,.112),rust);
+            c += chip*(.041*sky+.076*shafts+.012*edge);
             c += (.002+.069*spec+.022*edge)*(.3+stain)*(.49*cold+cue*mainHall);
             // Turntable grooves and the rotating cue sticker on each label.
             if (p.z>97. && p.z<103. && abs(p.y+15.)<.08 && n.y>.93) {
@@ -72,8 +78,12 @@ void main(){
             float joint = smoothstep(.001,.012,min(seam.x,seam.y));
             float tie = smoothstep(.008,.023,length((seam-.12)*vec2(1.,.5)));
             float runoff = hash(uv*vec2(3.2,.18));
-            c *= (.6+.4*joint)*(.4+.6*tie)*(.68+.5*runoff+grit*.13);
-            c *= mix(vec3(.42,.36,.33),vec3(1.),smoothstep(.2,.48,stain));
+            float streak=hash(uv*vec2(9.,.39));
+            float drip=smoothstep(.57,.76,.53*runoff+.29*streak+.18*grit);
+            float soot=1.-smoothstep(-26.,-19.,world.y-stain*2.);
+            c *= (.49+.51*joint)*(.4+.6*tie)*(.62+.52*runoff+grit*.14);
+            c *= mix(vec3(.39,.31,.265),vec3(1.),smoothstep(.23,.52,stain));
+            c *= (1.-.48*drip)*(1.-.64*soot);
         } else {
             // Trowel streaks, expansion joints and broken planar reflections.
             vec2 tile = abs(fract(uv/8.)-.5);
@@ -102,17 +112,14 @@ void main(){
             float line = 1.-smoothstep(.07,.17,abs(r-28.75));
             line *= step(1.,mod(p.z,5.));
             line += (1.-smoothstep(.3,.4,abs(p.z-94.7)))*step(.45,fract((world.x+p.z)*.61))*step(r,28.75);
-            c += line*vec3(.31,.17,.035)*smoothstep(.34,.62,stain)*mainHall;
+            float wear = smoothstep(.4,.59,stain*.54+streak*.32+grit*.14);
+            c += line*vec3(.31,.17,.035)*wear*mainHall;
+            c *= .72+.43*stain+.16*streak;
             c *= .54+.46*seam;
             c *= .23+.77*smoothstep(1.7,6.,length(vec2(r-33.,bay)));
             c *= 1.-.74*band(p.z,96.,1.8);
             c *= 1.-.46*band(p.z,23.,2.2);
         }
-    } else if(finish == 3) {
-        float pane = hash(floor(uv/vec2(2.,2.5))*13.);
-        float gradient = smoothstep(-3.,25.,p.y);
-        c *= (.095+.73*gradient)*(.15+pane*.88)*(.54+stain)*vec3(.58,.68,1.);
-        c *= .75-.38*mainHall;
     } else if (finish == 8) {
         // Pearlescent waveguides and purple cabinets. Shading follows the
         // folds of the flare, leaving the inside of the throat in shadow.
@@ -145,6 +152,7 @@ void main(){
                 c *= .035 + 1.65*step((p.z-98.)/4.5,meter);
             } else c *= .06+.61*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
         }
+        if(finish==4 || finish==5) c*=.81+.24*stain;
     }
     gl_FragColor = vec4(c,1.);
 }

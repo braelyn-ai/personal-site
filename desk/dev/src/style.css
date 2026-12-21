@@ -278,7 +278,6 @@ body > canvas, .walk {
   .walk .controls .home svg { display: none; }
 }
 @media (max-width: 360px) {
-  .walk .controls .floor svg { display: none; }
   .stick { width: 68px; height: 68px; }
   .walk { --edge: 7px; }
 }

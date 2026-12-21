@@ -7,6 +7,7 @@ import { tunnel } from './tunnel'
 import { loadAnimatedGIF } from '../utils/gifLoader'
 import pointsVertex from './afterimage.vert?raw'
 import fragmentShader from './afterimage.frag?raw'
+import dreamShader from './dream.frag?raw'
 import type { exposure } from './exposure'
 import { screen } from './cameraAnimation'
 
@@ -18,6 +19,10 @@ export class AfterimagePass extends Pass {
     private stage = new T.Scene()
     private lens = new T.PerspectiveCamera(64,1,.05,160)
     private snapshot: T.WebGLRenderTarget
+    private writeLight: T.WebGLRenderTarget
+    private lastLight: T.WebGLRenderTarget
+    private lastCount = -1
+    private period = secondsPerBeat
     private surface?: T.Mesh
     private points?: T.Points<T.InstancedBufferGeometry>
     private frames?: T.Mesh
@@ -29,10 +34,12 @@ export class AfterimagePass extends Pass {
         poses: { value: this.bones },
         room: { value: null as T.Texture | null },
         memory: { value: null as T.Texture | null },
+        previous: { value: null as T.Texture | null },
+        trail: { value: 0 }, live: { value: 0 }, count: { value: 0 },
         pattern: { value: null as T.Texture | null },
         hasPattern: { value: 0 },
         terminal: { value: null as T.Texture | null },
-        time: { value: 0 }, portal: { value: 0 }, amount: { value: 0 },
+        time: { value: 0 }, portal: { value: 0 }, amount: { value: 0 }, onset: { value: 0 },
         density: { value: 1 }, pulse: { value: 0 }, still: { value: 0 },
         pixel: { value: new T.Vector2() },
     }
@@ -41,12 +48,19 @@ export class AfterimagePass extends Pass {
         vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
         fragmentShader,
     }))
+    private diffusion = new FullScreenQuad(new T.ShaderMaterial({
+        uniforms: this.uniforms, depthTest: false, depthWrite: false,
+        vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader: dreamShader,
+    }))
 
     constructor(private world: T.Scene, private eye: T.PerspectiveCamera, private mobile: boolean, type: T.TextureDataType) {
         super()
         this.enabled = false
         this.stage.background = new T.Color(0)
         this.snapshot = new T.WebGLRenderTarget(1,1,{ type, depthBuffer:false })
+        this.writeLight = this.snapshot.clone()
+        this.lastLight = this.snapshot.clone()
         this.uniforms.memory.value = this.snapshot.texture
     }
 
@@ -111,16 +125,23 @@ export class AfterimagePass extends Pass {
         const scale = Math.min(1,Math.sqrt((this.mobile ? 540000 : 1150000)/(width*height)))
         const w = Math.max(1,Math.round(width*scale)), h = Math.max(1,Math.round(height*scale))
         this.snapshot.setSize(w,h)
+        this.writeLight.setSize(w,h)
+        this.lastLight.setSize(w,h)
+        this.lastCount = -1
         this.uniforms.pixel.value.set(1/w,1/h)
         this.uniforms.density.value = T.MathUtils.clamp(Math.sqrt(w*h/690000)*(this.mobile?1.32:1),.68,1.5)
     }
 
-    update(frame: ReturnType<typeof exposure>, beat: number, still: boolean) {
+    update(frame: ReturnType<typeof exposure>, beat: number, still: boolean, period = secondsPerBeat) {
         this.enabled = true
+        this.period = period
         if (!this.points) this.prepare()
         const { time:t, amount, portal } = frame
         const { lens, eye, uniforms } = this
         uniforms.amount.value = amount
+        uniforms.onset.value = frame.onset
+        uniforms.live.value = frame.live
+        uniforms.count.value = frame.count
         uniforms.time.value = t
         uniforms.portal.value = portal
         uniforms.still.value = Number(still)
@@ -155,7 +176,7 @@ export class AfterimagePass extends Pass {
             lens.quaternion.slerp(eye.quaternion,home)
             lens.fov = T.MathUtils.lerp(fov,eye.fov,home)
             for (let i=0; i<points.geometry.instanceCount; i++) {
-                this.pose.pose(i,this.solo,(t-5.3)*.5/secondsPerBeat-.49*i)
+                this.pose.pose(i,this.solo,(t-5.3)*.5/this.period-.49*i)
             }
             this.bones.needsUpdate = true
         }
@@ -164,8 +185,23 @@ export class AfterimagePass extends Pass {
 
     render(renderer: T.WebGLRenderer, write: T.WebGLRenderTarget, read: T.WebGLRenderTarget) {
         this.uniforms.room.value = read.texture
-        renderer.setRenderTarget(this.snapshot)
-        renderer.render(this.stage,this.lens)
+        const { live, count, trail, previous, room, amount } = this.uniforms
+        if (amount.value > 0 && live.value < 1) {
+            renderer.setRenderTarget(this.snapshot)
+            renderer.render(this.stage,this.lens)
+        }
+        if (live.value > 0) {
+            const step = count.value-this.lastCount
+            trail.value = this.lastCount >= 0 && step > 0 ? Math.min(.69, Math.exp(-step*9)) : 0
+            previous.value = this.lastLight.texture
+            renderer.setRenderTarget(this.writeLight)
+            this.diffusion.render(renderer)
+            room.value = this.writeLight.texture
+            this.lastCount = count.value
+            const temp = this.writeLight
+            this.writeLight = this.lastLight
+            this.lastLight = temp
+        } else this.lastCount = -1
         renderer.setRenderTarget(this.renderToScreen ? null : write)
         this.quad.render(renderer)
     }
@@ -174,5 +210,8 @@ export class AfterimagePass extends Pass {
         this.enabled = false
         this.uniforms.room.value = null
         this.snapshot.dispose()
+        this.writeLight.dispose()
+        this.lastLight.dispose()
+        this.lastCount = -1
     }
 }

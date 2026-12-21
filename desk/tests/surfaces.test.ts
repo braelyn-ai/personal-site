@@ -57,6 +57,22 @@ test('all four beams leave their actual moving lenses, including between cues', 
     rig.heads.forEach((head,i) => expect(head.aim.distanceTo(still[i])).toBeLessThan(.00001))
 })
 
+test('four-bar light cues go from single spots to a prism, then rotating blades', () => {
+    const rig = clubRig()
+    const sample = (beat: number) => {
+        rig.update(0,.3,'lightShow2',0,beat)
+        return rig.heads.map(head => head.optics.clone())
+    }
+    expect(sample(2).every(p => p.w===0 && p.z>.4)).toBeTrue()
+    expect(sample(18).filter(p => p.w===1)).toHaveLength(2)
+    const blades = sample(33)
+    expect(blades.every(p => p.z<.15 && p.w===0)).toBeTrue()
+    sample(37).forEach((p,i) => {
+        expect(Math.hypot(p.x,p.y)).toBeCloseTo(1)
+        expect(p.x*blades[i].x+p.y*blades[i].y).toBeCloseTo(0)
+    })
+})
+
 async function glb(name: string) {
     const file = Bun.file(new URL('../dev/src/club/assets/' + name + '.glb', import.meta.url))
     const data = await file.arrayBuffer()
@@ -82,8 +98,19 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
         ['Head0 Lens','Head1 Lens','Head2 Lens','Head3 Lens'])
     expect(hall.nodes.filter(n => n.name.startsWith('Yoke'))).toHaveLength(4)
     expect(hall.nodes.filter(n => n.name.endsWith(' Horn'))).toHaveLength(2)
+    const parts = hall.nodes.map(n => n.name)
+    for (const side of ['East', 'West']) {
+        expect(parts).toContain(side+' stairs Stone')
+        expect(parts).toContain(side+' hall Window')
+        expect(parts).toContain(side+' street Beacon')
+        expect(parts).toContain(side+' street Tower')
+    }
+    for (const fixture of ['Enamel','Bottle','Inox','Partition']) {
+        expect(parts).toContain('Washroom '+fixture)
+    }
     expect(hall.materials.map(m => m.name).sort()).toEqual(
-        ['Amber', 'Floor', 'Horn', 'Iron', 'Lens', 'Ruby', 'Signal', 'Stone', 'Window'])
+        ['Amber', 'Apartment', 'Beacon', 'Bottle', 'Enamel', 'Facade', 'Fixture', 'Floor', 'Horn',
+            'Inox', 'Iron', 'Lens', 'Partition', 'Ruby', 'Signal', 'Sky', 'Stone', 'Street', 'Tarmac', 'Tower', 'Window'])
     for (const mesh of hall.meshes) expect(mesh.primitives[0].attributes.COLOR_0).toBeDefined()
 })
 
@@ -104,7 +131,14 @@ test('each dancer has two detail levels rigged for the same pose texture', async
         })
         expect(counts[1]).toBeLessThan(counts[0]*.4)
     }
-    expect(asset.nodes.find(n => n.name === 'Headphones')?.skin).toBeDefined()
+    for (const accessory of ['Headphones','Visitor','Keys']) {
+        const node = asset.nodes.find(n => n.name === accessory)
+        expect(node?.skin).toBeDefined()
+        const mesh = asset.meshes[node.mesh].primitives[0]
+        for (const attribute of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL']) {
+            expect(mesh.attributes[attribute]).toBeDefined()
+        }
+    }
 })
 
 test('local derivatives contain actual Meshopt glTF data and require no Draco decoder', async () => {

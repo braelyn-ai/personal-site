@@ -65,16 +65,12 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
       <span class="instructions">${mobile ? 'swipe to look · left stick to walk' : 'drag to look · wasd to walk'}</span>
       <div class="controls">
         <button class="home" aria-label="Return to desk">${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}desk</button>
-        <button class="floor" aria-label="Walk to the dance floor">${icon('M2 5h5v5h5v5h5v5h5M14 4l6 6m-5 0h5V5')}club</button>
-        <button class="podium" aria-label="Step onto the dance podium">${icon('M2 19h6v-5h6V9h8 M5 10V3m-3 3 3-3 3 3')}podium</button>
       </div>
       <div class="shell-keys" aria-label="Terminal keys"></div>
       <span class="rotate-hint">drag to turn</span>`
     document.body.appendChild(root)
-    const button = (name: string) => root.querySelector<HTMLButtonElement>('.' + name)!
-    const home = button('home'), floor = button('floor'), podium = button('podium')
+    const home = root.querySelector<HTMLButtonElement>('.home')!
     const instructions = root.querySelector<HTMLElement>('.instructions')!
-    const entryHint = instructions.textContent
     const controls = root.querySelector<HTMLElement>('.controls')!
     const rotateHint = root.querySelector<HTMLElement>('.rotate-hint')!
     const shell = root.querySelector<HTMLElement>('.shell-keys')!
@@ -97,7 +93,6 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     const stick = root.querySelector<HTMLElement>('.stick')!
     const thumb = stick.querySelector('i')!
     walk.motion.addEventListener('change', e => { state.softLights = e.matches })
-    podium.onclick = () => walk.toPodium()
     function reset() {
         const far = walk.downstairs || walk.position.distanceToSquared({ x: 1, y: 8 }) > 300
         if (far && !walk.motion.matches) {
@@ -107,15 +102,6 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         walk.home(far)
     }
     home.onclick = reset
-    floor.onclick = () => {
-        if (!walk.motion.matches) walk.descend()
-        else {
-            walk.atDesk = false
-            walk.position.set(0, 62)
-            walk.yaw = Math.PI
-            walk.pitch = .08
-        }
-    }
     // xterm consumes Escape before it bubbles. Intercept it once on the way
     // in so it exits the close-up without sending an extra byte to the PTY.
     window.addEventListener('keydown', e => {
@@ -151,22 +137,18 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         const focus = inspecting(state)
         const mode = !state.isCameraLocked || state.pixelationAnimationStartTime ? 'off' : state.isIntro ? 'intro' :
             state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar ? 'model' :
-            focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' :
-            walk.touring ? 'tour' : walk.onPodium ? 'podium' : walk.onFloor ? 'club' : walk.downstairs ? 'stairs' : 'explore'
-        if (mode === previous) return
-        previous = mode
+            focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' : 'explore'
+        const key = mode + state.clubReady
+        if (key === previous) return
+        previous = key
         root.hidden = mode === 'off'
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
         rotateHint.hidden = mode !== 'model'
         controls.hidden = focus
-        const dance = mode === 'podium' && !walk.motion.matches
-        instructions.hidden = !state.clubReady || (mode !== 'desk' && !dance)
-        instructions.textContent = dance ? (mobile ? 'tap to raise your hands' : 'click or press space to raise your hands') : entryHint
+        instructions.hidden = !state.clubReady || mode !== 'desk'
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady
         if (stick.hidden || root.hidden) holder.cancel()
         home.hidden = walk.atDesk
-        floor.hidden = (mode !== 'desk' && mode !== 'explore') || !state.clubReady
-        podium.hidden = mode !== 'club' || !walk.onFloor
     }
 }
 

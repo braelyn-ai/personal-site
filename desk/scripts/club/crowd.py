@@ -9,8 +9,13 @@ import sys
 from pathlib import Path
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
+sys.path.insert(0,str(Path(__file__).parent))
+import hands
+
+anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
 dest = Path(sys.argv[-1]).resolve()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sin, cos, pi = math.sin, math.cos, math.pi
@@ -53,12 +58,13 @@ def skeleton():
 
 def piece(vertices, polygons, color, weight, smooth=True):
     start = len(points)
-    for p in vertices:
+    for i,p in enumerate(vertices):
         points.append(axis(p))
-        groups.append(weight(p) if callable(weight) else weight)
+        groups.append(weight(p) if callable(weight) else weight[i] if isinstance(weight,tuple) else weight)
     for face in polygons:
         faces.append(tuple(start+i for i in face))
-        paints.append((color, smooth))
+        paint=tuple(color[i] for i in face) if isinstance(color,list) else color
+        paints.append((paint, smooth))
 
 
 def blend(a,b,fraction):
@@ -144,7 +150,7 @@ def legs(s, tag):
         rings([(5.01,s*.85,.13,.698,.702),(5.32,s*.85,.11,.73,.77)],ink,thigh)
 
 
-def torso():
+def torso(visitor=False):
     def weight(p):
         return blend('hips','spine',(p[1]-7.8)/1.15)
     # A staggered waistband and dropped back on the jacket.
@@ -152,25 +158,12 @@ def torso():
            (7.83,0,-.018,1.42,.84),(8.23,0,0,1.29,.79)],pants,'hips',12)
     rings([(7.87,0,0,1.435,.89),(8.21,0,0,1.33,.84)],sole,'hips',12)
     box(0,8.04,.875,.48,.28,.09,alloy,'hips')
-    # Neck, trapezius, collarbone and the neckline of the shirt.
-    rings([(10.74,0,0,1.33,.82),(11.31,0,0,1.23,.69),(11.6,0,0,.56,.56),
-           (12.27,0,.01,.46,.54)],skin,lambda p:blend('spine','head',(p[1]-11.5)/.65))
-    layers=idx in (0,3,5,7)
-    tank = idx in (1,2,6)
-    w=1.62 if layers else 1.47
-    base=7.51 if layers else 8.19
-    if idx in (1,6):
-        rings([(8.1,0,0,1.23,.81),(8.71,0,0,1.13,.77),(9.82,0,.04,1.32,.83)],skin,weight,12)
-        base=9.18
-    rings([(base,0,-.046,w*.96,.94),(base+.15,0,-.042,w,.98),(base+.43,0,.02,w*.94,.91),
-           (9.74,0,.07,w*.93,.963),(10.39,0,.061,w,1.01),
-           (11,0,0,w+.08,.89),(11.21,0,0,w-.05,.76),
-           (11.54,0,0,.67,.62)],shirt,weight,12,True,.032 if layers else .017)
-    if tank:
-        for s in (-1,1):
-            oval(s*1.32,11,.015,.583,.44,.64,skin,'spine')
-            strand([(s*.86,10.55,.76),(s*1.05,11.45,.38),(s*1,11.46,-.34),(s*.91,10.61,-.77)],.16,shirt,'spine')
-    rings([(11.43,0,0,.73,.71),(11.58,0,0,.68,.67)],ink,'spine')
+    if visitor:
+        # Stop below the lens even when looking straight down at the boots.
+        rings([(7.91,0,0,1.386,.91),(8.4,0,0,1.31,.91),
+               (10.45,0,0,1.58,.89),(11.13,0,-.051,1.32,.61),
+               (11.46,0,-.066,.56,.53)],shirt,weight,18,True,.026)
+        return
     if idx in (0,3,7):
         oval(0,10.62,-.69,1.33,1.15,.62,charcoal,'spine',12)
         oval(0,11.42,-.57,1.23,.62,.65,shirt,'spine',10)
@@ -185,142 +178,154 @@ def torso():
         box(-.05,10.18,-1.25,1.6,.062,.032,alloy,'spine')
         box(.55,10.12,-1.29,.09,.26,.09,alloy,'spine')
     if idx in (1,3,6):
-        rings([(11.71,0,0,.56,.57),(11.92,0,0,.54,.56)],ink,'spine')
-        box(0,11.73,-.58,.22,.16,.09,alloy,'spine')
+        rings([(11.64,0,-.021,.469,.476),(11.78,0,-.012,.457,.47)],ink,'spine',16)
+        box(0,11.73,-.51,.19,.111,.056,alloy,'spine')
     if idx in (2,4,6):
         for s in (-1,1):
             strand([(s*.47,11.64,-.17),(s*.59,11.39,.69),(0,10.61,1.09)],.045,alloy,'spine')
         box(0,10.48,1.08,.18,.32,.04,alloy,'spine')
 
 def arms(s, tag):
-    upper, fore, hand = 'arm'+tag,'forearm'+tag,'hand'+tag
-    long = idx in (0,3,7)
+    fore,hand='forearm'+tag,'hand'+tag
+    long=idx in (0,3,7)
     def weight(p):
-        y = p[1]
-        if y < 7:
-            return blend(hand,fore,(y-6.32)/.44)
-        if y < 10:
-            return blend(fore,upper,(y-8.28)/.66)
-        return upper
-    if not long:
-        rings([(6.39,s*2,.4,.24,.31),(6.94,s*1.98,.32,.28,.35),
-               (7.94,s*1.91,.145,.38,.42),(8.44,s*1.89,.082,.32,.39),
-               (8.61,s*1.88,.12,.36,.38),(8.91,s*1.86,.13,.35,.4),
-               (9.74,s*1.75,.115,.47,.52),(10.25,s*1.69,0,.465,.49),
-               (10.91,s*1.56,0,.539,.613),(11.25,s*1.55,0,.45,.48),
-               (11.41,s*1.49,0,.239,.31)],skin,weight,9)
-        if idx in (2,4,6) and s>0:
-            for y in (9.36,9.58):
-                rings([(y,s*1.79,.132,.468,.501),(y+.105,s*1.78,.13,.489,.51)],0x241e24,upper)
-    if long or idx in (4,5):
-        cuff=6.7 if long else 9.38
-        low = [(6.6,s*2,.4,.344,.39),(6.97,s*2,.35,.365,.41),(7.13,s*2,.32,.54,.56),
-               (7.36,s*1.98,.3,.49,.5),(7.67,s*1.94,.18,.61,.62),
-               (8.38,s*1.88,.08,.56,.63),(8.64,s*1.88,.12,.61,.62),
-               (8.92,s*1.84,.12,.54,.57)] if long else []
-        rings(low+[(max(cuff,9.3),s*1.83,.08,.63,.66),(9.57,s*1.78,.09,.63,.69),
-               (10.37,s*1.69,0,.65,.71),(10.86,s*1.59,0,.664,.79),
-               (11.26,s*1.49,0,.59,.69),(11.5,s*1.42,0,.32,.46)],shirt,weight,8,True,.06)
-    # Club stamp, wristband, knuckles and a curved thumb.
+        return blend(hand,fore,(p[1]-6.355)/.402)
+    # Club stamp and wristband.
     if s>0:
         rings([(6.49,s*2,.38,.29,.357),(6.67,s*2,.38,.31,.36)],
               vermilion if idx%3 else ivory,fore)
         box(s*2.293,6.59,.38,.06,.105,.15,ink,fore)
     elif not long:
         rings([(6.66,s*2,.37,.325,.388),(6.98,s*1.97,.34,.338,.41)],ink,fore)
-    rings([(5.83,s*1.975,.48,.176,.35),(6.04,s*2,.46,.209,.435),
-           (6.28,s*2,.434,.192,.376),(6.58,s*2,.37,.209,.29)],skin,hand,8)
-    for k in range(4):
-        z=.245+.157*k
-        bottom=5.29+(.09 if k==0 else .03*abs(k-2))
-        bend=.29 if idx in (0,2,4) else .18
-        rings([(bottom,s*(2-bend),z,.078,.073),(5.62,s*(2-bend*.38),z,.11,.095),
-               (5.99,s*2,z,.135,.11)],skin,hand,5)
-    cord((1.91*s,6.29,.68),(1.691*s,5.88,.84),.122,skin,hand,7)
+    hands.fingers(anatomy,piece,s,tag,skin,weight,False)
 
 
-def detail(path, color):
-    # Taper the ends of the brows, closed eyelids and lips to a point.
-    vertices = [(x,y+sign*h,z) for x,y,z,h in sorted(path) for sign in (-1,1)]
-    piece(vertices,[(i,i+2,i+3,i+1) for i in range(0,len(vertices)-2,2)],color,'head')
-
-
-def head():
-    jaw = .047 if idx in (0,2,5,7) else -.041
-    cheek = .016*sin(idx*1.6)
-    rings([(11.86,0,.34,.305+jaw,.435),(12.04,0,.23,.553+jaw,.63),(12.21,0,.17,.62+jaw,.734),
-           (12.39,0,.14,.669+cheek,.769),(12.61,0,.085,.735+cheek,.844),
-           (12.71,0,.064,.745,.842),(12.83,0,.032,.729,.842),
-           (13.01,0,.054,.768,.895),(13.37,0,.027,.75,.849),
-           (13.74,0,0,.596,.704),(13.92,0,0,.296,.44)],skin,'head',16)
-    rings([(12.401,0,.921,.116,.094),(12.471,0,.98,.145,.131),(12.542,0,1.012,.113,.139),
-           (12.771,0,.913,.081,.099),(12.963,0,.861,.097,.097)],skin,'head',8)
-    lip = 0x7C4238 if idx in (1,4,6) else 0x663B33
-    detail([(-.226,12.267,.866,.003),(-.138,12.26,.905,.036),(-.06,12.26,.927,.046),
-            (0,12.25,.931,.039),(.06,12.26,.927,.046),(.138,12.263,.905,.036),
-            (.226,12.278,.868,.004)],lip)
-    detail([(-.2,12.262,.887,.002),(-.12,12.262,.919,.008),(0,12.249,.937,.013),
-            (.12,12.263,.919,.008),(.2,12.272,.887,.002)],0x361d1e)
+def top():
+    name='top'+str(idx)
+    vertices=anatomy[name]/2048.
+    polygons=anatomy[name+'Faces']
+    tone=anatomy[name+'Tone']/160.
+    binding=anatomy[name+'Bind']
+    cloth=(binding[:,3:4]>=127).astype(int)
+    pigment=lambda c:np.array([c>>16,(c>>8)&255,c&255])
+    face_color=(tone*(pigment(skin)*(1-cloth)+pigment(shirt)*cloth)).clip(0,255).astype(int)
+    colors=(face_color@[65536,256,1]).tolist()
+    # Fit a close crop to the actual shape of each dancer's cranium.
+    for i,(x,y,z) in enumerate(vertices):
+        if z<.97 and y>12.86+.44*z-.25*abs(x) and (z<.4 or abs(x)>.52 or y>13.33):
+            colors[i]=hair
+        if idx==2 and z>.53 and 11.83<y<12.15+abs(x)*.25:
+            colors[i]=hair
+    bones={0:'hips',1:'spine',2:'head',6:'arm.L',7:'forearm.L',12:'arm.R',13:'forearm.R'}
+    weights=[blend(bones[a],bones[b],n/255) for a,b,n,_ in binding]
+    verts=vertices.tolist()
+    seam={}
+    cut=[]
+    # Split the triangles along the hem and armholes, giving each side a
+    # clean edge and exactly the same skinning as the other side.
+    margins=binding[:,3].astype(int)-127
+    def edge(a,b,fabric):
+        i,j=sorted((a,b))
+        key=(i,j,fabric)
+        if key in seam:
+            return seam[key]
+        t=margins[i]/(margins[i]-margins[j])
+        pos=vertices[i]*(1-t)+vertices[j]*t
+        value=len(verts)
+        seam[key]=value
+        verts.append(pos)
+        weights.append(weights[i if t<.5 else j])
+        colors.append(ink if fabric else skin)
+        return value
+    for tri in polygons:
+        signs=margins[tri]>=0
+        if signs.all() or not signs.any():
+            cut.append(tri)
+            continue
+        for fabric in [True,False]:
+            poly=[]
+            for k,b in enumerate(tri):
+                if signs[k-1]!=signs[k]:
+                    poly.append(edge(tri[k-1],b,fabric))
+                if signs[k]==fabric:
+                    poly.append(b)
+            cut.extend([[poly[0],poly[j],poly[j+1]] for j in range(1,len(poly)-1)])
+    piece(verts,cut,colors,tuple(weights))
     for s in (-1,1):
-        oval(s*.737,12.53,.022,.128,.26,.159,skin,'head',6)
         if idx in (1,3):
-            cord((.817*s,12.433,.09),(.861*s,12.103,.113),.052,alloy,'head')
-        elif idx in (4,6):
-            strand([(s*(.78+.149*cos(i*pi/6)),12.231+.187*sin(i*pi/6),.077)
-                    for i in range(13)],.024,alloy,'head',4)
+            cord((.679*s,12.39,.17),(.67*s,12.141,.163),.03,alloy,'head')
+        elif idx in (4,6,7):
+            hands.wire(piece,hands.loop(14,lambda a: (s*(.68+.107*cos(a)),12.292+.152*sin(a),.12)),
+                       .019,alloy,'head',5)
         if idx in (1,5,6) and s<0:
-            oval(-.106,12.476,1.068,.04,.034,.036,alloy,'head',5)
-        if idx in (0,2,3,5,7):
+            oval(-.092,12.44,1.086,.027,.027,.024,alloy,'head',6)
+        if idx in (0,3,7):
             shade = 0x201D27 if idx in (0,7) else 0x18181D
-            lens = .145 if idx in (0,3) else .212
-            oval(.364*s,12.779,.848,.395,lens,.143,shade,'head',10)
-            box(0,12.82,.947,.29,.083,.074,ink,'head')
-            cord((.666*s,12.88,.82),(.78*s,12.69,.048),.057,ink,'head')
-            cord((.158*s,12.779+lens*.68,.935),(.503*s,12.779+lens*.74,.933),.018,0x746B73,'head',4)
-        else:
-            detail([(s*.137,12.931,.942,.014),(s*.23,12.949,.923,.044),
-                    (s*.392,12.99,.858,.043),(s*.512,12.996,.77,.027),
-                    (s*.597,12.953,.66,.004)],0x2F1E18)
-            detail([(s*.147,12.746,.895,.005),(s*.232,12.717,.871,.018),
-                    (s*.371,12.714,.812,.022),(s*.477,12.75,.728,.019),
-                    (s*.553,12.8,.622,.005)],0x281918)
-    # Distinct outlines read in silhouette, including under the balcony.
-    rings([(12.91,0,-.214,.774,.76),(13.34,0,.013,.828,.99),
-           (13.77,0,-.01,.724,.858),(14.03,0,-.079,.309,.45)],hair,'head',11,True,.083)
-    oval(0,12.932,-.447,.722,.921,.535,hair,'head',10)
+            lens = .115 if idx in (0,3) else .183
+            oval(.31*s,12.756,.94,.299,lens,.079,shade,'head',12)
+            if s==1:
+                box(0,12.811,.992,.188,.052,.04,ink,'head')
+            hands.wire(piece,[(.567*s,12.817,.941),(.64*s,12.813,.594),
+                              (.694*s,12.723,.171),(.674*s,12.622,.01)],.032,ink,'head')
+            cord((.145*s,12.767+lens*.68,.987),(.43*s,12.766+lens*.76,.985),.011,0x645C68,'head',5)
+    # Braids, a cap, a fade, tight curls, a bucket hat and a watch cap
+    # keep the silhouettes distinct even on the opposite side of the room.
     if idx==0:
-        rings([(13.03,0,0,.87,.99),(13.35,0,0,.88,1.01),
-               (13.88,0,-.057,.787,.883),(14.06,0,-.12,.41,.42)],ink,'head',12)
-        oval(0,13.096,1.14,.91,.078,.663,charcoal,'head',12)
-        box(0,13.42,.959,.264,.17,.058,ivory,'head')
-    elif idx in (1,6):
-        oval(0,13.97,-.66,.47,.55,.49,hair,'head',10)
-        if idx==1:
-            rings([(10.84,0,-1.23,.131,.12),(11.85,.04,-1.06,.431,.421),
-                   (13.34,0,-1.077,.292,.378),(13.96,0,-.84,.381,.36)],hair,'head',9,True,.09)
-        else:
-            for s in (-1,1):
-                strand([(s*.48,13.72,.38),(s*.71,12.75,.62),(s*.81,11.76,.53)],.09,hair,'head')
+        rings([(13.039,0,.142,.721,.891),(13.17,0,.14,.771,.941),
+               (13.695,0,.11,.656,.78),(13.878,0,.065,.279,.39)],ink,'head',18)
+        oval(0,13.09,1.15,.776,.057,.562,charcoal,'head',17)
+        box(0,13.416,.987,.247,.165,.058,ivory,'head')
+        for s in (-1,1):
+            hands.wire(piece,[(.461*s,13.044,.835),(.421*s,13.418,.797),
+                              (.346*s,13.697,.763),(0,13.882,.39)],.012,charcoal,'head')
+    elif idx in (1,6,7):
+        rings([(12.77,0,-.339,.628,.44),(13.131,0,-.144,.675,.698),
+               (13.43,0,.103,.58,.82),(13.61,0,.135,.52,.623),
+               (13.79,0,.113,.163,.244)],hair,'head',17,True,.036)
+        if idx!=7:
+            oval(.061,13.633,-.607,.414,.404,.388,hair,'head',11)
+        # Multiple tapered bundles instead of a solid cylinder.
+        for k in range(14):
+            a=2*pi*k/14
+            x,d=sin(a),cos(a)
+            if idx==7:
+                path=[(.43*x,13.42,.321-.44*d),(.667*x,13.052,.101-.865*d),
+                      (.694*x,12.44,.061-.845*d),(.767*x,11.91,-.056-1.024*d),
+                      (.826*x,11.06+.34*sin(9*a),-.079-1.225*d)]
+                if d<-.47: continue
+            elif idx==1:
+                path=[(.16*x,13.685,-.684+.112*d),(.259*x,13.265,-1.052+.236*d),
+                      (.26*x,12.474,-1.172+.201*d),(.46*x,11.421,-1.276+.174*d),
+                      (.149+.34*x,10.785+.45*sin(a*7+.87*k),-1.371+.257*d)]
+            else:
+                path=[(.439*x,13.55,.091-.493*d),(.556*x,13.426,.152-.739*d),
+                      (.418*x,13.42,-.393-.412*d),(.206*x,13.692,-.56-.226*d),
+                      (.266*x,13.776,-.67-.194*d)]
+            hands.wire(piece,path,[.074,.136,.123,.093,.017],hair,'head',5)
+        for s in (-1,1):
+            for i in range(3):
+                hands.wire(piece,[(s*.37,13.506,.652),(s*(.51+i*.044),13.1,.669),
+                                  (s*.612,12.566,.571+i*.038),(s*(.636+i*.082),11.956+i*.198,.66)],
+                          [.077,.059,.03,.004],hair,'head',5)
     elif idx==2:
-        for i in range(6):
-            oval(0,13.42+.69*sin(i*.571),.614-i*.32,.23,.37,.31,hair,'head',7)
-        rings([(11.77,0,.422,.35,.399),(11.993,0,.259,.568,.642),(12.23,0,.204,.688,.66)],hair,'head',9)
+        for i in range(11):
+            a=.252*i+.21
+            oval(.032*cos(i),12.938+.79*sin(a),.113+.779*cos(a),.15,.153,.177,hair,'head',7)
     elif idx==3:
-        for k in range(13):
-            a=k*2*pi/13
-            oval(.74*sin(a),13.56+.21*cos(a*7),.76*cos(a),.489,.48,.471,hair,'head',7)
+        for k in range(40):
+            a=k*2.39996
+            r=.89*(1-(k/41)**2)**.5
+            size=.256+.087*sin(k)
+            oval(r*sin(a)*.917,12.943+k*.023+.06*sin(a*7),.051+r*cos(a),size,.29,size,hair,'head',6)
     elif idx==4:
-        rings([(12.79,0,0,.83,.94),(12.89,0,0,1.09,1.21),
-               (13.46,0,.018,.89,.97),(14.016,0,0,.781,.827)],0x656857,'head',10,False)
+        rings([(12.972,0,.14,.935,1.046),(13.032,0,.149,.998,1.178),
+               (13.37,0,.154,.768,.916),(13.831,0,.15,.651,.781)],0x494D42,'head',16)
+        rings([(13.325,0,.161,.796,.927),(13.37,0,.16,.778,.936)],charcoal,'head',16)
     elif idx==5:
-        rings([(13.07,0,.04,.875,.977),(13.412,0,0,.896,1.021)],charcoal,'head',12)
-        rings([(13.391,0,0,.834,.94),(13.877,0,-.097,.803,.87),(14.33,0,-.26,.421,.49)],ink,'head')
-        box(0,13.251,-.976,.36,.192,.08,ivory,'head')
-    elif idx==7:
-        for k in range(-4,5):
-            a=k*.488
-            x,d=.83*sin(a),-.91*cos(a)
-            strand([(x*.66,13.73,d*.27),(x,12.94,d),(x*.95,11.19+.44*sin(5*a),1.2*d)],.209,hair,'head',7)
+        rings([(13.041,0,.127,.761,.951),(13.334,0,.11,.764,.97)],ink,'head',16,True,.032)
+        rings([(13.281,0,.065,.714,.911),(13.704,0,.061,.686,.799),
+               (13.943,0,-.226,.359,.414),(14.046,0,-.238,.073,.102)],charcoal,'head',15,True,.057)
+        box(0,13.194,-.821,.318,.156,.064,ivory,'head')
 
 
 def headphones():
@@ -361,11 +366,14 @@ def skinned_part(name):
     mesh.update()
     mesh.materials.append(mat)
     layer=mesh.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='CORNER')
+    palette={}
     for poly,(paint,smooth) in zip(mesh.polygons,paints):
         poly.use_smooth=smooth
-        color=[(v/255)**2.2 for v in (paint >> 16, (paint >> 8)&255, paint & 255)]
-        for loop in poly.loop_indices:
-            layer.data[loop].color=(*color,1)
+        for i,loop in enumerate(poly.loop_indices):
+            c=paint[i] if isinstance(paint,tuple) else paint
+            if c not in palette:
+                palette[c]=tuple((v/255)**2.2 for v in (c >> 16, (c >> 8)&255, c & 255))+(1.,)
+            layer.data[loop].color=palette[c]
     ob=bpy.data.objects.new(mesh.name,mesh)
     ob.parent=rig
     bpy.context.collection.objects.link(ob)
@@ -382,7 +390,7 @@ def skinned_part(name):
 for idx,(shirt,pants,skin,hair) in enumerate(outfits):
     points,faces,groups,paints=[],[],[],[]
     torso()
-    head()
+    top()
     for s,tag in [(-1,'.L'),(1,'.R')]:
         legs(s,tag)
         arms(s,tag)
@@ -394,25 +402,37 @@ for idx,(shirt,pants,skin,hair) in enumerate(outfits):
     far.name='Distant'+str(idx)
     bpy.context.collection.objects.link(far)
     decimate=far.modifiers.new('Balcony distance','DECIMATE')
-    decimate.ratio=.26
+    decimate.ratio=.117
     far.modifiers.move(1,0)
 
 points,faces,groups,paints=[],[],[],[]
 headphones()
 skinned_part('Headphones')
+points,faces,groups,paints=[],[],[],[]
+hands.keys(piece,box,cord)
+skinned_part('Keys')
+
+points,faces,groups,paints=[],[],[],[]
+idx=1
+shirt,pants,skin=0x15151A,0x292831,0xF5D4C1
+torso(visitor=True)
+for s,tag in [(-1,'.L'),(1,'.R')]:
+    legs(s,tag)
+    hands.arm(anatomy,piece,rings,oval,blend,s,tag,skin)
+skinned_part('Visitor')
 
 bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animations=False,
                          export_vertex_color='ACTIVE', export_materials='EXPORT',
                          export_skins=True,export_influence_nb=2)
 # In the editable file give each outfit its own armature and put the lineup
 # next to each other. The runtime binds the same rig to every instance.
-for i in range(8):
-    ob=bpy.data.objects['Dancer'+str(i)]
+for i in range(9):
     individual=rig.copy()
     individual.data=rig.data.copy()
     bpy.context.collection.objects.link(individual)
     individual.location.x=(i-3.5)*6.8
-    for name in ['Dancer'+str(i),'Distant'+str(i)]+(['Headphones'] if i==5 else []):
+    models=['Visitor'] if i==8 else ['Dancer'+str(i),'Distant'+str(i)]
+    for name in models+(['Headphones'] if i==5 else ['Keys'] if i==4 else []):
         model=bpy.data.objects[name]
         model.modifiers['Pose'].object=individual
         model.parent=individual

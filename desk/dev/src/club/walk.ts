@@ -67,7 +67,7 @@ export class Walk {
     }
 
     get downstairs() { return this.position.y >= 25 }
-    get onFloor() { return this.downstairs && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
+    get onFloor() { return this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
     get onPodium() { return this.onFloor && podiumHeight(this.position.x, this.position.y) === 5 }
 
     raiseHands() {
@@ -111,16 +111,24 @@ export class Walk {
 
     // Follow the same physical staircase as manual movement. Both sides work
     // and grabbing the camera or using a movement key immediately takes over.
-    descend() {
+    descend(side?: number) {
         if (!this.enabled || this.downstairs) return
         this.stop()
+        if (this.motion.matches) {
+            this.atDesk = this.touring = false
+            this.position.set(0, 62)
+            this.yaw = Math.PI
+            this.pitch = .08
+            this.cut = true
+            return
+        }
         this.reveal = this.atDesk ? 2.35 : 0
         this.startYaw = this.yaw
         this.startPitch = this.pitch
         this.atDesk = false
         this.returningToPodium = false
         this.pan = undefined
-        this.path = routeToFloor(this.position.x, this.position.y)
+        this.path = routeToFloor(this.position.x, this.position.y, side)
         this.touring = true
     }
 
@@ -250,6 +258,10 @@ export class Walk {
             this.direction.y += Math.sin(phase * 2 - .35) * dance * .018
         }
         this.target.copy(this.eye).addScaledVector(this.direction, 9)
-        return view.fov
+        // Widen the lens over the seat on phones so both the Mac and the
+        // right-hand page fit. Ease out of that framing as you turn or walk.
+        const leaving = Math.max(Math.hypot(x-view.x, z-view.z)/5,
+            Math.abs(shortest(this.yaw - view.yaw))/1.2, Math.abs(this.pitch - view.pitch))
+        return THREE.MathUtils.lerp(view.fov, view.walkingFov, THREE.MathUtils.smoothstep(leaving, 0, 1))
     }
 }

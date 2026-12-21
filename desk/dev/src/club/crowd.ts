@@ -8,6 +8,8 @@ import type { crowdShadows } from './shadows'
 import crowdUrl from './assets/crowd.glb?url'
 import vertexShader from './dancer.vert?raw'
 import fragmentShader from './dancer.frag?raw'
+import visitorShader from './visitor.frag?raw'
+import { markings } from './markings'
 import beams from './beams.glsl?raw'
 
 // Bake the exporter's position quantisation into the rest mesh once.
@@ -30,27 +32,13 @@ export function restMesh(model: THREE.SkinnedMesh) {
     return geometry
 }
 
-function firstPerson(body: THREE.BufferGeometry) {
-    const model = body.clone()
-    const index = model.index!
-    const bones = model.getAttribute('skinIndex')
-    const height = model.getAttribute('position')
-    const keep: number[] = []
-    for (let i=0; i<index.count; i+=3) {
-        const a = index.getX(i), b = index.getX(i+1), c = index.getX(i+2)
-        // Keep the boots, outfit, wristband and arms visible when looking
-        // down. Remove the head, neck and hair around the camera.
-        if ([a,b,c].every(j => bones.getX(j) !== 2 && height.getY(j) <= 11.59)) keep.push(a,b,c)
-    }
-    return model.setIndex(keep)
-}
-
 const localY = new THREE.Vector3(0,1,0)
 
 export async function fillFloor(
     room: THREE.Group, loader: GLTFLoader, camera: THREE.Camera, state: AppState,
     walk: Walk, uniforms: Record<string, THREE.IUniform>,
     shadows: ReturnType<typeof crowdShadows>,
+    throughDoors: (box: THREE.Box3) => boolean,
 ) {
     const { scene } = await loader.loadAsync(crowdUrl)
     scene.updateMatrixWorld(true)
@@ -61,10 +49,14 @@ export async function fillFloor(
         uniforms: { ...uniforms, poses: { value: texture } }, vertexColors: true, vertexShader,
         fragmentShader: beams + fragmentShader,
     })
+    const personal = new THREE.ShaderMaterial({
+        uniforms: { ...material.uniforms, ink: { value: markings() }, beat: { value: 0 } },
+        vertexColors: true, vertexShader, defines: { VISITOR: 1 }, fragmentShader: beams + visitorShader,
+    })
     function batch(name: string, geometry: THREE.BufferGeometry, mat: THREE.Material, max: number) {
         const mesh = new THREE.InstancedMesh(geometry, mat, max)
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-        if (mat === material) {
+        if (mat === material || mat === personal) {
             mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max*3),3)
             mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
         }
@@ -83,7 +75,8 @@ export async function fillFloor(
             return batch(name,restMesh(model),material,n)
         })
     })
-    const visitor = batch('Visitor',firstPerson(outfits[1][0].geometry),material,1)
+    const visitor = batch('Visitor',restMesh(scene.getObjectByName('Visitor') as THREE.SkinnedMesh),personal,1)
+    const keys = batch('Keys',restMesh(scene.getObjectByName('Keys') as THREE.SkinnedMesh),material,2)
     const headphones = batch('Headphones',restMesh(scene.getObjectByName('Headphones') as THREE.SkinnedMesh),material,1)
     const shade = batch('Foot contact',new THREE.PlaneGeometry(6.6,6).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
@@ -102,12 +95,13 @@ export async function fillFloor(
                 gl_FragColor=vec4(0.,0.,0.,shadow);
             }`,
     }),people.length)
-    const batches = [...outfits.flat(),visitor,headphones,shade]
+    const batches = [...outfits.flat(),visitor,headphones,keys,shade]
     const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion()
     const position = new THREE.Vector3(), scale = new THREE.Vector3()
     const sphere = new THREE.Sphere(new THREE.Vector3(),9.2)
     const frustum = new THREE.Frustum()
-    const floor = new THREE.Box3(new THREE.Vector3(-35,-27,25),new THREE.Vector3(35,-7,109))
+    const floor = new THREE.Box3(new THREE.Vector3(-35,-27,22),new THREE.Vector3(35,-7,110))
+    const corner = new THREE.Box3(new THREE.Vector3(-47,-27,149),new THREE.Vector3(-27,-9,167))
     const shifts = people.map(() => ({ offset:new THREE.Vector2(), side:new THREE.Vector2() }))
     const lastEye = new THREE.Vector2(), travel = new THREE.Vector2()
     const tint = new THREE.Color()
@@ -124,7 +118,9 @@ export async function fillFloor(
         const crossing = travel.lengthSq() > .001 && travel.lengthSq() < 12
         travel.normalize()
         lastEye.set(camera.position.x,camera.position.z)
-        if (!frustum.intersectsBox(floor)) {
+        const inClub = frustum.intersectsBox(floor) && throughDoors(floor)
+        const inCorner = camera.position.z > 112 && frustum.intersectsBox(corner)
+        if (!inClub && !inCorner) {
             for (const mesh of batches) mesh.visible = false
             return
         }
@@ -133,6 +129,7 @@ export async function fillFloor(
         const elapsed = previous < 0 ? 1 : Math.min(.25,now-previous)
         previous = now
         const beat = state.softLights ? 0 : state.beat
+        personal.uniforms.beat.value = beat
         const tick = Math.floor(beat * secondsPerBeat * 36)
         if (tick !== lastPose) {
             lastPose = tick
@@ -143,17 +140,23 @@ export async function fillFloor(
         for (let i=0; i<people.length; i++) {
             const dancer = people[i]
             const { x,z,size,breadth,yaw,role } = dancer
+            if (role === 'corner' ? !inCorner : !inClub) continue
             let turn = yaw
             let visible = true
             let clearance = 1
             const mask = casting && role==='floor' ? shadows.affects(x,z) : 0
             let mesh: THREE.InstancedMesh
             if (role === 'visitor') {
-                if (state.dance < .025 || !walk.onPodium || state.softLights) continue
+                const shot = state.trip?.shot
+                if ((!shot && (state.dance < .025 || !walk.onPodium)) || state.softLights) continue
                 mesh = visitor
                 clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
                 turn = Math.PI - walk.yaw
                 position.set(walk.position.x,-22,walk.position.y)
+                if (shot) {
+                    turn = Math.atan2(-camera.matrixWorld.elements[8], -camera.matrixWorld.elements[10])
+                    position.set(0,shot===1 ? -27 : -22,shot===1 ? 68 : 31)
+                }
             } else {
                 const dj = role === 'dj'
                 sphere.center.set(x,-19,z)
@@ -165,7 +168,7 @@ export async function fillFloor(
                 // they've passed. A radial push alone would carry a dancer
                 // down the aisle and snap them back through the camera.
                 const { offset: shift, side } = shifts[i]
-                const near = !dj && distance<7.8 && camera.position.y < -4
+                const near = role==='floor' && distance<7.8 && camera.position.y < -4
                 if (!near) side.set(0,0)
                 else if (side.lengthSq()===0) {
                     if (crossing) side.set(travel.y,-travel.x)
@@ -184,7 +187,10 @@ export async function fillFloor(
                 mesh = outfits[dancer.outfit][dj || distance < detail ? 0 : 1]
             }
             if (!posed.has(i) || role === 'visitor') {
-                palette.pose(i,dancer,beat,clearance,state.dance,role === 'visitor' ? walk.handsUp : 0)
+                const count = state.trip?.count ?? 0
+                const lift = state.trip?.shot ? THREE.MathUtils.smoothstep(count,.8,2.4)*
+                    (1-THREE.MathUtils.smoothstep(count,5.5,7.9))*(state.trip.shot===1 ? .35 : 1) : walk.handsUp
+                palette.pose(i,dancer,beat,clearance,state.trip?.shot ? 1 : state.dance,role === 'visitor' ? lift : 0)
                 changed = true
                 posed.add(i)
             }
@@ -198,7 +204,11 @@ export async function fillFloor(
             if (role === 'dj') {
                 headphones.setColorAt(0,tint)
                 headphones.setMatrixAt(headphones.count++,matrix)
-            } else if (role === 'floor') {
+            } else if (role === 'corner') {
+                keys.setColorAt(keys.count,tint)
+                keys.setMatrixAt(keys.count++,matrix)
+            }
+            if (role === 'floor' || role === 'corner') {
                 matrix.elements[13]+=.044
                 shade.setMatrixAt(shade.count++,matrix)
             }

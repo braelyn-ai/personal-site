@@ -1,0 +1,159 @@
+"""Close-up hands, jewellery and the lighter-weight crowd hands.
+Hand space is (towards thumb, towards fingertips, towards back of hand).
+"""
+from math import cos, sin, pi, atan2
+import random
+
+import numpy as np
+from mathutils import Vector
+
+silver=0xE2E6EF
+patina=0x777B82
+varnish=0x15141B
+
+
+def loop(count, point):
+    return [point(i*2*pi/count) for i in range(count+1)]
+
+
+def wire(piece, path, width, material, bone, sides=6):
+    pts=[Vector(p) for p in path]
+    closed=(pts[0]-pts[-1]).length<1e-5
+    cross=None
+    vertices, faces=[],[]
+    for k,p in enumerate(pts):
+        a=pts[k-1] if k else (pts[-2] if closed else p)
+        b=pts[k+1] if k<len(pts)-1 else (pts[1] if closed else p)
+        t=(b-a).normalized()
+        cross=(t.orthogonal() if cross is None else cross-t*cross.dot(t)).normalized()
+        normal=t.cross(cross)
+        radius=width[k] if isinstance(width,list) else width
+        for j in range(sides):
+            angle=2*pi*j/sides
+            vertices.append(p+radius*(cross*cos(angle)+normal*sin(angle)))
+            if k:
+                prev=(k-1)*sides+j
+                adjacent=(k-1)*sides+(j+1)%sides
+                faces.append((prev,adjacent,adjacent+sides,prev+sides))
+    if not closed:
+        faces.extend([tuple(reversed(range(sides))),tuple(range(len(vertices)-sides,len(vertices)))])
+    piece(vertices,faces,material,bone)
+
+
+def blend_wrist(s, u,v,w):
+    # Widen the cuff to meet the forearm, then fade to the hand mesh
+    # before the base of the thumb. No hard cut between the wrist bones.
+    t=max(0.,min(1.,(.14-v)/.34))
+    a=atan2((u+.024)*.85,w+.022)
+    x=2+w
+    z=.38+u
+    x+=t*(2+.192*cos(a)+.045*v-x)
+    z+=t*(.38+.236*sin(a)+.106*v-z)
+    return (s*x,6.52-v,z)
+
+
+def fingers(anatomy, piece, s, tag, skin, weight, player):
+    name='handR' if player else 'handR_lod'
+    v=anatomy[name]*.0001
+    f=anatomy[name+'Faces']
+    if s>0:
+        f=f[:,::-1]
+    if player:
+        # Keep some of the nail visible through worn black polish.
+        rng=random.Random(23*s)
+        polish=(anatomy[name+'Rough']<164) & (v[:,1]>.62)
+        paint=[varnish if n and rng.random()>.108 else skin for n in polish]
+        # Relax the resting finger curl so the chipped nails catch light
+        # when the hand opens. The knuckles stay inside the fitted rings.
+        extension=np.maximum(v[:,1]-1.,0.)
+        v[:,2]+=extension**2*.53
+        v[:,1]+=extension**2*.12
+    else:
+        paint=skin
+        curl=.86+.13*s
+        # The crowd's relaxed grip, curved at the knuckles.
+        for p in v:
+            a=max(0,p[1]-.78)
+            p[1]-=a*(1-cos(a*curl))
+            p[2]-=a*sin(a*curl)*.63
+    piece([blend_wrist(s,*p) for p in v],f,paint,weight)
+
+
+def jewellery(piece,oval,s,tag):
+    fore='forearm'+tag
+    hand='hand'+tag
+    def rim(a):
+        return (s*(1.979+.231*cos(a)),6.87+.03*sin(a),.34+.272*sin(a))
+    if s>0:
+        wire(piece,loop(40,rim),.025,0x12101A,fore,9)
+        return
+    wire(piece,loop(48,rim),.011,patina,fore)
+    for k in range(-6,7):
+        oval(*rim(2*pi*k/16),.037,.037,.037,silver,fore,11)
+    # The hollow clasp lies against the pulse side.
+    wire(piece,loop(24,lambda a: (-1.747+.018*cos(2*a),6.87+.034*sin(a),.333+.096*cos(a))),
+         .021,silver,fore,9)
+
+    def wrap(p,radius,point,metal=silver,tube=.011,count=24):
+        u,v,w=p
+        def at(a):
+            run,h=point(a)
+            return blend_wrist(s,u+radius*cos(a),v+run,w+radius*sin(a)+h)
+        wire(piece,loop(count,at),tube,metal,hand)
+
+    # Narrow wave on the ring finger.
+    wrap((-.053,.886,-.063),.095,lambda a:(.017*sin(3*a),0),tube=.014)
+    # Staggered links around the middle finger.
+    for j in range(10):
+        def link(t):
+            a=2*pi*j/10+.328*cos(t)
+            v=.897+.024*sin(t)+.019*cos(t)
+            return blend_wrist(s,.18+.107*cos(a),v,-.077+.109*sin(a))
+        wire(piece,loop(10,link),.0095,silver,hand)
+    # Paired arches and a raised spear on the right index finger.
+    for h in (0,.047):
+        wrap((.376+.16*h,.865+h,-.096-.18*h),.099,lambda a:(.007*cos(a*3),0))
+    def crest(path,width):
+        wire(piece,[blend_wrist(s,.377+x+y*.167,.865+y,.008+z-y*.195) for x,y,z in path],
+             width,silver,hand,8)
+    for side in (-1,1):
+        crest([(side*.093,.012,-.066),(side*.087,.077,-.029),
+               (side*.055,.154,.007),(0,.243,.023)],[.01,.012,.013,.008])
+        crest([(side*.092,.002,-.059),(side*.063,.024,-.009),
+               (side*.026,.028,.002),(0,.006,.014)],.009)
+        crest([(side*.07,.079,-.008),(side*.046,.119,.021),(0,.086,.036)],[.004,.012,.016])
+    crest([(0,.021,.029),(0,.099,.034),(0,.176,.02)],[.005,.023,.004])
+
+
+def arm(anatomy,piece,rings,oval,blend,s,tag,skin):
+    upper,fore,hand='arm'+tag,'forearm'+tag,'hand'+tag
+    def weight(p):
+        y=p[1]
+        if y<7:
+            return blend(hand,fore,(y-6.355)/.402)
+        return blend(fore,upper,(y-8.34)/.65)
+    # Dorsal and radial profiles through the wrist, forearm and elbow.
+    rings([(6.602,s*1.996,.369,.174,.219),(6.691,s*1.991,.362,.192,.236),
+           (6.809,s*1.986,.35,.203,.242),(6.927,s*1.98,.342,.206,.244),
+           (7.12,s*1.967,.308,.231,.262),(7.37,s*1.951,.269,.268,.298),
+           (7.66,s*1.937,.228,.319,.347),(7.96,s*1.913,.17,.371,.401),
+           (8.202,s*1.897,.132,.376,.409),(8.405,s*1.891,.105,.353,.373),
+           (8.601,s*1.88,.085,.338,.357),(8.77,s*1.87,.106,.346,.368),
+           (9.17,s*1.829,.105,.371,.425),(9.71,s*1.76,.112,.44,.487),
+           (10.08,s*1.72,.05,.454,.494),(10.47,s*1.65,.01,.46,.51),
+           (10.91,s*1.56,0,.53,.588),(11.25,s*1.55,0,.435,.463),
+           (11.41,s*1.49,0,.223,.306)],skin,weight,28)
+    fingers(anatomy,piece,s,tag,skin,weight,True)
+    jewellery(piece,oval,s,tag)
+
+
+def keys(piece,box,cord):
+    # Small keyring and a single metal blade in the right hand.
+    bone='hand.L'
+    wire(piece,loop(20,lambda a: (-1.69,5.851+.15*cos(a),.728+.15*sin(a))),
+         .014,patina,bone,5)
+    box(-1.69,5.705,.755,.062,.225,.188,silver,bone)
+    box(-1.693,5.48,.78,.045,.36,.069,silver,bone)
+    for y in (5.354,5.422,5.49):
+        box(-1.69,y,.814,.042,.034,.056,silver,bone)
+    cord((-1.728,5.317,.764),(-1.728,5.39,.764),.028,0xEADFD3,bone)

@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { AppState } from './types'
-import { secondsPerBeat } from './club/rhythm'
+import { periodOf, secondsPerBeat } from './club/rhythm'
+import { records } from './club/records'
+import { acoustics, hallLevel, roomMix } from './club/acoustics'
 import { assetUrl } from '../../src/utils/assetUrl'
 
 // Put music, the entrance and the hidden effects on one master volume.
@@ -21,7 +23,6 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     const filter = listener.context.createBiquadFilter()
     filter.type = 'lowpass'
     filter.frequency.value = 400 // Start very muffled, will increase when door opens
-    sound.setFilter(filter)
     state.musicFilter = filter
 
     // Add Reverb to the filtered signal
@@ -54,8 +55,10 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     // samples, autoplay requests or changes to the playhead are needed.
     const echo = listener.context.createGain()
     echo.gain.value = 0
+    const taps: DelayNode[] = []
     for (const fraction of [.75,1]) {
         const delay = listener.context.createDelay(1)
+        taps.push(delay)
         delay.delayTime.value = fraction*secondsPerBeat
         filter.connect(delay).connect(echo)
     }
@@ -74,18 +77,33 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     // The entry sequence waits for playback, with a timeout for muted browsers.
     let musicWanted = false
     let musicStart: Promise<void> | null = null
-    // Stream the eight-minute track through the existing spatial graph. A
-    // decoded stereo AudioBuffer would keep ~190 MB resident on a phone.
-    const stream = new Audio()
-    state.track = stream
-    stream.crossOrigin = 'anonymous'
-    stream.preload = 'metadata'
-    stream.loop = true
-    stream.src = assetUrl('berghain.mp3') + '#t=120'
-    sound.setMediaElementSource(stream)
-    sound.setVolume(.5)
-    const analyser = new THREE.AudioAnalyser(sound, 256)
-    state.analyser = analyser
+    const bus = listener.context.createGain()
+    const playlist = records(state,listener.context,bus)
+    // The pair of HTML players owns transport. Route the dry spatial
+    // branch through the positional panner and keep the wet returns wide.
+    sound.hasPlaybackControl = false
+    bus.connect(filter).connect(sound.getOutput())
+    sound.setVolume(hallLevel)
+    const mix = acoustics(bus,sound.gain,listener.getInput())
+    state.analyser = new THREE.AudioAnalyser(sound,256)
+    let period = secondsPerBeat
+    state.updateMusic = feet => {
+        if (!musicWanted) return
+        const x = feet?.x ?? camera.position.x
+        const z = feet?.y ?? camera.position.z
+        const height = camera.position.y
+        if (usingFallback) {
+            const { throughWall } = roomMix(x,z,height)
+            fallbackMusic.volume = .5-.38*throughWall
+            return
+        }
+        playlist.update()
+        mix(x,z,height)
+        if (period !== periodOf(state.track)) {
+            period = periodOf(state.track)
+            taps.forEach((tap,i) => tap.delayTime.setTargetAtTime(period*(i ? 1 : .75),listener.context.currentTime,.12))
+        }
+    }
 
     // Must run synchronously inside a user gesture for browsers to allow it
     function resumeAudio(): void {
@@ -100,25 +118,36 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     // The backup bypasses the filters and only downloads media if the primary
     // route fails. A later gesture can unlock it on restrictive browsers.
     const fallbackMusic = new Audio()
-    fallbackMusic.loop = true
+    let fallbackIndex = 0
+    function selectFallback() {
+        const { player } = playlist.decks[fallbackIndex]
+        fallbackMusic.dataset.record = player.dataset.record
+        fallbackMusic.src = player.src
+    }
+    fallbackMusic.onended = () => {
+        fallbackIndex = 1-fallbackIndex
+        selectFallback()
+        if (musicWanted && !document.hidden) unlockFallback()
+    }
     fallbackMusic.preload = 'none'
     let usingFallback = false
 
     function unlockFallback(): void {
         if (!fallbackMusic.paused) return
-        if (!fallbackMusic.src) fallbackMusic.src = stream.src
+        if (!fallbackMusic.src) selectFallback()
         fallbackMusic.play().catch((err: unknown) => console.warn('[audio] <audio> play() rejected:', err))
     }
 
     function stopMusic(): void {
         musicWanted = false
         state.isAudioPlaying = false
-        stream.pause()
+        playlist.pause()
         fallbackMusic.pause()
     }
 
     function webAudioAudible(): boolean {
         const ctx = listener.context
+        const stream = playlist.active().player
         return ctx.state === 'running' && !stream.paused && stream.readyState >= 3 && stream.currentTime > 0
     }
 
@@ -137,10 +166,11 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
                     resolve()
                     return
                 }
-                if (!usingFallback && (stream.error || elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
+                if (!usingFallback && (elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
                     console.warn('[audio] Switching to the browser audio player')
                     usingFallback = true
-                    stream.pause()
+                    playlist.pause()
+                    fallbackIndex = playlist.decks.indexOf(playlist.active())
                     state.track = fallbackMusic
                     fallbackMusic.volume = 0.5
                     unlockFallback()
@@ -165,7 +195,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         musicWanted = true
         resumeAudio()
         if (!musicStart) {
-            stream.play().catch(error => console.warn('Streaming audio unavailable', error))
+            playlist.play()
             musicStart = waitUntilAudible().then(() => {
                 state.isAudioPlaying = true
                 state.introMusicReady = true
@@ -179,14 +209,14 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         if (!musicWanted || document.hidden) return
         resumeAudio()
         if (usingFallback) unlockFallback()
-        else if (stream.paused) void stream.play().catch(() => {})
+        else playlist.play()
     }
     for (const type of ['click', 'touchend', 'keydown']) {
         window.addEventListener(type, resumeMusic, { capture: true })
     }
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-            stream.pause()
+            playlist.pause()
             fallbackMusic.pause()
         } else resumeMusic()
     })

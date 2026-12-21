@@ -15,7 +15,7 @@ export interface Dancer {
     energy: number
     style: number
     tint: number
-    role: 'floor' | 'dj' | 'visitor'
+    role: 'floor' | 'dj' | 'visitor' | 'corner'
 }
 
 export function crowdLayout(): Dancer[] {
@@ -32,14 +32,19 @@ export function crowdLayout(): Dancer[] {
         const z = 42 + random() * 48
         if (z < 46 && Math.abs(x) < 14 || z > 58 && Math.abs(x) < 3.4) continue
         if (people.some(p => (p.x - x) ** 2 + (p.z - z) ** 2 < 4.65 ** 2)) continue
-        const style = Math.floor(random() * 7)
-        const yaw = Math.atan2(-x, 102 - z) + (random() - .5) * 1.48 + (i % 7 === 0 ? 1.7 : 0)
+        const front = 1-smoothstep(Math.hypot(x*.64,100-z),11,59)
+        const taste = random()
+        const quiet = .55-.49*front
+        const style = taste<quiet ? (taste < quiet*.53 ? 0 : 6) : 1+Math.floor((taste-quiet)/(1-quiet)*5)
+        const yaw = Math.atan2(-x, 102 - z) + (random() - .5) * 1.43 + (i % 7 === 0 ? 1.7 : 0)
         people.push({
             x, z, yaw, style, role: 'floor', outfit: Math.floor(random() * 8),
             size: .93 + .136 * random(), breadth: .86 + random() * .25,
-            phase: random() * 16, energy: .55 + random() * .51, tint: random(),
+            phase: random() * 16, energy: .34 + .6*front + random()*.27, tint: random(),
         })
     }
+    people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
+    people.push({ x:-37.2, z:160.6, yaw:-2.61, size:1.045, breadth:1, style:0, phase:7, tint:.54, energy:.18, outfit:2, role:'corner' })
     people.push({ x: 0, z: 104.25, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
     people.push({ x: 0, z: 0, yaw: 0, size: 1, breadth: 1, style: 2, phase: 2, tint: .7, energy: 1, outfit: 1, role: 'visitor' })
     return people
@@ -52,9 +57,20 @@ export const joints = ['hips', 'spine', 'head',
     'thighR', 'shinR', 'bootR', 'armR', 'forearmR', 'handR']
 
 const pelvis = new V(0,7.36,0), waist = new V(0,8.35,0), neck = new V(0,11.72,0)
+const palm = new V(), fingers = new V(), lateral = new V(), basis = new Matrix4()
+// Local -Y runs along the fingers, local +Z towards the thumb. Unlike a
+// shortest-arc rotation this frame stays continuous through a vertical arm.
+function wristFrame(q: Quaternion, direction: Vector3, radial: Vector3, roll: number) {
+    fingers.copy(direction).negate()
+    lateral.crossVectors(fingers,radial).normalize().applyAxisAngle(direction,roll)
+    palm.crossVectors(lateral,fingers)
+    return q.setFromRotationMatrix(basis.makeBasis(lateral,fingers,palm))
+}
 const limbs = [-1,1].map(s => ({
     s, hip: new V(s*.79,7.36,0), knee: new V(s*.94,4,.2), ankle: new V(s*1.04,.85,0),
     shoulder: new V(s*1.55,11.03,0), elbow: new V(s*1.88,8.61,.12), wrist: new V(2*s,6.52,.38),
+    upper: wristFrame(new Quaternion(),new V(.33*s,-2.42,.12).normalize(),new V(0,0,1),0).invert(),
+    unroll: wristFrame(new Quaternion(),new V(.12*s,-2.09,.26).normalize(),new V(0,0,1),0).invert(),
 }))
 
 export function choreographer(count: number) {
@@ -63,6 +79,8 @@ export function choreographer(count: number) {
     const pivot = new V(), dest = new V(), start = new V(), goal = new V(), hinge = new V()
     const offset = new V(), axis = new V(), forward = new V(), rest = new V(), target = new V()
     const q = new Quaternion(), euler = new Euler()
+    const radial = new V(), reach = new V(), aim = new V(), upperArm = new V()
+    const swing = new Quaternion()
     let row = 0
     function joint(index: number, anchor: Vector3, to: Vector3, orientation: Quaternion) {
         const matrix = matrices[index].makeRotationFromQuaternion(orientation)
@@ -101,36 +119,94 @@ export function choreographer(count: number) {
         segment(at,a,b,start,hinge)
         segment(at+1,b,c,hinge,goal)
     }
+    function finishHand(at: number, side: number, roll: number, dx: number, dy: number, dz: number, player=false) {
+        const { s,shoulder,elbow,wrist,upper,unroll } = limbs[side]
+        reach.subVectors(goal,hinge).normalize()
+        // Share the bend plane between both links. A world-space up
+        // vector would flip the wrist when a forearm swings past it.
+        upperArm.subVectors(hinge,start).normalize()
+        if (player) radial.set(-s,.04,.05)
+        else {
+            wristFrame(q,upperArm,reach,0)
+            joint(at+3,shoulder,start,q.multiply(upper))
+            radial.copy(upperArm).negate()
+        }
+        wristFrame(q,reach,radial,roll)
+        swing.copy(q).multiply(unroll)
+        joint(at+4,elbow,hinge,swing)
+        aim.set(dx,dy,dz).normalize()
+        if (player) aim.lerp(reach,.24).normalize()
+        swing.setFromUnitVectors(reach,aim)
+        joint(at+5,wrist,goal,q.premultiply(swing))
+    }
 
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0) {
         row = index
         const { style, energy, phase, role } = dancer
-        const dj = role === 'dj', player = role === 'visitor'
-        const step = PI * (beats + Math.round(phase) + .108 * sin(phase*34))
-        const long = PI * (beats + phase) / 4
-        const bounce = .5 + .5 * cos(2 * step - .5)
-        const sway = sin(step - .23)
-        const push = energy * (.81 + .19 * sin(long * .5))
-        const turn = push * (.18 * sin(step + .64) + .18 * sin(long))
-        const lift = .15 + (style === 4 ? .71 : .46) * push * bounce
-        pivot.set((dj ? .56 * sin(long) : .39 * sway * push),7.36-lift,-.17 + .13 * cos(step+.4))
-        if (player) pivot.set(-.42*sin(PI*beats-.29)*dance,7.36-lift*dance,-.68)
+        const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
+        const nod = style===0 || style===6
+        const stomp = style===4, shuffle = style===5, drive = style===2
+        // Phrase starts vary by whole beats. Slightly anticipating or
+        // sitting behind the kick keeps neighbours from moving in unison.
+        const count = beats + Math.round(phase) + .086*sin(phase*34)
+        const step = PI*count, long = PI*(beats+phase)/4
+        const reply = sin(long*.5+.71)
+        const dip = .5+.5*cos(2*step-.55)
+        const bounce = dip*(.75+.25*dip)
+        const sway = cos(step-.42)
+        const push = energy*(.84+.16*reply)*(nod ? .62 : 1)
+        const turn = push*((drive ? .32 : .18)*sin(step+.64)+.16*sin(long))
+        const lift = .17+(stomp ? .76 : nod ? .24 : .49)*push*bounce
+        const lean = dj ? .28+.14*sin(long) : .064+push*((stomp ? .3 : .14)*bounce+.078*cos(long))
+        const beatInBar = (beats+phase)%16
+        const raise = smoothstep(beatInBar,2.4,4.7)*(1-smoothstep(beatInBar,6.6,8.7))
+        const sniff = smoothstep(beatInBar,5.63,6.12)*(1-smoothstep(beatInBar,6.21,6.78))
+        pivot.set(dj ? .56*sin(long) : (shuffle ? .54 : .4)*sway*push,7.36-lift,-.17+.13*cos(step+.4))
+        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance,7.36-lift*dance,-1.13)
+        if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
         joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038,turn*.6,-.062*sway*push)))
-        const lean = dj ? .28+.14*sin(long) : .055 + push * (.11 * bounce + .074*cos(long))
-        rotate(1,0,waist,lean,-turn*.7,.114 * push * sin(step+.75))
-        rotate(2,1,neck,lean + .128*push*sin(2*step-.48) + (dj ? .46 : .013),
-            .4*sin(long*.4) - turn, .07*sin(step + .14)*push)
+        if (waiting) {
+            rotate(1,0,waist,.083+.26*raise+.1*sniff,.07*sin(long),-.04*raise)
+            rotate(2,1,neck,.28+.56*raise-.17*sniff,.24*sin(long)*(1-raise),.15*raise)
+        } else {
+            // The sternum follows the knees, shoulders counter-rotate the
+            // hips. Head nods hit a fraction after the shoulders.
+            rotate(1,0,waist,lean,-turn*.74,(shuffle ? .18 : .103)*push*sin(step+.75))
+            rotate(2,1,neck,lean+(.09+.16*push)*cos(2*step-1.11)+(dj ? .46 : .013),
+                .39*sin(long*.5)-turn,.078*sin(step+.14)*push)
+        }
         for (let side = 0; side < 2; side++) {
             const { s, hip, knee: restKnee, ankle, shoulder, elbow, wrist } = limbs[side]
             const at = 3 + side * 6
-            // Solve the bent knee between the swaying pelvis and a planted
-            // boot. Only the unloaded foot steps, returning on the next beat.
-            const foot = smoothstep(-s*sway, .06, 1)
-            const weight = foot * push
+            // One boot stays planted for the whole weight transfer. Only
+            // the unloaded foot can swing, and it lands before the kick.
+            const foot = smoothstep(-s*sin(step+.09),.045,1)
+            const weight = foot*push*(nod || waiting || dj ? 0 : 1)
+            const cross = shuffle ? .78*sin(long) : .26
+            const stride = shuffle ? 1.04*cos(long+side)-.48*cos(step) :
+                stomp ? .91-.58*s*cos(step) : drive ? .74*cos(long)-.36*s*cos(step) : .38
             start.copy(hip).applyMatrix4(matrices[0])
-            goal.set(ankle.x + s*weight*.31, ankle.y+.28*weight, .57*weight*cos(long+side))
-            reachGoal(at,hip,restKnee,ankle,.19*s,0,1)
-            joint(at+2,ankle,goal,q.setFromEuler(euler.set(.11*weight,s*.12+.14*weight,0)))
+            goal.set(ankle.x+s*weight*cross,ankle.y+weight*(stomp ? .69 : shuffle ? .54 : .32),stride*weight)
+            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn,0,1)
+            joint(at+2,ankle,goal,q.setFromEuler(euler.set((shuffle ? .26 : .147)*weight,s*.12+.21*weight,0)))
+            if (waiting) {
+                start.copy(shoulder).applyMatrix4(matrices[1])
+                if (side===0) {
+                    // The wrist follows the face. The tip of the key
+                    // moves with it even when the head tips forward.
+                    aim.set(.37,.54,-.54).normalize()
+                    dest.set(-.1,12.377,1.215).applyMatrix4(matrices[2])
+                    dest.addScaledVector(aim,-1.19)
+                    goal.set(-1.65,8.83+.09*sin(long),2.02).lerp(dest,raise)
+                    reachGoal(at+3,shoulder,elbow,wrist,-1,-1,.46)
+                    finishHand(at,side,-.16,.52-.15*raise,.14+.4*raise,.65-1.19*raise)
+                } else {
+                    goal.set(1.45-.77*raise,8.67+.36*raise,1.97+.54*raise)
+                    reachGoal(at+3,shoulder,elbow,wrist,1,-1,0)
+                    finishHand(at,side,.58,-.59,.18,.54)
+                }
+                continue
+            }
 
             if (dj) {
                 // Hands move between the faders and the last row of EQs.
@@ -140,40 +216,92 @@ export function choreographer(count: number) {
                 const travel = 4*listen*(1-listen)
                 const channel = .59*(2+smoothstep(sin(long*.63+s),-.61,.78))
                 start.copy(shoulder).applyMatrix4(matrices[1])
-                goal.set(s*(channel+.19),9.39+.14*eq+.03*sin(step),1.81+.22*sin(long)+1.38*eq)
+                goal.set(s*(channel+.19),9.63+.14*eq+.03*sin(step),1.96+.22*sin(long)+1.28*eq)
                 dest.set(1.43,11.93,.19).applyMatrix4(matrices[2])
                 goal.lerp(dest,listen)
                 goal.x += .87*travel
                 goal.z += .53*travel
                 reachGoal(at+3,shoulder,elbow,wrist,s*.92,-1,-.28)
-                rotate(at+5,at+4,wrist,-.44-.17*eq-2.37*listen,s*.25*cos(long),-.13*s)
+                finishHand(at,side,s*(1.25-.77*listen),-.08*s-.31*listen,
+                    -.79+1.66*listen,.68+.23*eq-.92*listen)
                 continue
             }
 
-            // Alternate short punches, shoulder rolls, loose arms and longer
-            // overhead phrases. A different side leads every eight counts.
-            const liftArm = smoothstep(sin(long*.52 + s*1.78), -.24, .61)
-            const both = style === 3 ? .88 : 0
-            let up = style < 3 ? liftArm : style === 5 ? .52*liftArm : both
-            // Lower raised hands as the visitor squeezes past. In first
-            // person the available horizontal field sets the arm spacing.
-            up *= clearance
-            const narrow = player ? 1-clearance : 0
-            if (player) up = dance*Math.max(hands,smoothstep(sin(long+.93*s), .16, .95))
-            const wave = push * sin(step + s*.63)
-            const elbowBend = style === 6 ? .24 : .96+.53*push
-            let swing = .08+.24*wave+.2*push + up*(1.64+.31*sin(long))
-            let bend = swing + (1.-up) * (elbowBend + .34*cos(2*step+phase)) + up*(.82+.29*wave)
-            let reach = .11+.05*wave+up*.4
+            start.copy(shoulder).applyMatrix4(matrices[1])
             if (player) {
-                swing = .44+up*.91+.16*wave
-                bend = swing + .76 + up*(.64-.42*narrow)
-                reach = .06+up*.047-.18*narrow-.085*hands
+                // Follow the visitor's shoulders and leave room for the
+                // DJ between the hands even in a tall phone viewport.
+                const t = PI*beats
+                const sweep = sin(.25*t+s*.95)
+                const pulse = sin(t+s*.71)
+                const up = dance*Math.max(hands,.92*smoothstep(sweep,-.46,.94))
+                const accent = .5+.5*sin(.5*t+s)
+                const inside = (2.18+.48*hands)*smoothstep(sin(t*.125-s*1.03),.05,.98)
+                const width = 1.06+1.46*clearance
+                const depth = 3.46-.49*clearance
+                const eye = -.62*sin(t-.29)*dance
+                const y = 8.86+up*(3.52+.42*sin(long+s))-.41*bounce+.22*pulse
+                goal.set(eye+s*(width+(.16+.27*clearance)*pulse+.29*(1-up)),y,
+                    depth-.64*(1-up)+.163*sin(long*2+s))
+                reachGoal(at+3,shoulder,elbow,wrist,1.32*s,-1,.03)
+                finishHand(at,side,-s*(inside-.41+.19*pulse),s*(.22-.38*accent)+.14*pulse,
+                    .47+.45*up+.15*pulse, .56-.4*up+.19*accent,true)
+                continue
             }
-            const inward = player ? narrow*.32 : 0
-            rotate(at+3,1,shoulder,-swing,-turn*.7-s*inward,s*reach)
-            rotate(at+4,at+3,elbow,-bend,-s*(.3+inward) - turn + .17*wave,s*(.16+.2*up))
-            rotate(at+5,at+4,wrist,-bend + .16*sin(step), -s*.42 - turn,s*.16)
+            const high = smoothstep(sin(long*.5+s*1.78),-.04,.78)*clearance
+            const leading = .5+.5*s*sin(step+.94)
+            const snap = leading*leading
+            let x = 1.89, y = 7.24, z = .8
+            let liftArm = 0
+            if (style===0) {
+                // A quiet nod. One hand at the belt, the other loose.
+                x=side ? 1.99 : 1.51
+                y=side ? 6.96 : 8.67
+                z=side ? .71+.24*sin(long) : 1.55
+            } else if (style===6) {
+                x=1.38+.22*sin(long)
+                y=9.41+.34*sin(long+s)
+                z=1.74+.12*sway
+            } else if (drive) {
+                // Two-step. Pump opposite the loaded leg, then send one
+                // arm up for the response in the second eight.
+                liftArm=.87*high*smoothstep(reply,-.53,.39)
+                x=1.26+.54*leading
+                y=9.03+1.47*snap-.38*bounce
+                z=2.19+.91*leading
+            } else if (stomp) {
+                // Downward chest accent, a cross-body drive and recoil.
+                x=1.72-1.13*snap
+                y=10.36-1.86*bounce+.28*sin(long)
+                z=2.19+1.25*snap
+                liftArm=.39*high
+            } else if (shuffle) {
+                x=1.94+.86*s*sin(step-.61)
+                y=8.78+1.45*leading+.47*sin(long)
+                z=2.19+.93*(1-leading)
+                liftArm=.48*high
+            } else if (style===3) {
+                x=1.49+.76*sin(long+s)
+                y=10.64+.62*sway
+                z=2.34+.42*leading
+                liftArm=(.37+.63*high)*clearance
+            } else {
+                x=1.8+.41*sin(long)
+                y=8.5+.76*s*sway
+                z=1.66+.78*leading
+                liftArm=.22*high
+            }
+            const volume=Math.min(1,push*1.25)
+            const overhead=liftArm*volume
+            const shoulderRoll=.42*push*s*sin(step-.23)
+            goal.set(s*(1.9+(x-1.9)*volume)+.36*pivot.x,7.13+(y-7.13)*volume+shoulderRoll,
+                1.02+(z-1.02)*volume)
+            dest.set(s*(1.82+.73*sin(long+s)),14.31+.52*sin(step+s),1.37+.44*sway)
+            goal.lerp(dest,overhead)
+            reachGoal(at+3,shoulder,elbow,wrist,s*1.32,-1,-.28)
+            reach.subVectors(goal,hinge).normalize()
+            finishHand(at,side,s*(.61+.31*sin(long+s)),reach.x*.44-.061*s,
+                reach.y-.14+.13*sin(step),reach.z+.36)
         }
     }
     return { data, pose }

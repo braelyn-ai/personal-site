@@ -3,6 +3,7 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 import type { AppState } from '../types'
 import { inspecting, type Walk } from '../club/walk'
 import { terminalBand, viewport } from '../mobile'
+import { doorZ, entryProgress } from '../club/path'
 import { releaseDoor } from '../objects/Door'
 
 const V = THREE.Vector3
@@ -18,8 +19,8 @@ const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)
 const ipod = station(new V(1.5, 1.2, 1.63), new V(1.5, .08, 1.55), .61, 1.04)
 const bike = station(new V(-6, 2.12, 1.5), new V(-5.4, 1.68, .6), 1.38, 1.15)
 const car = station(new V(-2.2, 2.16, .91), new V(-3, 1.6, -.22), 1.56, 1.18)
-const intro = new V(1, 4, 20)
-const origin = new V()
+const intro = new V(1, 4, doorZ + 8)
+const origin = new V(0, 0, doorZ - 12)
 const offset = new V()
 const rotation = new THREE.Quaternion()
 const look = new THREE.Matrix4()
@@ -36,36 +37,45 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
 
     let fov = walk.update(dt, camera.aspect)
     let eye = walk.eye, target = walk.target
+    let roll = 0
     let blend = walk.motion.matches || walk.cut ? 1 : 1 - Math.exp(-dt * (inspecting(state) ? 5.7 : 12))
     walk.cut = false
     if (state.isIntro) {
-        if (state.introDoorOpenStartTime && state.introAnimationProgress) {
-            const elapsed = Date.now() - state.introDoorOpenStartTime - 2500
-            state.introAnimationProgress = Math.max(state.introAnimationProgress, elapsed * .0009)
-        }
-        const t = 1 - (1 - Math.min(1, state.introAnimationProgress)) ** 3
+        const elapsed = state.introDoorOpenStartTime ? Date.now() - state.introDoorOpenStartTime : 0
+        const t = walk.motion.matches ? Number(elapsed >= 2500) : entryProgress(elapsed)
         // Center the lettering in portrait. Keep the desktop offset and hinge.
         intro.x = THREE.MathUtils.smoothstep(camera.aspect, .54, 1.15)
         const doorFov = camera.aspect < 1 ? Math.max(75, THREE.MathUtils.radToDeg(2 * Math.atan(.5 / camera.aspect))) : 75
         fov = THREE.MathUtils.lerp(doorFov, fov, t)
-        // Preserve the original clearance through the hinge as portrait
-        // framing pulls the resting eye farther back from the desk.
-        const retreat = (eye.z - 8) * t
-        if (state.doorPivot) state.doorPivot.position.z = 12 + retreat
-        if (state.doorLight) state.doorLight.position.z = 16 + retreat
-        for (const wall of state.doorWalls) wall.position.z = 12 + retreat
+        // A single dolly through a stationary jamb. Rise under the lintel,
+        // then settle directly over the seat at the normal walking height.
         eye.lerp(intro, 1 - t)
+        eye.y += 6.8 * t * (1 - t)
         target.lerp(origin, 1 - t)
         blend = 1
         if (t >= 1) {
             state.isIntro = false
-            state.introAnimationProgress = 0
             releaseDoor(state)
             if (state.doorLight) {
                 state.doorLight.intensity = 0
                 state.doorLight.shadow.autoUpdate = false
             }
         }
+    } else if (state.trip?.shot) {
+        // A pair of remembered cuts, in the real room. Keep Walk untouched
+        // so skipping on any frame still returns to the exact desk pose.
+        const { count, shot } = state.trip
+        const platform = shot === 2
+        const b = count * Math.PI
+        const hit = (.5+.5*Math.cos(b*2-.25))**1.45
+        const sway = Math.sin(b*(platform ? .5 : 1)-.29)
+        const pan = platform ? -.18*Math.cos(b*.2) : .42*Math.cos(.16*b+.38)
+        const tilt = platform ? -.14+.12*Math.sin(.28*b) : .064+.145*Math.sin(.21*b-.53)
+        eye.set(sway*.58, (platform ? -9 : -14) - .59*hit, (platform ? 31 : 68)+.17*Math.sin(.5*b))
+        target.set(Math.sin(pan),tilt+.026*hit,Math.cos(pan)).add(eye)
+        roll = .027*sway + .052*Math.sin(b*.27+.68)
+        fov = (camera.aspect<1 ? 89 : 74)+3.6*Math.sin(b*.35)-hit*1.6
+        blend = 1
     } else {
         const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
@@ -89,6 +99,7 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
     camera.position.lerp(eye, blend)
     rotation.setFromRotationMatrix(look.lookAt(eye, target, camera.up))
     camera.quaternion.slerp(rotation, blend)
+    if (roll) camera.rotateZ(roll)
     if (Math.abs(fov - camera.fov) > .001) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, fov, blend)
         camera.updateProjectionMatrix()

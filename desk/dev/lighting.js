@@ -37,7 +37,7 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     bounceField: { value: probes(new Uint8Array(4), 1, 1, 1) },
     roomOn: { value: 1 },
     spill: { value: new T.Vector3() },
-    door: { value: 1 },
+    door: { value: 0 },
     time: { value: 0 },
     eye: { value: camera.position },
     cue: hall.cue,
@@ -47,6 +47,7 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     paper: { value: 0 },
     source: hall.source,
     aim: hall.aim,
+    optics: hall.optics,
     radiance: hall.radiance,
     grain: hall.grain,
     blockers: hall.blockers,
@@ -103,7 +104,7 @@ export function lighting(scene, camera, state, mobile, hall, type) {
   function update() {
     const now = performance.now()
     uniforms.time.value = now * 0.001
-    uniforms.door.value = state.isIntro ? 1 : 0
+    uniforms.door.value = state.doorPivot?.position.z ?? 0
     uniforms.showClub.value = !state.isIntro && !state.isEmergencyStopped && state.clubReady ? 1 : 0
     uniforms.paper.value = state.isFocusingOnNotepad && !state.isBlackout ? .96 : 0
     const text = state.isFocusingOnScreen || state.isFocusingOnNotepad ||

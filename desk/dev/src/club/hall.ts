@@ -3,6 +3,9 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import fragmentShader from './surface.frag?raw'
 import vertexShader from './surface.vert?raw'
+import cityShader from './city.frag?raw'
+import glassShader from './glass.frag?raw'
+import washroomShader from './washroom.frag?raw'
 import hallUrl from './assets/hall.glb?url'
 import type { Walk } from './walk'
 import { fillFloor } from './crowd'
@@ -12,8 +15,12 @@ import beams from './beams.glsl?raw'
 import { dust } from './dust'
 import { deckLabels } from './decks'
 import { addPosters } from './posters'
+import { flyposting } from './flyposting'
+import { sightlines } from './sightlines'
 
 const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn']
+const street = ['Facade','Street','Apartment','Tower','Beacon','Tarmac','Sky']
+const washroom = ['Enamel','Inox','Partition','Bottle','Fixture']
 
 function noise() {
     const data = new Uint8Array(256 * 256)
@@ -36,6 +43,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const room = new THREE.Group()
     room.name = 'Turbinenhalle'
     const rig = clubRig()
+    const throughDoors = sightlines()
     const shadows = crowdShadows(rig.heads)
     let last = 0
     let crowd: (() => void) | undefined
@@ -47,15 +55,32 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         time: { value: 0 }, kick: { value: 0 },
         cue: { value: new THREE.Vector3() },
     }
-    room.add(dust(uniforms, beams))
+    const particles = dust(uniforms, beams)
+    room.add(particles)
+    const pit = new THREE.Box3(new THREE.Vector3(-44,-27,12),new THREE.Vector3(44,18,101))
     const materials = finishes.map((name, i) => new THREE.ShaderMaterial({
         name, uniforms: { ...uniforms, finish: { value: i } }, vertexColors: true, vertexShader, fragmentShader: beams + fragmentShader,
     }))
+    materials[finishes.indexOf('Window')] = new THREE.ShaderMaterial({
+        name: 'Window', uniforms, vertexShader, fragmentShader: glassShader, vertexColors: true,
+        side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true,
+    })
+    const outside = street.map((name, i) => new THREE.ShaderMaterial({
+        name, uniforms: { ...uniforms, finish: { value: i } }, vertexShader, vertexColors: true, fragmentShader: cityShader,
+    }))
+    const fixtures = washroom.map((name, i) => new THREE.ShaderMaterial({
+        name, uniforms: { ...uniforms, finish: { value: i } }, vertexShader, vertexColors: true, fragmentShader: washroomShader,
+    }))
+    const alleys = [-1,1].map(side => ({
+        objects: [] as THREE.Mesh[],
+        bounds: new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(side*49,1,44), new THREE.Vector3(1,48,138)),
+    }))
+    const view = new THREE.Matrix4(), frustum = new THREE.Frustum()
 
     async function load(loader: GLTFLoader) {
         const [hall, dance] = await Promise.all([
             loader.loadAsync(hallUrl),
-            fillFloor(room, loader, camera, state, walk, uniforms, shadows).catch(error => {
+            fillFloor(room, loader, camera, state, walk, uniforms, shadows,throughDoors.visible).catch(error => {
                 console.warn('Floor performers unavailable', error)
                 return undefined
             }),
@@ -66,8 +91,20 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
             if (!(child instanceof THREE.Mesh)) return
             const finish = finishes.indexOf(child.material.name)
             if (finish >= 0) child.material = materials[finish]
+            const fixture = washroom.indexOf(child.material.name)
+            if (fixture >= 0) child.material = fixtures[fixture]
+            const exterior = street.indexOf(child.material.name)
+            if (exterior >= 0) {
+                child.material = outside[exterior]
+                child.userData.windowView = true
+                alleys[Number(child.name.startsWith('East'))].objects.push(child)
+            }
             if (child.name.startsWith('Podium')) {
                 child.userData.podium = true
+                state.clubLinks.push(child)
+            }
+            if (child.name.includes('stairs')) {
+                child.userData.stairs = true
                 state.clubLinks.push(child)
             }
             if (child.name.startsWith('Booth')) state.clubLinks.push(child)
@@ -75,12 +112,22 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         rig.mount(scene)
         room.add(scene)
         addPosters(room, state)
+        flyposting(room)
         state.clubReady = true
     }
 
     function update(time: number) {
         room.visible = !state.isIntro && !state.isEmergencyStopped && state.clubReady
         if (!room.visible) return
+        camera.updateWorldMatrix(true,false)
+        frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        throughDoors.update(camera.position,frustum)
+        particles.visible = frustum.intersectsBox(pit) && throughDoors.visible(pit)
+        for(const head of rig.heads) head.yoke.visible=particles.visible
+        for (const { bounds, objects } of alleys) {
+            const visible = frustum.intersectsBox(bounds) && throughDoors.visible(bounds)
+            for (const mesh of objects) mesh.visible = visible
+        }
         labels()
         const fixed = motion.matches
         uniforms.time.value = fixed ? 0 : time % 3600
@@ -90,7 +137,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         uniforms.kick.value = fixed ? 0 : pulse
         const elapsed = last && time > last ? Math.min(.13, time - last) : 0
         last = time
-        rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed)
+        rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? 0 : state.beat)
         crowd?.()
         if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
         else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)

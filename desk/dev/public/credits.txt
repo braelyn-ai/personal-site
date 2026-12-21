@@ -95,3 +95,8 @@ https://sketchfab.com/3d-models/smily-horror-monster-3d3fc31eddaa409a8f2df564823
 CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
 The room uses the original models at scene scale. The mobile build also stores smaller texture sizes for the metal desk, arm, barrier, chair, concrete wall, switch and floor.
+
+Club
+
+The figures use adapted CC0 MakeHuman anatomy from Am Wriezener Bahnhof.
+The second record is an excerpt of “Sphinx” by Dax J from that project.

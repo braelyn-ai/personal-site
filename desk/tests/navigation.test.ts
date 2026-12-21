@@ -1,7 +1,9 @@
 import { expect, test } from 'bun:test'
-import { Vector2 } from 'three'
-import { deskView, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium, walkable } from '../dev/src/club/path'
+import { Box3, Frustum, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
+import { deskView, doorZ, entryProgress, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium, walkable } from '../dev/src/club/path'
 import { terminalBand, visibleArea } from '../dev/src/mobile'
+import { roomMix } from '../dev/src/club/acoustics'
+import { sightlines } from '../dev/src/club/sightlines'
 
 test('a stale WebKit viewport cannot strand the landscape keyboard below the screen', () => {
     const portrait = { width: 390, height: 844, offsetLeft: 0, offsetTop: 44, scale: 1 }
@@ -26,15 +28,18 @@ test('desktop opens at the original 75° desk camera looking at the origin', () 
     expect(Math.tan(camera.pitch) * Math.hypot(camera.x, camera.z)).toBeCloseTo(-4)
 })
 
-test('portrait framing backs up on the same platform, clear of the chair and rail', () => {
+test('entry crosses the threshold after the swing and parks above the chair at every aspect', () => {
     for (const aspect of [.39, .46, .65, .8, 1, 1.18, 2.4]) {
         const { x, z, fov } = deskView(aspect)
         expect(walkable(x, z)).toBeTrue()
         expect(eyeHeight(x, z)).toBe(4)
-        if (aspect < .5) {
-            expect(z).toBeGreaterThan(12)
-            expect(fov).toBeGreaterThan(80)
-        }
+        expect(x).toBeWithin(-3.19, 4.19)
+        expect(z).toBeWithin(2.28, 9.72)
+        expect(doorZ - 9.1).toBeGreaterThan(9.72)
+        const entry = (ms: number) => doorZ+8 - (doorZ+8-z)*entryProgress(ms)
+        expect(entry(1650)).toBeGreaterThan(doorZ+1)
+        expect(entry(3800)).toBeCloseTo(z)
+        if (aspect < .5) expect(fov).toBeGreaterThan(100)
     }
 })
 
@@ -81,17 +86,19 @@ test('all guided route segments stay inside the walkable footprint', () => {
     for (let x = -43; x <= 43; x += 2) {
         for (let z = -2; z < 25; z += 1.5) {
             if (!walkable(x, z)) continue
-            routes++
-            let start = new Vector2(x, z)
-            for (const end of routeToFloor(x, z)) {
-                const steps = Math.ceil(start.distanceTo(end) / .25)
-                for (let i = 1; i <= steps; i++) {
-                    const p = start.clone().lerp(end, i / steps)
-                    if (!walkable(p.x, p.y)) throw Error(`Blocked en route from ${x},${z} at ${p.x},${p.y}`)
+            for (const sign of [-1, 1]) {
+                routes++
+                let start = new Vector2(x, z)
+                for (const end of routeToFloor(x, z, sign)) {
+                    const steps = Math.ceil(start.distanceTo(end) / .25)
+                    for (let i = 1; i <= steps; i++) {
+                        const p = start.clone().lerp(end, i / steps)
+                        if (!walkable(p.x, p.y)) throw Error(`Blocked en route from ${x},${z} at ${p.x},${p.y}`)
+                    }
+                    start = end
                 }
-                start = end
+                expect(start.toArray()).toEqual([0, 62])
             }
-            expect(start.toArray()).toEqual([0, 62])
         }
     }
     expect(routes).toBeGreaterThan(400)
@@ -132,6 +139,58 @@ test('the podium route clears pillars, stair rails and their boundaries', () => 
             }
             expect(p.toArray()).toEqual([0,31])
         }
+    }
+})
+
+test('both side aisles lead backstage, around a privacy screen and back to the floor', () => {
+    for (const sign of [-1,1]) {
+        const p = new Vector2(sign*41,90)
+        for (const [x,z] of [[41,125],[23,125],[23,143],[0,143],[23,143],[23,125],[41,125],[41,85]]) {
+            move(p, x*sign-p.x, z-p.y)
+            expect(p.x).toBeCloseTo(x*sign)
+            expect(p.y).toBeCloseTo(z)
+            expect(eyeHeight(p.x,p.y)).toBe(-14)
+        }
+        expect(walkable(sign*40,132)).toBeFalse()
+        expect(walkable(sign*8,124)).toBeFalse()
+        expect(walkable(sign*12,102)).toBeFalse()
+    }
+    expect(walkable(5,155)).toBeFalse()
+    expect(walkable(-5,155)).toBeTrue()
+})
+
+test('the entrance directly above the podium keeps the muffled door mix', () => {
+    for (const x of [0,1]) {
+        const z = doorZ + 8
+        expect(roomMix(x,z,4)).toEqual({ direct: 0, hall: 1, throughWall: 0 })
+        expect(roomMix(x,z,eyeHeight(x,z))).toEqual({ direct: 1, hall: 0, throughWall: 0 })
+    }
+})
+
+test('the club stays visible through either WC door until the screen hides it', () => {
+    const view = sightlines()
+    const camera = new PerspectiveCamera(76,1.3,.01,400)
+    const look = (x: number, z: number, target: number) => {
+        camera.position.set(x,-14,z)
+        camera.lookAt(x,-14,target)
+        camera.updateMatrixWorld()
+        const matrix = new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+        view.update(camera.position,new Frustum().setFromProjectionMatrix(matrix))
+    }
+    const bounds = (x: number, z: number) =>
+        new Box3().setFromCenterAndSize(new Vector3(x,-14,z),new Vector3(3,8,2))
+    for (const sign of [-1,1]) {
+        const aisle = bounds(41*sign,90)
+        look(41*sign,125,90)
+        expect(view.visible(aisle)).toBeTrue()
+        expect(view.visible(bounds(0,100))).toBeFalse()
+        look(41*sign,125,144)
+        expect(view.visible(aisle)).toBeFalse()
+        look(41*sign,144,90)
+        expect(view.visible(aisle)).toBeFalse()
+        expect(view.visible(bounds(0,123))).toBeTrue()
+        look(41*sign,103,90)
+        expect(view.visible(bounds(0,100))).toBeTrue()
     }
 })
 

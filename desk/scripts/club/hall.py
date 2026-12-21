@@ -141,10 +141,10 @@ for sign in (-1, 1):
     # Steam mains behind the rail, bands and drain valves.
     for i, size in enumerate((.92, .52, .33)):
         x = sign*(45.8+i*1.35)
-        tube((x, -27, 7), (x, 30, 7), size, oxide if i == 0 else zinc, 14)
+        tube((x, -27, 15.96), (x, 30, 15.96), size, oxide if i == 0 else zinc, 14)
         for y in range(-23, 30, 6):
-            tube((x, y, 7), (x, y+.38, 7), size+.16, black, 14)
-            tube((x, y+.38, 7), (x, y+.48, 7), size+.08, zinc, 14)
+            tube((x, y, 15.96), (x, y+.38, 15.96), size+.16, black, 14)
+            tube((x, y+.38, 15.96), (x, y+.48, 15.96), size+.08, zinc, 14)
     wire((sign*44, 17, -4), (sign*41, 15, 32), 5, .15)
     wire((sign*44, 17, -4), (sign*41, 15, 32), 7.3, .09)
     box(sign*37, 12.5, 8, 10, .45, .84, black)
@@ -168,7 +168,10 @@ for sign in (-1, 1):
 zone = 'Turbine floor'
 box(0, -27.55, 45, 100, 1.1, 150, cement, 'Floor')
 box(0, 34.8, 45, 100, 1.55, 150, black, 'Stone')
-box(0, 3, 119.45, 100, 62, 1, cement, 'Stone')
+box(0, 3, 119.45, 71.8, 62, 1, cement, 'Stone')
+for sign in (-1, 1):
+    box(sign*47.92, 3, 119.45, 4.16, 62, 1, cement, 'Stone')
+    box(sign*40.85, 13.45, 119.45, 10.1, 41.1, 1, cement, 'Stone')
 for z in range(-22, 120, 6):
     box(0, 33.25, z, 98, 1.3, .8, steel)
     box(0, 32.6, z, 98, .16, 1.4, zinc)
@@ -181,21 +184,45 @@ for z in (-12, 12, 36, 60, 84, 108):
 for sign in (-1, 1):
     zone = 'West hall' if sign < 0 else 'East hall'
     x = sign*49.6
-    box(x, 3, 45, 1, 62, 150, cement, 'Stone')
-    # Tall divided factory windows, alternating with blind bays.
+    # Cut through both walls. Each sheet of wired glass is a single
+    # transparent surface, with a proper reveal and a sill on either side.
+    edge = -30
     for z in range(-17, 119, 24):
-        box(x-sign*.67, 11, z, .45, 26, 12.8, black)
-        box(x-sign*.96, 11, z, .22, 25, 12, 0xb9d8ff, 'Window')
-        for dz in range(-6, 7, 2):
-            box(x-sign*1.14, 11, z+dz, .32, 25.8, .14 if dz else .36, black)
-        for i in range(11):
-            box(x-sign*1.2, -1.5+i*2.5, z, .34, .14 if i % 5 else .41, 12.4, black)
-        box(x-sign*1.5, -2.05, z, 2.6, .66, 14, cement, 'Stone')
-        if z > 15:
+        width = 16 if z == 7 else 14
+        left = z - width/2
+        box(x, 3, (left+edge)/2, 1, 62, left-edge, cement, 'Stone')
+        edge = z + width/2
+        box(x, 29, z, 1, 10, width, cement, 'Stone')
+
+        def window(bottom, top):
+            h, y = top-bottom, (bottom+top)/2
+            # Reversed winding is accepted for the west side by the
+            # two-sided glazing shader.
+            glass = [(x-sign*.51, yy, t) for yy in (bottom, top) for t in (left, edge)]
+            geometry(glass, [(0,2,3,1)], 0xb9d8ff, 'Window')
+            for dz in range(0, width+1, 2):
+                size = .32 if dz in (0,width,width/2) else .096
+                box(x-sign*.63, y, left+dz, .35, h, size, black)
+            rows = round(h/3)
+            for i in range(rows+1):
+                box(x-sign*.65, bottom+h*i/rows, z, .37, .1 if i%4 else .24, width+.24, steel)
+            box(x-sign*.55, bottom-.22, z, 2.45, .54, width+1, cement, 'Stone')
+            box(x-sign*.88, bottom+.096, z, 1.77, .12, width+.7, oxide)
+
+        window(-7 if z == 7 else -2, 24)
+        if z in (55,79,103):
+            box(x, -6.75, z, 1, 9.5, width, cement, 'Stone')
+            window(-21.7, -11.5)
+            box(x, -24.85, z, 1, 6.3, width, cement, 'Stone')
+        elif z == 7:
+            box(x, -17.5, z, 1, 21, width, cement, 'Stone')
+        else:
+            box(x, -15, z, 1, 26, width, cement, 'Stone')
             box(x-sign*.94, -15.6, z, .6, 15, 14, black)
             for i in range(19):
                 box(x-sign*1.49, -22+i*.73, z, .65, .39, 13.8, steel)
             box(x-sign*1.8, -6.5, z, .72, .29, 10, 0xff511e, 'Ruby')
+    box(x, 3, (edge+120)/2, 1, 62, 120-edge, cement, 'Stone')
     for z in range(-29, 120, 24):
         box(sign*47.75, 3, z, 3.6, 62, 3.7, cement, 'Stone')
         for y in (-7, 26):
@@ -553,11 +580,23 @@ for i in range(9):
 for sign in (-1, 1):
     zone = 'West stairs' if sign < 0 else 'East stairs'
     for y in (1, -17):
-        tube((sign*46, y, 7), (sign*44.08, y, 7), .32, zinc, 10)
-        rim = [(sign*44.18, y+1.14*sin(i*pi/10), 7+1.14*cos(i*pi/10)) for i in range(21)]
+        tube((sign*46, y, 15.96), (sign*44.08, y, 15.96), .32, zinc, 10)
+        rim = [(sign*44.18, y+1.14*sin(i*pi/10), 15.96+1.14*cos(i*pi/10)) for i in range(21)]
         curve(rim, .084, oxide)
         for i in range(0, 20, 4):
-            tube((sign*44.18, y, 7), rim[i], .074, oxide, 6)
+            tube((sign*44.18, y, 15.96), rim[i], .074, oxide, 6)
+
+# Daylight openings look into two different service streets.
+sys.path.insert(0, str(Path(__file__).parent))
+from alley import build_alley
+for sign in (-1, 1):
+    zone = 'West street' if sign < 0 else 'East street'
+    build_alley(sign, box, tube, curve)
+
+from washroom import build_washroom
+zone = 'Washroom'
+build_washroom(geometry, box, tube, curve)
+
 
 # Build split normals and trace short ambient occlusion rays over the whole scene.
 verts, polys = [], []

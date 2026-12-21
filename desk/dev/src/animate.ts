@@ -13,6 +13,7 @@ import { beatClock } from './club/rhythm'
 import { updateCamera } from './animations/cameraAnimation'
 import { updateRaveLights } from './animations/raveLights'
 import { updateEffects } from './animations/effects'
+import { exposure } from './animations/exposure'
 import { updateScene } from './animations/sceneUpdates'
 import { updateDeathScreen } from '../../src/utils/deathScreen'
 
@@ -51,7 +52,14 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         const time = Date.now() * 0.001
 
         state.beat = beatClock(state.track,time)
+        const previousShot = state.trip?.shot
+        state.trip = state.pixelationAnimationStartTime ?
+            exposure(time - state.pixelationAnimationStartTime * .001, state.softLights, state.untilKick, state.tripPeriod) : undefined
+        if (previousShot && !state.trip?.shot) deps.walk.cut = true
         updateCamera(camera, controls, state, deps.walk)
+        // A dancing head can sway past the edge of the podium. Choose
+        // the room mix at our feet, or follow the camera during a cut.
+        state.updateMusic?.(deps.walk.enabled ? deps.walk.position : undefined)
         updateScene(state, time)
         updateRaveLights(state, time)
         deps.updateRoom(time)
@@ -114,23 +122,8 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
             }
 
             if (state.doorHingePivot) {
-                if (doorElapsed < doorOpenDuration) {
-                    // Ease out cubic for smooth door opening
-                    const progress = doorElapsed / doorOpenDuration
-                    const eased = 1 - Math.pow(1 - progress, 3)
-                    state.doorHingePivot.rotation.y = targetAngle * eased
-                } else {
-                    // Door fully open - start camera movement
-                    state.doorHingePivot.rotation.y = targetAngle
-                    if (state.introAnimationProgress === 0) {
-                        state.introAnimationProgress = 0.001
-                    }
-                }
-            } else {
-                // No door hinge found, just start camera after duration
-                if (doorElapsed >= doorOpenDuration && state.introAnimationProgress === 0) {
-                    state.introAnimationProgress = 0.001
-                }
+                const progress = Math.min(1, doorElapsed / doorOpenDuration)
+                state.doorHingePivot.rotation.y = targetAngle * (1 - (1 - progress) ** 3)
             }
         }
 

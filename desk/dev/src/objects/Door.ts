@@ -1,3 +1,4 @@
+import { doorZ } from '../club/path'
 import doorUrl from '../club/assets/door.glb?url'
 import { listener } from '../sound'
 import * as THREE from 'three'
@@ -91,10 +92,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
         const scale = targetHeight / size.y
         pivot.scale.set(scale, scale, scale)
 
-        // Position the door in front of the intro camera position
-        // Intro camera is at (1, 4, 20), looking at (0, 0, 0)
-        // Place door between intro camera and the scene
-        pivot.position.set(0, 3, 12)
+        pivot.position.set(0, 3, doorZ)
 
         // Rotate to face the camera
         pivot.rotation.y = Math.PI
@@ -217,7 +215,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
 
         // Create door UI group (positioned in front of door, facing camera)
         const doorUI = new THREE.Group()
-        doorUI.position.set(0, 2.5, 13) // In front of door
+        doorUI.position.set(0, 2.5, doorZ + 1) // In front of door
         // Bigger text and tap targets on phones
         if (isMobileDevice()) doorUI.scale.setScalar(1.31)
         scene.add(doorUI)
@@ -295,8 +293,8 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
 
         // Add a light in front of the door to illuminate it
         const doorLight = new THREE.SpotLight(0xffffff, 200)
-        doorLight.position.set(0, 8, 16) // In front of and above the door
-        doorLight.target.position.set(0, 3, 12) // Point at the door
+        doorLight.position.set(0, 8, doorZ + 4) // In front of and above the door
+        doorLight.target.position.set(0, 3, doorZ) // Point at the door
         doorLight.angle = Math.PI / 4
         doorLight.penumbra = 0.5
         doorLight.castShadow = true
@@ -334,7 +332,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
             leftWallPivot.scale.set(wallScale, wallScale, wallScale)
 
             // Position to the left of the door
-            leftWallPivot.position.set(-wallOffset, 3, 12)
+            leftWallPivot.position.set(-wallOffset, 3, doorZ)
             leftWallPivot.rotation.y = Math.PI
 
             leftWallModel.traverse(child => {
@@ -355,7 +353,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
             rightWallPivot.scale.set(wallScale, wallScale, wallScale)
 
             // Position to the right of the door
-            rightWallPivot.position.set(wallOffset, 3, 12)
+            rightWallPivot.position.set(wallOffset, 3, doorZ)
             rightWallPivot.rotation.y = Math.PI
 
             rightWallModel.traverse(child => {
