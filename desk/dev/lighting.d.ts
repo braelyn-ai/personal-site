@@ -5,7 +5,8 @@ import type { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBl
 import type { AppState } from './src/types'
 
 export function lighting(scene: THREE.Scene, camera: THREE.PerspectiveCamera, state: AppState, mobile: boolean, hall: {
-    time: THREE.IUniform, kick: THREE.IUniform, cue: THREE.IUniform
+    time: THREE.IUniform, kick: THREE.IUniform, cue: THREE.IUniform, grain: THREE.IUniform, blockers: THREE.IUniform,
+    source: THREE.IUniform, aim: THREE.IUniform, radiance: THREE.IUniform
 }, type: THREE.TextureDataType): {
     shade(object: THREE.Object3D | null): void
     pass: Pass & { pixelSize: number; setPixelSize(size: number): void }

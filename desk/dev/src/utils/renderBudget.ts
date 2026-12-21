@@ -24,7 +24,7 @@ export function createRenderBudget(scene: THREE.Scene, renderer: THREE.WebGLRend
         for (const group of [hall, ...state.wallPivots]) {
             group.updateWorldMatrix(true, true)
             group.traverse(mesh => {
-                if (mesh instanceof THREE.Mesh) {
+                if (mesh instanceof THREE.Mesh && !mesh.userData.moving) {
                     architecture.push({ mesh, box: new THREE.Box3().setFromObject(mesh) })
                 }
             })

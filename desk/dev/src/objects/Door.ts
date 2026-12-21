@@ -14,9 +14,6 @@ export function createTextTexture(text: string, fontSize = 64, color = '#ffffff'
     canvas.width = width
     canvas.height = 128
 
-    ctx.fillStyle = 'transparent'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-
     ctx.font = `bold ${fontSize}px Arial, sans-serif`
     ctx.fillStyle = color
     ctx.textAlign = 'center'
@@ -225,13 +222,17 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
         if (isMobileDevice()) doorUI.scale.setScalar(1.31)
         scene.add(doorUI)
 
+        // Transparent, depth-tested lettering. Writing the entire quad to the
+        // depth texture cuts a rectangular hole in the haze and contact pass.
+        function lettering(map: THREE.Texture) {
+            return new THREE.MeshBasicMaterial({
+                map, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+            })
+        }
+
         // "braelyn.ai" title
         const titleTexture = createTextTexture('braelyn.ai', 72)
-        const titleMaterial = new THREE.MeshBasicMaterial({
-            map: titleTexture,
-            transparent: true,
-            side: THREE.DoubleSide
-        })
+        const titleMaterial = lettering(titleTexture)
         const titleGeom = new THREE.PlaneGeometry(4, 1)
         const titleMesh = new THREE.Mesh(titleGeom, titleMaterial)
         titleMesh.position.set(0, 2.5, 0)
@@ -242,8 +243,8 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
         const mobile = isMobileDevice()
         function link(key: keyof typeof SOCIAL_URLS, x: number, row: number, width: number) {
             const label = key === 'x' ? 'twitter' : key
-            const map = mobile ? createTextTexture(label, 54, '#ffffff', 384) : createTextTexture(label, 48)
-            const material = new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide })
+            const map = mobile ? createTextTexture(label, 54, '#ffffff', 384) : createTextTexture(label, 52, '#ffffff', 390)
+            const material = lettering(map)
             const mesh = new THREE.Mesh(new THREE.PlaneGeometry(mobile ? 1.48 : width, .5), material)
             mesh.position.set(x, 1 - row * (mobile ? .64 : .6), 0)
             mesh.name = 'social_' + key
@@ -259,11 +260,7 @@ export function loadDoor(loader: GLTFLoader, scene: THREE.Scene, state: AppState
 
         // "enter" button
         const enterTexture = createTextTexture('enter', 72)
-        const enterMaterial = new THREE.MeshBasicMaterial({
-            map: enterTexture,
-            transparent: true,
-            side: THREE.DoubleSide
-        })
+        const enterMaterial = lettering(enterTexture)
         const enterGeom = new THREE.PlaneGeometry(3, 1)
         const enterMesh = new THREE.Mesh(enterGeom, enterMaterial)
         enterMesh.position.set(0, -1.5, 0)

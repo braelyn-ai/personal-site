@@ -28,7 +28,7 @@ export function setupInteractions(
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
 
-    const { startMusic, stopMusic, mute } = setupAudio(camera, scene, state)
+    const { startMusic, stopMusic } = setupAudio(camera, scene, state)
 
     function enter() {
         if (!state.isIntro || !state.doorUI || state.introGlitchStartTime) return
@@ -82,6 +82,7 @@ export function setupInteractions(
     }
 
     function close() {
+        state.pixelationAnimationStartTime = undefined
         clearFocus(state)
         terminal.setFocused(false)
         notepad.setHovered(-1)
@@ -139,10 +140,12 @@ export function setupInteractions(
     function clubObject() {
         if (!state.clubReady || state.isEmergencyStopped || (inspecting(state) && !state.isFocusingOnBooth)) return
         const hit = raycaster.intersectObjects(state.clubLinks, false)[0]
+        if (hit?.object.userData.podium && (!walk.onFloor || walk.onPodium)) return
         if (hit && hit.distance < (hit.object.userData.url ? 32 : 45)) return hit
     }
 
     function hover(x: number, y: number) {
+        if (state.pixelationAnimationStartTime) return
         aim(x, y)
         let active = false
         if (state.isIntro) {
@@ -164,6 +167,7 @@ export function setupInteractions(
     }
 
     function tap(clientX: number, clientY: number) {
+        if (state.pixelationAnimationStartTime) return close()
         aim(clientX, clientY)
         if (state.isIntro) {
             if (state.introGlitchStartTime) return
@@ -176,6 +180,7 @@ export function setupInteractions(
         if (state.isFocusingOnNotepad && notepad.paper && raycaster.intersectObject(notepad.paper).length) {
             const row = paperRow()
             if (row >= 0) openPost(row)
+            else close()
             return
         }
 
@@ -183,8 +188,12 @@ export function setupInteractions(
         if (link) {
             if (link.object.userData.url) {
                 window.open(link.object.userData.url, '_blank', 'noopener')
+            } else if (link.object.userData.podium) {
+                walk.toPodium()
             } else if (!state.isFocusingOnBooth) {
                 state.isFocusingOnBooth = true
+            } else if (link.point.y < -16.9 || Math.abs(link.point.x) > 10.4) {
+                close()
             } else if (link.point.x > 3) {
                 state.filterEngaged = !state.filterEngaged
             } else {
@@ -194,6 +203,7 @@ export function setupInteractions(
         }
 
         const hit = hitDesk()
+        if (!hit && walk.raiseHands()) return
         if (hit === 'button' && state.isFocusingOnButton) {
             if (!state.isEmergencyStopped) void emergency()
             return
@@ -216,7 +226,7 @@ export function setupInteractions(
             case 'powder':
                 if (!state.pixelationAnimationStartTime) {
                     state.pixelationAnimationStartTime = Date.now()
-                    if (state.sniffSound && !state.sniffSound.isPlaying) state.sniffSound.play()
+                    if (state.sniffSound?.buffer && !state.sniffSound.isPlaying) state.sniffSound.play()
                     trackEvent({ eventType: 'power_pile_click' })
                     markFound('powder')
                 }
@@ -330,9 +340,9 @@ export function setupInteractions(
         }
     }
 
-    gestures(canvas, walk, state, terminal, tap, hover)
+    gestures(canvas, walk, state, terminal, tap, hover, close)
     const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate })
-    const updateControls = mountControls(state, walk, terminal, close, mute)
+    const updateControls = mountControls(state, walk, terminal, close)
     return () => {
         updateActions()
         updateControls()

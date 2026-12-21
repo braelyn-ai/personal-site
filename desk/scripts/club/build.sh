@@ -3,7 +3,7 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 echo "Blender sources and uncompressed exports in $tmp"
-for model in hall scope; do
+for model in hall crowd scope; do
     blender --background --python-exit-code 1 --python "scripts/club/$model.py" -- "${1:-public}" "$tmp/$model.glb"
     node_modules/.bin/gltf-transform meshopt "$tmp/$model.glb" "dev/src/club/assets/$model.glb"
 done

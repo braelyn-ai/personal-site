@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { CRTShader } from '../src/shaders/CRTShader'
 import surface from './surface.frag?raw'
 import volume from './volume.frag?raw'
+import beams from './src/club/beams.glsl?raw'
 import resolve from './resolve.frag?raw'
 import finish from './finish.frag?raw'
 import giUrl from './irradiance.gi?url'
@@ -19,15 +20,15 @@ function probes(bytes, w, h, d) {
   return field
 }
 export function lighting(scene, camera, state, mobile, hall, type) {
-  const spots = state.raveLights
-    .filter((item) => item.type === 'spot')
-    .map((item) => item.light)
-  // Cull the downward panels below the floor and distant side fills.
-  // Keep the original cue data for every emitter, including the three
-  // upward washes visible on the rear wall.
-  state.raveLights.forEach(({ light, type }, i) => {
-    if (type === 'rect' && ![0, 2, 4, 8].includes(i)) scene.remove(light)
+  // The desk retains a static wall wash. All moving light now originates
+  // from the four physical fixtures on the two trusses.
+  state.raveLights = state.raveLights.filter(({ light, type }, i) => {
+    if (type === 'rect' && [0, 2, 4, 8].includes(i)) return true
+    scene.remove(light)
+    if (light.target) scene.remove(light.target)
+    return false
   })
+  if (state.bouncingLight) scene.remove(state.bouncingLight)
   const key = state.roomLights.find((l) => l.isSpotLight)
   key.shadow.normalBias = 0.012
   key.shadow.bias = -0.00022
@@ -44,8 +45,11 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     clubTime: hall.time,
     showClub: { value: 0 },
     paper: { value: 0 },
-    direction: { value: spots.map(() => new T.Vector3()) },
-    beamColor: { value: spots.map(() => new T.Vector3()) },
+    source: hall.source,
+    aim: hall.aim,
+    radiance: hall.radiance,
+    grain: hall.grain,
+    blockers: hall.blockers,
     unproject: { value: new T.Matrix4() },
   }
   // A failed probe download leaves the physically lit originals usable.
@@ -112,15 +116,11 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     }
     uniforms.roomOn.value = state.isBlackout ? 0 : 1
     const spill = uniforms.spill.value.setScalar(0)
-    spots.forEach((s, i) => {
-      uniforms.direction.value[i]
-        .subVectors(s.target.position, s.position)
-        .normalize()
-      const c = uniforms.beamColor.value[i]
-        .set(s.color.r, s.color.g, s.color.b)
-        .multiplyScalar(s.intensity / 300)
-      spill.addScaledVector(c, 1 / spots.length)
-    })
+    for (const { light } of state.raveLights) {
+      spill.x += light.color.r * light.intensity / 52
+      spill.y += light.color.g * light.intensity / 52
+      spill.z += light.color.b * light.intensity / 52
+    }
   }
   // Use the beauty depth buffer instead of rendering all geometry and
   // shadows a second time for normal edges.
@@ -147,7 +147,7 @@ export function lighting(scene, camera, state, mobile, hall, type) {
       this.scatter = new FullScreenQuad(
         new T.ShaderMaterial({
           vertexShader,
-          fragmentShader: volume,
+          fragmentShader: beams + volume,
           defines: { STEPS: mobile ? 16 : 24 },
           uniforms: shared,
           depthTest: false,

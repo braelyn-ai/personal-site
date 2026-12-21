@@ -16,8 +16,9 @@ Scaled and placed on the mezzanine.
 This work is based on "Laboratory Oscilloscope 20MHz" (https://sketchfab.com/3d-models/laboratory-oscilloscope-20mhz-a8975bc6c48d440a896c57167cf58c80) by aonohono64 (https://sketchfab.com/aonohono64) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 Simplified in Blender and compressed for the live oscilloscope display.
 
-This work is based on "DJ Toilet 3.0 Speaker" (https://sketchfab.com/3d-models/dj-toilet-30-speaker-d0675b46459c4127bb8255f777ec12b2) by rendy.six (https://sketchfab.com/rendyman) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-Scaled and mirrored for the rear wall.
+The club, dancers and speaker geometry were modelled for this site in Blender.
+The speakers reference the Funktion-One Dance Stack, DS210, DS15 and F221.
+https://funktion-one.com/ranges/dance-stack/
 
 Additional models
 
@@ -93,4 +94,4 @@ CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 https://sketchfab.com/3d-models/smily-horror-monster-3d3fc31eddaa409a8f2df564823154e1
 CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 
-The room uses the original models at scene scale. The mobile build also stores smaller texture sizes for the metal desk, arm, barrier, chair, concrete wall, switch, floor and speakers.
+The room uses the original models at scene scale. The mobile build also stores smaller texture sizes for the metal desk, arm, barrier, chair, concrete wall, switch and floor.

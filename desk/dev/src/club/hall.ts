@@ -4,12 +4,16 @@ import type { AppState } from '../types'
 import fragmentShader from './surface.frag?raw'
 import vertexShader from './surface.vert?raw'
 import hallUrl from './assets/hall.glb?url'
-import { makeSignal } from './signal'
+import type { Walk } from './walk'
+import { fillFloor } from './crowd'
+import { clubRig } from './rig'
+import { crowdShadows } from './shadows'
+import beams from './beams.glsl?raw'
 import { dust } from './dust'
 import { deckLabels } from './decks'
 import { addPosters } from './posters'
 
-const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Pulse', 'Signal']
+const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn']
 
 function noise() {
     const data = new Uint8Array(256 * 256)
@@ -27,30 +31,48 @@ function noise() {
     return texture
 }
 
-export function createHall(state: AppState, cameraPosition: THREE.Vector3) {
+export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const room = new THREE.Group()
     room.name = 'Turbinenhalle'
-    const signal = makeSignal(room, state)
+    const rig = clubRig()
+    const shadows = crowdShadows(rig.heads)
+    let last = 0
+    let crowd: (() => void) | undefined
     const labels = deckLabels(room, state)
     const uniforms = {
         grain: { value: noise() },
+        blockers: { value: shadows.texture },
+        ...rig.uniforms,
         time: { value: 0 }, kick: { value: 0 },
         cue: { value: new THREE.Vector3() },
     }
-    room.add(dust(uniforms.time, uniforms.cue))
+    room.add(dust(uniforms, beams))
     const materials = finishes.map((name, i) => new THREE.ShaderMaterial({
-        name, uniforms: { ...uniforms, finish: { value: i } }, vertexColors: true, vertexShader, fragmentShader,
+        name, uniforms: { ...uniforms, finish: { value: i } }, vertexColors: true, vertexShader, fragmentShader: beams + fragmentShader,
     }))
 
     async function load(loader: GLTFLoader) {
-        const { scene } = await loader.loadAsync(hallUrl)
+        const [hall, dance] = await Promise.all([
+            loader.loadAsync(hallUrl),
+            fillFloor(room, loader, camera, state, walk, uniforms, shadows).catch(error => {
+                console.warn('Floor performers unavailable', error)
+                return undefined
+            }),
+        ])
+        crowd = dance
+        const { scene } = hall
         scene.traverse(child => {
             if (!(child instanceof THREE.Mesh)) return
             const finish = finishes.indexOf(child.material.name)
             if (finish >= 0) child.material = materials[finish]
+            if (child.name.startsWith('Podium')) {
+                child.userData.podium = true
+                state.clubLinks.push(child)
+            }
             if (child.name.startsWith('Booth')) state.clubLinks.push(child)
         })
+        rig.mount(scene)
         room.add(scene)
         addPosters(room, state)
         state.clubReady = true
@@ -64,17 +86,17 @@ export function createHall(state: AppState, cameraPosition: THREE.Vector3) {
         uniforms.time.value = fixed ? 0 : time % 3600
         const spectrum = state.analyser?.getFrequencyData()
         const bass = spectrum ? spectrum[1] / 255 : 0
-        const pulse = Math.max(bass ** 5, (1 - (time * 140 / 60) % 1) ** 4)
-        uniforms.kick.value = fixed ? 0 : pulse * (state.softLights ? .26 : 1)
-        signal(uniforms.time.value, uniforms.kick.value, spectrum)
-        const spot = state.raveLights.find(item => item.type === 'spot')!.light
-        const level = spot.intensity / 300
-        // Show 3 switches off the desk spots. Give the moving heads the CRT's
-        // phosphor tint so the effect can be seen from above the turntables.
-        if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.038, .32, .195)
-        else uniforms.cue.value.set(.19 + spot.color.r * level * .78, .005 + spot.color.g * level * .58, .01 + spot.color.b * level * .65)
+        const pulse = Math.max(bass ** 5, (1 - state.beat % 1) ** 4)
+        uniforms.kick.value = fixed ? 0 : pulse
+        const elapsed = last && time > last ? Math.min(.13, time - last) : 0
+        last = time
+        rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed)
+        crowd?.()
+        if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
+        else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)
+        else uniforms.cue.value.set(.42, .036, .01)
         if (!state.pixelationAnimationStartTime && state.musicFilter) {
-            const distance = state.technoMusic?.position.distanceTo(cameraPosition) ?? 100
+            const distance = state.technoMusic?.position.distanceTo(camera.position) ?? 100
             const cutoff = state.filterEngaged ? 540 : 2500 + 11100 * (1 - THREE.MathUtils.smoothstep(distance, 8, 92))
             const cutoffHz = state.musicFilter.frequency
             cutoffHz.value += (cutoff - cutoffHz.value) * .18

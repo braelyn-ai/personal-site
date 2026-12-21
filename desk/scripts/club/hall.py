@@ -256,39 +256,207 @@ for sign in (-1, 1):
         wire((sign*31, -8, z), (sign*37, -10, z+20), 5, .15)
         wire((sign*31, -8, z), (sign*37, -10, z+20), 6.7, .07)
 
-# A suspended wheel picks up the circular steelwork in the Berlin photograph.
+# The rear riser is five treads high on all three open edges. Keep in sync
+# with podiumHeight() in path.ts. Rubber flooring and worn aluminium noses.
+zone = 'Podium'
+for step in range(5):
+    extra = 1.15*(4-step)
+    y = -26+step
+    width = 18+extra*2
+    depth = 9+extra
+    box(0, y-.5, 26+depth/2, width, 1, depth, 0x262329)
+    box(0, y-.12, 35+extra, width, .15, .16, zinc)
+    for sign in (-1, 1):
+        box(sign*width/2, y-.12, 26+depth/2, .15, .15, depth, zinc)
+        box(sign*(width/2-.65), y-.58, 35.05+extra, .92, .18, .16, 0xFF5C1F, 'Amber')
+        box(sign*(width/2+.03), y-.57, 27.1, .12, .17, .91, 0xFF6025, 'Amber')
+    for j in range(3):
+        box(0, y+.018, 34.8+extra-j*.14, width, .032, .044, black)
+for j in range(12):
+    box(j*1.5-8.25, -21.962, 30, 1.47, .07, 8, 0x45444A if j%3 else 0x38383c)
+for x in (-8.5, 8.5):
+    tube((x,-21.9,26.24),(x,-14.5,26.24),.135,zinc)
+    box(x,-21.91,26.24,.68,.12,.68,black)
+    tube((x,-17.5,26.24),(x,-16.3,26.24),.142,safety)
+tube((-8.5,-14.5,26.24),(8.5,-14.5,26.24),.163,zinc)
+tube((-8.5,-18.5,26.24),(8.5,-18.5,26.24),.11,steel)
+
+# Exactly four units. Barrels and their pan yokes get different rotations
+# from the same world direction that drives the volumetric lighting.
 zone = 'Fly system'
-for z in (49, 73, 97):
+for z in (53, 93):
     truss((-31, 16, z), (31, 16, z), 14)
-    for x in (-24, -12, 0, 12, 24):
+    for x in (-26, -8, 8, 26):
         tube((x, 18, z), (x, 33, z), .079, black)
-        box(x, 15.2, z, 2.4, 1.4, 2, black)
-        tube((x, 15, z), (x, 13.45, z), 1.03, steel, 12)
-        tube((x, 13.45, z), (x, 13.26, z), .81, 0xffe6d3, 12, 'Pulse')
     wire((-31, 19, z), (0, 17, z), 4.5, .15)
     wire((0, 17, z), (31, 19, z), 5.2, .15)
     for sign in (-1, 1):
         wire((sign*24, 16.9, z), (sign*24, 26, z+13), rng(3, 7), .11)
 for x in (-27, 27):
     truss((x, 17, 40), (x, 17, 110), 16)
-for r, z in ((15.6, 112), (15.6, 113.8), (13.7, 112)):
-    curve([(sin(i*pi/32)*r, -1+cos(i*pi/32)*r, z) for i in range(65)], .36, zinc)
-for i in range(48):
-    a = i*pi/24
-    b = a + pi/24
-    curve([(sin(a)*15.6, -1+cos(a)*15.6, 113.8),
-           (sin(b)*13.7, -1+cos(b)*13.7, 112)], .12)
-    if i % 12 != 11:
-        tube((sin(a)*14.8, -1+cos(a)*14.8, 111.54),
-             (sin(b)*14.8, -1+cos(b)*14.8, 111.54), .24, 0xff2e11, 6, 'Ruby')
-    if i % 12 == 0:
-        tube((sin(a)*15, -1+cos(a)*15, 112), (sin(a)*23, -1+cos(a)*23, 112), .36)
-for x in (-13, -9, 9, 13):
-    tube((x, 8, 112), (x, 33, 112), .11, black)
-for x in range(-39, 40, 4):
-    box(x, 1.5, 118, 1.2, 55, 1.8, black)
-    if abs(x) > 16:
-        box(x, -6, 116.9, .42, 33+8*cos(x), .4, 0xff8962, 'Pulse')
+for i, (x, z) in enumerate(((-19,53),(19,53),(-12,93),(12,93))):
+    zone = 'Fly system'
+    box(x, 15.55, z, 3.8, .87, 2.64, black)
+    for j in (-1,1):
+        box(x+j*1.12,16,z,.24,.8,2.1,zinc)
+    wire((x+1.84,15.65,z), (x+3.1,16.58,z), 1.22, .102)
+    zone = 'Yoke'+str(i)
+    tube((x,15.32,z),(x,14.61,z),1.25,0x15161a,16)
+    box(x,14.48,z,3.54,.48,1.53,black)
+    for j in (-1,1):
+        box(x+1.57*j,13.43,z,.47,2.45,1.55,0x252528)
+        tube((x+j*1.23,12.35,z),(x+j*1.82,12.35,z),.79,black,16)
+        tube((x+j*1.82,12.35,z),(x+j*1.87,12.35,z),.48,steel,12)
+        for k in range(5):
+            box(x+j*1.814,13.85-k*.14,z,.05,.06,.87,0x101017)
+    zone = 'Head'+str(i)
+    tube((x,13.78,z),(x,13.23,z),.97,steel,16,end_radius=1.28)
+    tube((x,13.23,z),(x,11.38,z),1.28,black,16)
+    for k in range(4):
+        tube((x,13.34-k*.22,z),(x,13.25-k*.22,z),1.308,0x161419,16)
+    tube((x,11.38,z),(x,10.96,z),1.29,steel,16,end_radius=1.06)
+    tube((x,10.96,z),(x,10.74,z),1.06,black,16)
+    tube((x,10.74,z),(x,10.62,z),.85,0xffe6d3,24,'Lens',.79)
+
+# The backline is a folded, heavy black stage drape, suspended cable
+# bundles and an exposed strip of the turbine building on either side.
+zone = 'Backline'
+for x in range(-28, 29):
+    offset = .72*sin(x*2.39)+.23*sin(x*.93)
+    tube((x, -23.8, 114+offset), (x*.93,19,114), .851, 0x1D1D23, 7)
+for x in (-32,32):
+    truss((x,-24,113),(x+.15,16,113),10)
+    for i in range(5):
+        wire((x*.26,17+i*.4,112+i*.25),(x,17,112),rng(3,14),.13)
+    for k in range(8):
+        tube((x+k*.5,-25,117),(x+k*.5,30,117),.28,oxide if k==1 else steel)
+tube((-32,18,114),(32,18,114),.34,zinc)
+
+# Bass horns, twin low-mid cabinets and splayed split Axhead waveguides
+# modelled after Funktion-One's F221 / DS15 / DS210 Dance Stack.
+purple = 0x392859
+dark = 0x100D19
+aluminium = 0xD5D4D8
+horn = 0xFCFAF7
+
+
+def flare(x,y,z,w,h,depth,throat_w,throat_h,paint,ty=0):
+    # Omit the mouth and point all four faces inward. View toward +Z.
+    verts = [(x+dx*width*.5, y+lift+dy*height*.5, pz)
+             for width,height,pz,lift in ((w,h,z,0),(throat_w,throat_h,z+depth,ty))
+             for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]
+    geometry(verts, [(i,i+4,(i+1)%4+4,(i+1)%4) for i in range(4)], paint,'Horn')
+    box(x,y+ty,z+depth+.04,throat_w,throat_h,.12,dark,'Horn')
+
+
+def cab(x,y,z,w,h,d,paint=purple):
+    box(x,y,z+d-.17,w,h,.34,paint,'Horn')
+    for j in (-1,1):
+        box(x+j*(w/2-.09),y,z+d/2,.18,h,d,paint,'Horn')
+        box(x,y+j*(h/2-.095),z+d/2,w-.36,.19,d,paint,'Horn')
+        for side in (-1,1):
+            tube((x+j*(w/2-.097),y+side*(h/2-.26),z),
+                 (x+j*(w/2-.097),y+side*(h/2-.26),z-.06),.067,zinc,6,'Horn')
+        # Recessed transport handles with a silver crossbar.
+        box(x+j*(w/2+.01),y,z+d*.58,.05,1.13,1.87,dark,'Horn')
+        tube((x+j*(w/2+.05),y,z+d*.58-.85),(x+j*(w/2+.05),y,z+d*.58+.85),.11,steel,7,'Horn')
+
+
+def axhead(x,y,z):
+    # Two opposed pyramidal facets with a pronounced horizontal knife edge.
+    verts = [(x+dx*w,y+dy*h,z+dz) for w,h,dz in ((2.46,.06,0),(1.24,.83,.98),(.94,.72,1.82))
+             for dx,dy in ((-1,-1),(1,-1),(1,1),(-1,1))]
+    faces = [(3,2,1,0)]+[(s+i,s+(i+1)%4,s+4+(i+1)%4,s+4+i) for s in (0,4) for i in range(4)]
+    geometry(verts,faces,aluminium,'Horn')
+
+
+def stamp():
+    # Cast lettering above the low-mid horn. Make one small relief from
+    # Blender's built-in font so the browser needs no extra image or font.
+    font = bpy.data.curves.new('Stamp', 'FONT')
+    font.body = 'FUNKTION-ONE'
+    font.align_x, font.align_y = 'CENTER','CENTER'
+    font.space_character = 1.33
+    font.shear = .32
+    font.extrude = .031
+    font.resolution_u = 3
+    obj = bpy.data.objects.new('Stamp',font)
+    bpy.context.collection.objects.link(obj)
+    graph = bpy.context.evaluated_depsgraph_get()
+    data = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+    data.calc_loop_triangles()
+    dx,dy,_ = obj.dimensions
+    vertices = [(-v.co.x*7.61/dx,v.co.y*.34/dy,-v.co.z) for v in data.vertices]
+    faces = [tuple(f.vertices) for f in data.loop_triangles]
+    bpy.data.objects.remove(obj,do_unlink=True)
+    bpy.data.curves.remove(font)
+    bpy.data.meshes.remove(data)
+    return vertices,faces
+
+
+stamp_verts, stamp_faces = stamp()
+for sign in (-1,1):
+    zone = 'Dance Stack L' if sign<0 else 'Dance Stack R'
+    x = sign*21.35
+    for row in range(2):
+        y = -20.95+5.51*row
+        cab(x,y,96.32,16.45,5.46,8.36)
+        flare(x,y,96.35,16.11,5.11,7.66,6.66,4.87,0x39285B)
+        box(x,y,100.45,.17,5.16,7.88,purple,'Horn')
+        for j in (-1,1):
+            box(x+j*3.59,y,100.47,.26,5.16,7.91,purple,'Horn')
+            box(x+j*5.58,y,98.33,3.91,5, .15,0x24182D,'Horn')
+            box(x+j*2.35,y,99.14,2.48,.21,4.63,purple,'Horn')
+            # The flanking grills reveal the edge of each bass driver
+            # behind the two banks of three circular ports.
+            tube((x+j*5.72,y,98.24),(x+j*5.72,y,98.14),1.85,dark,20,'Horn')
+            tube((x+j*5.72,y,98.128),(x+j*5.72,y,98.03),1.53,0x493556,20,'Horn',1.31)
+            tube((x+j*5.72,y,98.02),(x+j*5.72,y,97.86),.83,dark,16,'Horn',.67)
+            for m in (-1,1):
+                box(x+j*5.67,y+m*2.355,97.46,3.77,.16,2.15,purple,'Horn')
+            for k in (-1,0,1):
+                q = x+j*3.59
+                tube((q,y+k*1.47,96.5),(q,y+k*1.47,96.38),.605,purple,16,'Horn')
+                tube((q,y+k*1.47,96.37),(q,y+k*1.47,96.3),.454,0x08060c,16,'Horn')
+    for row in range(2):
+        y=-10.15+5.08*row
+        cab(x,y,96.63,10.42,5.05,7.2)
+        flare(x,y,96.61,10.05,4.66,5.63,3.05,3.37,aluminium)
+        box(x,y,99.44,.106,4.01,5.39,aluminium,'Horn')
+        for j in (-1,1):
+            tube((x+j*.81,y,102.27),(x+j*.81,y,100.4),.51,zinc,10,'Horn',.42)
+            tube((x+j*.81,y,100.4),(x+j*.81,y,100.1),.42,aluminium,10,'Horn',.19)
+        box(x,y+1.99,96.93,9.87,.56,.78,horn,'Horn')
+        geometry([(x+vx,y+1.99+vy,96.523+vz) for vx,vy,vz in stamp_verts],
+                 stamp_faces,0x332D46,'Iron')
+        for j in (-1,1):
+            tube((x+j*4.68,y+1.99,96.53),(x+j*4.68,y+1.99,96.45),.073,steel,8,'Horn')
+            box(x+j*4.96,y,96.68,.161,4.6,.263,aluminium,'Horn')
+    # Rotate both top boxes away from one another around the front seam.
+    for j in (-1,1):
+        start = len(parts[zone, 'Horn'][0])
+        a=x+j*3.296
+        cab(a,.81,96.26,6.57,6.55,6.85)
+        flare(a,-.08,96.21,6.15,4.35,3.63,2.3,1.4,horn)
+        flare(a,2.98,96.21,5.45,1.42,3.76,.81,.62,aluminium)
+        box(a,2.16,96.51,6.25,.25,.71,horn,'Horn')
+        for k in (-1,1):
+            box(a+k*2.91,2.95,96.53,.39,1.76,.65,horn,'Horn')
+            box(a+k*3.085,.8,96.31,.154,6.06,.27,horn,'Horn')
+            box(a,.8+k*3.009,96.31,6.27,.21,.27,horn,'Horn')
+            for m in (-1,1):
+                tube((a+k*3,.83+m*2.96,96.19),(a+k*3,.83+m*2.96,96.1),.072,zinc,8,'Horn')
+        axhead(a,-.08,96.01)
+        verts=parts[zone, 'Horn'][0]
+        for k in range(start,len(verts)):
+            px,nz,py = verts[k]
+            dx,dz = px-x,-nz-96
+            theta = j*.173
+            verts[k]=(x+dx*cos(theta)-dz*sin(theta),-96-dz*cos(theta)-dx*sin(theta),py)
+    for j in (-1,1):
+        curve([(x+j*5.6,-21,103),(x+j*5.6,-12,104),(x+j*4,2.8,103),(x+j*3.8,13,99)],.095,black)
+    for j in range(5):
+        wire((sign*(9+j*.63),-15,100.1),(sign*16,-12,102),6+rng(0,4),.087)
 
 zone = 'Sound system'
 box(0, -25.4, 107.5, 68, 3.2, 22.8, black)
@@ -298,35 +466,7 @@ for i in range(-8, 9):
     box(i*3.94, -25.4, 95.82, 3.56, 2.44, .21, black)
     for j in (-1, 1):
         box(i*3.94+j*.92, -25.4, 95.7, 1.48, 1.85, .24, 0x12141a)
-for sign in (-1, 1):
-    for col in range(2):
-        x = sign*(17.3+6.85*col)
-        for row in range(4):
-            y = -20.4+6.78*row
-            box(x, y, 101, 6.78, 6.77, 8.2, steel)
-            box(x, y, 96.85, 6.42, 6.42, .25, black)
-            for dx in (-2.83, 2.83):
-                for dy in (-2.83, 2.83):
-                    tube((x+dx, y+dy, 96.78), (x+dx, y+dy, 96.43), .14, zinc, 6)
-            if row < 3:
-                for r, depth, paint in ((2.86, 96.67, zinc), (2.68, 96.50, 0x13121a),
-                                        (2.32, 96.25, steel), (2.16, 96.18, black),
-                                        (1.94, 96.11, 0x15141a), (.9, 96.02, black)):
-                    tube((x, y, depth), (x, y, depth-.21), r, paint, 24,
-                         end_radius=r*.91)
-            else:
-                for j in (-1, 1):
-                    box(x, y+1.6*j, 96.6, 5.4, 2.43, .32, 0x13131d)
-                    box(x, y+1.6*j, 96.41, 5.3, .16, .35, zinc)
-    # Flown line array, shackles and tethers
-    for j in range(7):
-        box(sign*23, 5.5+j*1.65, 92+j*.28, 4.75, 1.58, 3.6, black)
-        box(sign*23, 5.5+j*1.65, 90.15+j*.28, 4.26, 1.15, .12, steel)
-        box(sign*23, 5.5+j*1.65, 90.04+j*.28, 3.72, .6, .13, black)
-    for dx in (-1.9, 1.9):
-        tube((sign*23+dx, 16, 94), (sign*23, 30, 94), .1, zinc)
-    for j in range(5):
-        wire((sign*(9+j*.63), -15, 99.1), (sign*16, -12, 97), 6+rng(0, 4), .087)
+for sign in (-1,1):
     box(sign*12, -16.3, 100, 2.8, 1.4, 3.1, black)
     box(sign*12, -15.53, 99.9, 2.5, .22, 2.2, 0xff6633, 'Ruby')
 
@@ -409,8 +549,7 @@ for i in range(9):
         box(x-.17, -15.25, 101.11+j*.166, .16 if j%5 == 0 else .08, .02, .025, ivory)
     box(x, -15.25, 97.64, .29, .04, .065, safety if i in (0, 8) else zinc)
 
-# Valves and couplings on the steam risers. The wheel spokes echo the
-# hanging steelwork, visible when turning away from the floor on the stairs.
+# Valves and couplings on the steam risers. Flaked paint on the cast hand wheels.
 for sign in (-1, 1):
     zone = 'West stairs' if sign < 0 else 'East stairs'
     for y in (1, -17):
@@ -423,7 +562,7 @@ for sign in (-1, 1):
 # Build split normals and trace short ambient occlusion rays over the whole scene.
 verts, polys = [], []
 for (label, finish), (points, faces, _) in parts.items():
-    if finish in ('Stone', 'Iron', 'Floor'):
+    if finish in ('Stone', 'Iron', 'Floor', 'Horn'):
         base = len(verts)
         polys.extend(tuple(base+v for v in face) for face in faces)
         verts.extend(points)
@@ -452,14 +591,14 @@ for (label, finish), (points, faces, paints) in parts.items():
         rays = [d for d in directions if n.dot(d) > .05]
         for j in poly.loop_indices:
             shade = 1
-            if finish in ('Iron', 'Stone'):
+            if finish in ('Iron', 'Stone', 'Horn'):
                 p = mesh.vertices[mesh.loops[j].vertex_index].co.lerp(poly.center, .08) + n*.025
                 for d in rays:
                     distance = tree.ray_cast(p, d, 4)[3]
                     if distance is not None:
                         shade -= .09 * (1-distance/4)
             layer.data[j].color = (*[c*max(.18, shade) for c in rgb], 1)
-    if finish == 'Iron' and label in ('Sound system', 'Booth'):
+    if finish == 'Horn' or (finish == 'Iron' and label in ('Sound system', 'Booth')):
         bevel = obj.modifiers.new('Rolled edges', 'BEVEL')
         bevel.width = .042
         bevel.segments = 1

@@ -37,7 +37,6 @@ const mobile = {
     'Concrete Wall 3D Model.glb': 512,
     'Emergency Stop Button 3D Model.glb': 512,
     'floor.glb': 512,
-    'speaker/scene.glb': 256,
 }
 for (const [file, size] of Object.entries(mobile)) {
     await resize(join(root, file), join(assets, 'mobile', file), size)

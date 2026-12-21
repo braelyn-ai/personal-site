@@ -23,7 +23,7 @@ export function setupInputListeners(
     window.addEventListener('keydown', (event: KeyboardEvent) => {
         // Escape belongs to the room controls. Leave Ctrl+C and all shell
         // shortcuts with xterm when the monitor owns keyboard focus.
-        if (state.isFocusingOnScreen) return
+        if (state.isFocusingOnScreen || state.pixelationAnimationStartTime) return
 
         if (event.ctrlKey && (event.key === 'p' || event.key === 'P')) {
             event.preventDefault()

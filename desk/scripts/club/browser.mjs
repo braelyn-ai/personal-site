@@ -32,6 +32,9 @@ try {
         slug: 'post-' + i, title: 'Notebook test number ' + (i + 1), date: '2026-01-01',
     }))
     page.on('pageerror', error => errors.push(error.message))
+    page.on('console', message => {
+        if (/VALIDATE_STATUS|GL_INVALID|shader error|performers unavailable/i.test(message.text())) errors.push(message.text())
+    })
     await page.route('**/api/blog/posts.json', route => route.fulfill({ json: posts }))
     await page.route('**/slurp', route => route.fulfill({ json: {} }))
     await page.route('**/api/lastfm/now-playing', route =>
@@ -64,16 +67,19 @@ try {
         }
         assert.fail('Unexpected terminal sizes ' + JSON.stringify(sizes()))
     }
-    const back = page.locator('.back')
+    const controls = page.locator('.controls')
+    const floor = page.locator('.floor'), podium = page.locator('.podium')
     const leave = async () => {
-        await back.tap()
-        await back.waitFor({ state: 'hidden' })
+        await controls.waitFor({ state: 'hidden' })
+        await tap(24, 46)
+        await controls.waitFor()
     }
     await page.goto(new URL('/dev', server.resolvedUrls.local[0]).href)
-    await page.locator('.audio').tap()
-    assert.equal(await page.locator('.lights').getAttribute('aria-pressed'), 'true')
+    await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
+    assert.equal(await page.locator('.audio, .lights, .back').count(), 0)
     await tap(195, 527)
-    await page.locator('.floor').waitFor()
+    await floor.waitFor()
+    assert.ok(models.some(path => path.endsWith('/crowd.glb')))
     assert.ok(models.some(path => path.endsWith('/mobile/metal_desk/scene.glb')))
     assert.ok(!models.some(path => path.endsWith('/metal_desk/scene.glb') && !path.includes('/mobile/')))
     console.log('Entered the room with the mobile desk.')
@@ -81,7 +87,7 @@ try {
     // Fixed screen coordinates check what a visitor actually sees, including
     // curvature, UV transforms and camera framing. Never call a handler directly.
     await tap(315, 449)
-    await back.waitFor()
+    await controls.waitFor({ state: 'hidden' })
     for (const y of [324, 374, 426, 480, 535, 591]) await tap(195, y)
     const archive = 'https://blog.braelyn.ai/posts/'
     assert.deepEqual(await page.evaluate(() => window.links),
@@ -107,10 +113,15 @@ try {
     assert.equal(inputs.join(''), 'echo 140\r\x03')
     console.log('Typed and resized the terminal.', sizes())
 
-    await page.locator('.floor').tap()
-    await page.locator('.home').waitFor()
+    await tap(30, 438)
+    await page.locator('.walk').waitFor({ state: 'hidden' })
+    await tap(195, 421)
+    await floor.waitFor()
+    console.log('Entered and skipped the reduced-motion sequence.')
+    await floor.tap()
+    await podium.waitFor()
     await tap(195, 522)
-    await back.waitFor()
+    await controls.waitFor({ state: 'hidden' })
     const decks = page.locator('.keyboard-actions')
     await decks.locator('[aria-pressed=false]').waitFor({ state: 'attached' })
     await tap(86, 421)
@@ -118,10 +129,12 @@ try {
     await tap(304, 421)
     await decks.getByText('next light show · currently 3').waitFor({ state: 'attached' })
     await leave()
+    await podium.tap()
+    await podium.waitFor({ state: 'hidden' })
     await page.locator('.home').tap()
-    await page.locator('.floor').waitFor()
+    await floor.waitFor()
     assert.deepEqual(errors, [])
-    console.log('Passed the mobile entrance, six paper links, terminal, orientation change, booth and return to desk.')
+    console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium and return to desk.')
 } finally {
     await browser?.close()
     await server.close()

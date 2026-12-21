@@ -166,14 +166,6 @@ body > canvas, .walk {
   gap: 8px;
 }
 
-.walk .back {
-  position: absolute;
-  left: max(var(--edge), env(safe-area-inset-left));
-  top: max(8px, env(safe-area-inset-top));
-  background: rgb(5 5 6 / 55%);
-  border-radius: 2px;
-}
-
 .walk .instructions {
   position: absolute;
   bottom: calc(var(--bottom) + 14px);

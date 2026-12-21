@@ -2,13 +2,14 @@ import * as THREE from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import type { RenderPixelatedPass } from 'three/examples/jsm/postprocessing/RenderPixelatedPass.js'
+import type { AfterimagePass } from './animations/afterimage'
 import type { AppState } from './types'
 import { Terminal } from './meshes/Terminal'
 import { Oscilloscope } from '../../src/meshes/Oscilloscope'
 import { updateIpodScreen } from './objects/IpodClassic'
 import type { Walk } from './club/walk'
 import { inspecting } from './club/walk'
+import { beatClock } from './club/rhythm'
 import { updateCamera } from './animations/cameraAnimation'
 import { updateRaveLights } from './animations/raveLights'
 import { updateEffects } from './animations/effects'
@@ -26,12 +27,12 @@ export interface AnimationDependencies {
     terminal: Terminal
     oscilloscope: Oscilloscope
     composer: EffectComposer
-    renderPixelatedPass: Pick<RenderPixelatedPass, 'pixelSize' | 'setPixelSize'>
-    whiteOutPass: ShaderPass
+    renderPixelatedPass: { enabled: boolean }
+    afterimage: AfterimagePass
 }
 
 export function createAnimationLoop(deps: AnimationDependencies): () => void {
-    const { controls, camera, state, crtPass, terminal, oscilloscope, composer, renderPixelatedPass, whiteOutPass } = deps
+    const { controls, camera, state, crtPass, terminal, oscilloscope, composer, renderPixelatedPass, afterimage } = deps
 
     // Jumpscare lunge: rush in from off-screen left to right in the camera's face
     const LUNGE_TARGET = new THREE.Vector3(1, 1, 2)
@@ -49,11 +50,12 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
 
         const time = Date.now() * 0.001
 
+        state.beat = beatClock(state.track,time)
         updateCamera(camera, controls, state, deps.walk)
         updateScene(state, time)
         updateRaveLights(state, time)
         deps.updateRoom(time)
-        updateEffects(crtPass, whiteOutPass, renderPixelatedPass, state)
+        updateEffects(crtPass, afterimage, renderPixelatedPass, state)
 
         // Pulsate enter button opacity (0.6 to 1.0) - only when not glitching
         if (state.isIntro && state.doorEnterMesh && !state.introGlitchStartTime) {
@@ -302,17 +304,15 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
             }
         }
 
-        // Camera Rumble (140 BPM)
+        // Camera rumble
         let shakeX = 0
         let shakeY = 0
         let shakeZ = 0
 
-        const rumble = state.isAudioPlaying && !state.isEmergencyStopped && !state.softLights && !inspecting(state)
+        const rumble = state.isAudioPlaying && !state.isEmergencyStopped && !state.softLights && !inspecting(state) && !afterimage.enabled
         if (rumble) {
-            // 140 BPM = 2.333 beats per second
-            const beatFreq = 140 / 60
             // Sawtooth wave 0->1 for beat timing
-            const beat = (time * beatFreq) % 1
+            const beat = state.beat % 1
 
             // Sharp decay envelope (starts at 1, drops fast) creates the "kick" rhythmic feel
             const envelope = Math.pow(1 - beat, 4)

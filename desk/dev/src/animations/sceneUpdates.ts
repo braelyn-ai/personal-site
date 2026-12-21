@@ -1,7 +1,5 @@
 import type { AppState } from '../types'
 
-const BOUNCING_LIGHT_INTENSITY = 50
-
 export function updateScene(state: AppState, time: number): void {
     // Check if in backrooms (used to disable animations)
     const isInBackrooms = state.backroomsPivot && state.backroomsPivot.visible
@@ -11,21 +9,6 @@ export function updateScene(state: AppState, time: number): void {
         const rawTriangle = (2 / Math.PI) * Math.asin(Math.sin(time * 0.7))
         const clamped = Math.max(-1, Math.min(1, rawTriangle * 1.02))
         state.armSegments.arm.rotation.x = clamped * 0.1
-    }
-
-    // Show/hide lights based on active show
-    const showRaveLights = state.currentLightShow !== 'lightShow3' && !state.isEmergencyStopped
-    // Lights are switched off by intensity, never visibility: changing which lights are
-    // visible changes the light count compiled into every shader and freezes the page.
-    // updateRaveLights() sets the real intensities afterwards while the show is running.
-    state.raveLights.forEach(item => {
-        if (!showRaveLights) item.light.intensity = 0
-        // Skip shadow-map renders for spotlights that are switched off
-        if (item.light.castShadow && item.light.shadow) item.light.shadow.autoUpdate = showRaveLights
-    })
-    if (state.bouncingLight) {
-        const showBouncing = state.currentLightShow === 'lightShow3' && !state.isEmergencyStopped && !state.softLights
-        state.bouncingLight.intensity = showBouncing ? BOUNCING_LIGHT_INTENSITY : 0
     }
 
     // Emergency Text Flashing

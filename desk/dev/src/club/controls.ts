@@ -7,7 +7,7 @@ import type { Terminal } from '../meshes/Terminal'
 const icon = (path: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
 
-export function mountControls(state: AppState, walk: Walk, terminal: Terminal, close: () => void, mute: (off: boolean) => void) {
+export function mountControls(state: AppState, walk: Walk, terminal: Terminal, close: () => void) {
     const mobile = isMobileDevice()
     const root = document.createElement('nav')
     root.className = 'walk'
@@ -19,16 +19,15 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
       <div class="controls">
         <button class="home" aria-label="Return to desk">${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}desk</button>
         <button class="floor" aria-label="Walk to the dance floor">${icon('M2 5h5v5h5v5h5v5h5M14 4l6 6m-5 0h5V5')}club</button>
-        <button class="lights" aria-label="Reduce flashing lights"></button>
-        <button class="audio" aria-label="Mute sound"></button>
+        <button class="podium" aria-label="Step onto the dance podium">${icon('M2 19h6v-5h6V9h8 M5 10V3m-3 3 3-3 3 3')}podium</button>
       </div>
       <div class="shell-keys" aria-label="Terminal keys"></div>
-      <span class="rotate-hint">drag to turn</span>
-      <button class="back" aria-label="Leave close-up">${icon('M20 12H4m7-7-7 7 7 7')}back</button>`
+      <span class="rotate-hint">drag to turn</span>`
     document.body.appendChild(root)
     const button = (name: string) => root.querySelector<HTMLButtonElement>('.' + name)!
-    const back = button('back'), home = button('home'), floor = button('floor'), audio = button('audio')
+    const home = button('home'), floor = button('floor'), podium = button('podium')
     const instructions = root.querySelector<HTMLElement>('.instructions')!
+    const entryHint = instructions.textContent
     const controls = root.querySelector<HTMLElement>('.controls')!
     const rotateHint = root.querySelector<HTMLElement>('.rotate-hint')!
     const shell = root.querySelector<HTMLElement>('.shell-keys')!
@@ -50,36 +49,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     }
     const stick = root.querySelector<HTMLElement>('.stick')!
     const thumb = stick.querySelector('i')!
-    let muted = false
-    const speaker = 'M3 9h4l5-4v14l-5-4H3z'
-    function soundIcon() {
-        audio.innerHTML = icon(speaker + (muted ? 'M16 9l6 6m0-6-6 6' : 'M16 8q4 4 0 8m3-11q7 7 0 14'))
-        audio.setAttribute('aria-label', muted ? 'Enable sound' : 'Mute sound')
-        audio.title = muted ? 'Enable sound' : 'Mute sound'
-    }
-    soundIcon()
-    audio.onclick = () => {
-        muted = !muted
-        mute(muted)
-        soundIcon()
-    }
-    const lights = button('lights')
-    function lightIcon() {
-        lights.title = state.softLights ? 'Enable flashing lights' : 'Reduce flashing lights'
-        lights.setAttribute('aria-pressed', String(state.softLights))
-        lights.innerHTML = icon('M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2' +
-            (state.softLights ? 'M3 3l18 18' : ''))
-    }
-    lightIcon()
-    lights.onclick = () => {
-        state.softLights = !state.softLights
-        lightIcon()
-    }
-    walk.motion.addEventListener('change', e => {
-        state.softLights = e.matches
-        lightIcon()
-    })
-    back.onclick = close
+    walk.motion.addEventListener('change', e => { state.softLights = e.matches })
+    podium.onclick = () => walk.toPodium()
     function reset() {
         const far = walk.downstairs || walk.position.distanceToSquared({ x: 1, y: 8 }) > 300
         if (far && !walk.motion.matches) {
@@ -102,6 +73,11 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     // in so it exits the close-up without sending an extra byte to the PTY.
     window.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || e.isComposing || state.isIntro || !state.isCameraLocked) return
+        if (state.pixelationAnimationStartTime) {
+            e.preventDefault()
+            close()
+            return
+        }
         if (!inspecting(state) && walk.atDesk) return
         e.preventDefault()
         e.stopPropagation()
@@ -132,35 +108,40 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     let previous = ''
     return () => {
         const focus = inspecting(state)
-        const mode = !state.isCameraLocked ? 'off' : state.isIntro ? 'intro' :
+        const mode = !state.isCameraLocked || state.pixelationAnimationStartTime ? 'off' : state.isIntro ? 'intro' :
             state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar ? 'model' :
             focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' :
-            walk.touring || walk.downstairs ? 'club' : 'explore'
+            walk.touring ? 'tour' : walk.onPodium ? 'podium' : walk.onFloor ? 'club' : walk.downstairs ? 'stairs' : 'explore'
         if (mode === previous) return
         previous = mode
         root.hidden = mode === 'off'
-        back.hidden = !focus
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
         rotateHint.hidden = mode !== 'model'
         controls.hidden = focus
-        instructions.hidden = mode !== 'desk' || !state.clubReady
+        const dance = mode === 'podium' && !walk.motion.matches
+        instructions.hidden = !state.clubReady || (mode !== 'desk' && !dance)
+        instructions.textContent = dance ? (mobile ? 'tap to raise your hands' : 'click or press space to raise your hands') : entryHint
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady
         home.hidden = walk.atDesk
-        floor.hidden = state.isIntro || mode === 'club' || !state.clubReady
+        floor.hidden = (mode !== 'desk' && mode !== 'explore') || !state.clubReady
+        podium.hidden = mode !== 'club' || !walk.onFloor
     }
 }
 
 // One gesture owns the view. A second thumb can use the stick simultaneously.
 // Keep actual taps as native clicks to allow new tabs and the iOS keyboard.
 export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState, terminal: Terminal,
-    tap: (x: number, y: number) => void, hover: (x: number, y: number) => void) {
+    tap: (x: number, y: number) => void, hover: (x: number, y: number) => void, close: () => void) {
     let drag: { id: number, x: number, y: number } | null = null
+    let startX = 0, startY = 0
     let moved = false
     let pending = false
     let mx = 0, my = 0
     canvas.onpointerdown = e => {
         if (drag || e.button !== 0) return
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY }
+        startX = e.clientX
+        startY = e.clientY
         moved = false
         canvas.setPointerCapture(e.pointerId)
     }
@@ -186,6 +167,15 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
             })
             pending = true
         }
+    }
+    // Pull down to leave a close-up. The terminal scrolls everywhere except
+    // for a pull that starts along the very top of the glass.
+    canvas.onpointerup = e => {
+        if (e.pointerId !== drag?.id || !moved || !inspecting(state)) return
+        const rect = canvas.getBoundingClientRect()
+        if (state.isFocusingOnScreen && startY - rect.top > Math.max(44, rect.height * .15)) return
+        const dy = e.clientY - startY
+        if (dy > Math.min(85, rect.height * .28) && dy > Math.abs(e.clientX - startX) * 1.6) close()
     }
     canvas.onlostpointercapture = e => {
         if (e.pointerId === drag?.id) {

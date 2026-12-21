@@ -8,5 +8,7 @@ export const state: AppState = {
     softLights: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     showOverrideUntil: 0,
     clubReady: false,
+    beat: 0,
+    dance: 0,
     clubLinks: [],
 }

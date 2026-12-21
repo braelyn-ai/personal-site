@@ -1,8 +1,8 @@
 import { GifReader } from 'omggif'
 import * as THREE from 'three'
 
-// k2.gif contains full-size frames with "keep" disposal. Its decoder travels
-// with the effect so it still works with a blocked CDN or a local preview.
+// k2.gif contains full-size frames with "keep" disposal. It is fetched on
+// the first visit to the effect, using the same origin as the site.
 export function decodeGIF(data: Uint8Array) {
     const gif = new GifReader(data)
     const frames: { until: number, texture: THREE.DataTexture }[] = []

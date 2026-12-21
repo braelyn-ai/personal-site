@@ -9,7 +9,6 @@ import { loadRoboticArm } from '../../../src/objects/RoboticArm'
 import { loadBarrier } from '../../../src/objects/Barrier'
 import { loadWall } from './Wall'
 import { loadFloor } from './Floor'
-import { loadSpeaker } from '../../../src/objects/Speaker'
 import { loadCar } from './Car'
 import { loadBike } from './Bike'
 import { loadCessna } from './Cessna'
@@ -36,7 +35,6 @@ export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state:
         loadBarrier(loader, scene, state),
         loadWall(loader, scene, state),
         loadFloor(loader, scene, state),
-        loadSpeaker(loader, scene, state),
         loadCar(loader, scene, state),
         loadBike(loader, scene, state),
         loadCessna(loader, scene, state),

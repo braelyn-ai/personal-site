@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { AppState } from '../types'
-import { deskView, eyeHeight, move, routeToFloor } from './path'
+import { deskView, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium } from './path'
 
 export function inspecting(s: AppState) {
     return s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
@@ -15,6 +15,7 @@ export function clearFocus(s: AppState) {
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
 const clamp = THREE.MathUtils.clamp
 const stage = new THREE.Vector2(0, 100)
+const shortest = (angle: number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // The walk pose lives separately from the animated inspection camera. Closing
 // the notebook or terminal restores the spot the reader was standing in.
@@ -31,9 +32,12 @@ export class Walk {
     cut = false
     atDesk = true
     touring = false
+    private returningToPodium = false
     private path: THREE.Vector2[] = []
     private lookAhead = new THREE.Vector2()
     private reveal = 0
+    private pan?: { start: number, pitch: number, angle: number, duration: number, time: number, step?: THREE.Vector2 }
+    private accent = -Infinity
     private startYaw = 0
     private startPitch = 0
     private phase = 0
@@ -44,7 +48,12 @@ export class Walk {
     constructor(private state: AppState) {
         this.home()
         window.addEventListener('keydown', e => {
-            if (!keys.has(e.code) || !this.enabled || e.altKey || e.ctrlKey || e.metaKey) return
+            if (!this.enabled || e.altKey || e.ctrlKey || e.metaKey) return
+            if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement) && this.raiseHands()) {
+                e.preventDefault()
+                return
+            }
+            if (!keys.has(e.code)) return
             e.preventDefault()
             this.pressed.add(e.code)
         })
@@ -54,15 +63,31 @@ export class Walk {
 
     get enabled() {
         return !this.state.isIntro && this.state.isCameraLocked && !this.state.isEmergencyStopped &&
-            !inspecting(this.state) && this.state.clubReady
+            !inspecting(this.state) && !this.state.pixelationAnimationStartTime && this.state.clubReady
     }
 
     get downstairs() { return this.position.y >= 25 }
+    get onFloor() { return this.downstairs && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
+    get onPodium() { return this.onFloor && podiumHeight(this.position.x, this.position.y) === 5 }
+
+    raiseHands() {
+        if (!this.enabled || !this.onPodium || this.motion.matches || this.touring) return false
+        this.accent = performance.now()
+        return true
+    }
+
+    get handsUp() {
+        const t = performance.now() - this.accent
+        return THREE.MathUtils.smoothstep(t,0,280)*(1-THREE.MathUtils.smoothstep(t,950,1560))
+    }
 
     home(cut = false) {
         this.cut = cut
         this.stop()
         this.touring = false
+        this.pan = undefined
+        this.state.dance = 0
+        this.accent = -Infinity
         this.atDesk = true
         const view = deskView(innerWidth / innerHeight)
         this.position.set(view.x, view.z)
@@ -93,8 +118,42 @@ export class Walk {
         this.startYaw = this.yaw
         this.startPitch = this.pitch
         this.atDesk = false
+        this.returningToPodium = false
+        this.pan = undefined
         this.path = routeToFloor(this.position.x, this.position.y)
         this.touring = true
+    }
+
+    toPodium() {
+        if (!this.enabled || !this.onFloor || this.onPodium) return
+        this.stop()
+        this.reveal = 0
+        this.atDesk = false
+        if (this.motion.matches) {
+            this.position.set(0, 31)
+            this.yaw = Math.PI
+            this.pitch = -.12
+            this.cut = true
+            this.touring = false
+            return
+        }
+        this.path = routeToPodium(this.position.x, this.position.y)
+        this.returningToPodium = this.touring = true
+        this.pan = undefined
+        const first = this.path.find(end => end.distanceTo(this.position)>1)
+        if (first && (this.path.length>1 || first.distanceTo(this.position)>15)) {
+            const heading = Math.atan2(first.x-this.position.x,this.position.y-first.y)
+            if (Math.abs(shortest(heading-this.yaw))>.42) this.turnTo(heading)
+        }
+    }
+
+    // Both ends of the trip can require a full half-turn. Ease the look
+    // direction independently of the speed through the crowd, including
+    // when the visitor starts almost on top of the last step.
+    private turnTo(heading: number, step?: THREE.Vector2) {
+        const angle = shortest(heading-this.yaw)
+        const duration = Math.max(.54,Math.abs(angle)*.44,step ? step.distanceTo(this.path[0])/12 : 0)
+        this.pan = { start:this.yaw, pitch:this.pitch, angle, duration, time:0, step }
     }
 
     update(dt: number, aspect: number) {
@@ -114,21 +173,36 @@ export class Walk {
             this.yaw = view.yaw
             this.pitch = view.pitch
         }
-        if (this.touring && this.reveal > 0) {
+        if (this.touring && this.returningToPodium && !this.pan && this.path.length===1 &&
+            this.path[0].distanceTo(this.position)<=15) {
+            this.turnTo(Math.PI,this.position.clone())
+        }
+        if (this.touring && this.pan) {
+            const pan = this.pan
+            pan.time += dt
+            const progress = THREE.MathUtils.smootherstep(pan.time,0,pan.duration)
+            this.yaw = pan.start + pan.angle*progress
+            this.pitch = THREE.MathUtils.lerp(pan.pitch,-.12,progress)
+            if (pan.step) this.position.lerpVectors(pan.step,this.path[0],THREE.MathUtils.smoothstep(pan.time,0,pan.duration))
+            if (progress === 1) {
+                this.pan = undefined
+                if (pan.step) this.touring = false
+            }
+        } else if (this.touring && this.reveal > 0) {
             // From the desk, take in the entire hall over the balcony first.
             // Allow time for the eye to settle before walking to the stairs.
             this.reveal -= dt
             const turn = THREE.MathUtils.smootherstep(2.35 - this.reveal, 0, 1.65)
             this.yaw = THREE.MathUtils.lerp(this.startYaw, -Math.PI, turn)
-            this.pitch = THREE.MathUtils.lerp(this.startPitch, -.055, turn)
+            this.pitch = THREE.MathUtils.lerp(this.startPitch, -.21, turn)
         } else if (this.touring) {
             this.delta.subVectors(this.path[0], this.position)
             const distance = this.delta.length()
             // Look ahead through the turns and line up with the stage on the final approach.
             const next = this.path[1] ?? stage
-            const look = this.path.length === 1 ? stage :
+            const look = this.path.length === 1 && !this.returningToPodium ? stage :
                 this.lookAhead.copy(this.path[0]).lerp(next, .55 * (1 - THREE.MathUtils.smoothstep(distance, 0, 12)))
-            const stairs = this.path.length === 3
+            const stairs = !this.returningToPodium && this.path.length === 3
             let heading = Math.atan2(look.x - this.position.x, this.position.y - look.y)
             if (stairs) {
                 // Look across the balustrade while descending. On narrow
@@ -136,19 +210,19 @@ export class Walk {
                 const stageYaw = Math.atan2(stage.x - this.position.x, this.position.y - stage.y)
                 const difference = stageYaw - heading
                 const weight = THREE.MathUtils.smoothstep(distance, 4, 17) * (aspect < 1 ? .86 : .55)
-                heading += Math.atan2(Math.sin(difference), Math.cos(difference)) * weight
+                heading += shortest(difference) * weight
             }
             const angle = heading - this.yaw
             const ease = 1 - Math.exp(-dt * 4.2)
-            this.yaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * ease
-            const pitch = stairs ? -.09 - .25 * THREE.MathUtils.smoothstep(distance, 3, 25) : this.path.length === 1 ? .085 : -.08
+            this.yaw += shortest(angle) * ease
+            const pitch = this.returningToPodium ? -.12 : stairs ? -.09 - .25 * THREE.MathUtils.smoothstep(distance, 3, 25) : this.path.length === 1 ? .04 : -.08
             this.pitch += (pitch - this.pitch) * ease
             this.position.addScaledVector(this.delta, Math.min(1, dt * 17 / Math.max(.001, distance)))
             if (distance <= dt * 17) this.path.shift()
             if (!this.path.length) {
                 this.touring = false
                 this.yaw = Math.PI
-                this.pitch = .08
+                this.pitch = this.returningToPodium ? -.12 : .04
             }
         } else {
             this.yaw += turn * dt * 1.9
@@ -163,6 +237,18 @@ export class Walk {
         const { x, y: z } = this.position
         this.eye.set(x, eyeHeight(x, z) + this.stride, z)
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
+        // Settle into a two-step when standing on the podium. Turning is
+        // independent of the rhythm. Walking away returns full control.
+        const active = this.onPodium && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        const dance = this.state.dance = THREE.MathUtils.damp(this.state.dance, active ? 1 : 0, 5, dt)
+        if (dance > .001) {
+            const phase = this.state.beat * Math.PI
+            const sway = .62 * Math.sin(phase - .29) * dance
+            this.eye.x += sway * Math.cos(this.yaw)
+            this.eye.z += sway * Math.sin(this.yaw)
+            this.eye.y -= (.36 + .33 * Math.cos(phase * 2) - this.handsUp*.22) * dance
+            this.direction.y += Math.sin(phase * 2 - .35) * dance * .018
+        }
         this.target.copy(this.eye).addScaledVector(this.direction, 9)
         return view.fov
     }

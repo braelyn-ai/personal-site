@@ -17,8 +17,6 @@ void main(){
     vec3 n = normalize(face);
     vec3 v = normalize(cameraPosition-world);
     vec3 p = vec3(abs(world.x),world.y,world.z);
-    float distanceToEye = length(world-cameraPosition);
-    float fog = 1.-exp(-.000092*distanceToEye*distanceToEye);
     float mainHall = smoothstep(13.,52.,p.z);
     float r = p.x;
     float bay = abs(mod(p.z-36.,24.)-12.);
@@ -27,7 +25,7 @@ void main(){
     float stain = hash(uv*.54)*.35 + hash(uv*1.6)*.25 + hash(uv*6.)*.14 + grit*.26;
     float edge = pow(1.-clamp(dot(n,v),0.,1.),3.);
     vec3 c = paint;
-    vec3 haze = mix(vec3(.005,.006,.014), vec3(.009,.009,.019)+cue*.015,mainHall);
+    vec3 shafts = p.z>25. && p.y<13. ? lightAt(world,n) : vec3(0.);
     if(finish <= 2){
         vec3 base = paint * (.53+stain*.84);
         vec3 sky = cold * (.043 + .18*max(0.,n.y) + .09*max(0.,n.z));
@@ -35,21 +33,22 @@ void main(){
         float side = smoothstep(12.,50.,r);
         sky += cold*side*.46*falloff(vec2(bay-11.,p.y-9.),12.);
         vec3 lamps = sodium*1.32*falloff(vec2(r-37.,p.z-8.),7.);
-        lamps += red*2.7*falloff(vec2(r-31.,bay),5.)*band(p.y,-16.,13.)*mainHall;
-        lamps += sodium*1.95*falloff(vec2(r-41.,abs(mod(p.z-44.,24.)-12.)),4.)*band(p.y,-11.,13.)*mainHall;
-        lamps += sodium*1.6*band(p.z,24.,5.)*band(p.y,-12.,6.);
+        lamps += red*1.35*falloff(vec2(r-31.,bay),5.)*band(p.y,-16.,13.)*mainHall;
+        lamps += sodium*.96*falloff(vec2(r-41.,abs(mod(p.z-44.,24.)-12.)),4.)*band(p.y,-11.,13.)*mainHall;
+        lamps += sodium*1.3*band(p.z,24.,5.)*band(p.y,-12.,6.);
         lamps += red*1.75*band(p.z,-25.,5.)*band(r,31.,9.);
-        float wheel = length(vec2(world.x,p.y+1.));
-        lamps += red*2.3*band(p.z,112.,5.)*band(wheel,14.8,5.);
         float stage = smoothstep(57.,101.,p.z);
-        vec3 wash = cue*(.10+.42*stage)*(.28+.7*max(0.,n.y)+.4*max(0.,-n.z));
-        wash += (vec3(.23,.092,.032)+cue*.12)*stage*band(p.y,-14.,4.);
+        vec3 wash = cue*(.08+.31*stage)*(.28+.7*max(0.,n.y)+.4*max(0.,-n.z));
+        wash += (vec3(.17,.067,.028)+cue*.07)*stage*band(p.y,-14.,4.);
+        // At the rear, the high balcony cuts out most of the skylight.
+        sky *= 1.-.53*mainHall;
+        lamps += red*.8*band(p.z,35.,3.)*band(p.y,-22.,2.);
         vec3 key = normalize(vec3(-.35,.8,-.4));
         float diffuse = .48 + .52 * dot(n,key);
         float spec = pow(max(dot(n,normalize(v+key)),0.),18.);
-        c = base*(sky+lamps*diffuse+wash*mainHall);
+        c = base*(sky+lamps*diffuse+wash*mainHall+3.1*shafts);
         if(finish == 0){
-            c += (.003+.12*spec+.025*edge)*(.3+stain)*(.49*cold+cue*mainHall);
+            c += (.002+.069*spec+.022*edge)*(.3+stain)*(.49*cold+cue*mainHall);
             // Turntable grooves and the rotating cue sticker on each label.
             if (p.z>97. && p.z<103. && abs(p.y+15.)<.08 && n.y>.93) {
                 vec2 platter = vec2(p.x-6.6,p.z-100.);
@@ -83,40 +82,22 @@ void main(){
             float wet = smoothstep(.29,.64,stain*.45+.32*hash(uv*.38)+.23*streak);
             vec2 ripple = vec2(streak-.5,grit-.5)*mix(.09,.023,wet);
             vec3 reflected = reflect(-v, normalize(vec3(ripple.x,1.,ripple.y)));
-            vec2 mirror = world.xy + reflected.xy * (112.-p.z)/max(.04,reflected.z);
-            float halo = length(mirror+vec2(0.,1.));
-            float glow = band(halo,14.8,2.4-wet*1.6)*smoothstep(.12,.6,reflected.z);
-            vec3 reflection = red * glow * .89;
-            reflection += (cue+.13*cold)*band(abs(mirror.x),22.,3.)*band(mirror.y,4.,19.)*.7;
-
-            // Intersect the reflected ray with the pillar strips, fluorescents
-            // and moving heads. The reflections follow the eye on both stairs.
+            vec3 reflection = vec3(0.);
             vec2 slope = reflected.xz / max(.05,reflected.y);
             vec2 bars = uv+slope*10.5;
-            vec2 ceiling = uv+slope*40.3;
             vec2 neon = uv+slope*15.5;
             float strip = band(abs(bars.x),31.1,.88)*band(abs(mod(bars.y+12.,24.)-12.),0.,3.4);
-            reflection += red*(1.46*strip+.16*band(r,31.,2.))*mainHall;
-            reflection += sodium*band(abs(neon.x),41.,3.6)*band(abs(mod(neon.y+4.,24.)-12.),0.,.9);
-            vec2 lamp = abs(mod(ceiling-vec2(-6.,37.),vec2(12.,24.))-vec2(6.,12.));
-            reflection += cue*.76*falloff(lamp,1.14)*(1.-smoothstep(24.,30.,abs(ceiling.x)))
-                *smoothstep(35.,49.,ceiling.y)*(1.-smoothstep(99.,107.,ceiling.y));
-
-            // The same swing and pan as the visible shafts in volume.frag.
-            float spots = 0.;
-            for(int i=0;i<3;i++){
-                float row = float(i);
-                float pan = cos(time*.44+row*.88);
-                float gap = max(.001,12.-40.3*(.23+.085*pan));
-                float sx = world.x-13.702*sin(time*.59+row*2.35);
-                float delta = sx-clamp(floor(sx/gap+.5),-2.,2.)*gap;
-                vec2 pool = vec2(delta,p.z-49.-row*24.-40.3*(.31*pan-.18));
-                spots += 1.-smoothstep(.0,12.,dot(pool,pool));
+            reflection += red*(1.07*strip+.1*band(r,31.,2.))*mainHall;
+            reflection += sodium*.39*band(abs(neon.x),41.,3.6)*band(abs(mod(neon.y+4.,24.)-12.),0.,.9);
+            for(int i=0;i<4;i++){
+                vec3 toLens=source[i].xyz-world;
+                float alignment=max(dot(reflected,normalize(toLens)),0.);
+                float shine=pow(alignment,75.+320.*wet);
+                reflection+=radiance[i]*shine*(.19+.57*wet);
             }
-            c *= .115;
-            c += (reflection+.016*cold)*(.1+.98*wet)*(.18+edge*1.64);
-            c += cue*.15*spots*(.33+.67*wet);
-            c += cue*.026*falloff(vec2(r-13.-8.*sin(time),p.z-68.),9.);
+            c *= .098;
+            c += (reflection+.008*cold)*(.13+.83*wet)*(.18+edge*1.14);
+            c += shafts*(.36+.44*wet);
             // Scuffed lane tape around the columns and along the stage lip.
             float line = 1.-smoothstep(.07,.17,abs(r-28.75));
             line *= step(1.,mod(p.z,5.));
@@ -127,23 +108,43 @@ void main(){
             c *= 1.-.74*band(p.z,96.,1.8);
             c *= 1.-.46*band(p.z,23.,2.2);
         }
-        c = mix(c,haze,fog);
     } else if(finish == 3) {
         float pane = hash(floor(uv/vec2(2.,2.5))*13.);
         float gradient = smoothstep(-3.,25.,p.y);
         c *= (.095+.73*gradient)*(.15+pane*.88)*(.54+stain)*vec3(.58,.68,1.);
-        c = mix(c,haze,.56*fog);
+        c *= .75-.38*mainHall;
+    } else if (finish == 8) {
+        // Pearlescent waveguides and purple cabinets. Shading follows the
+        // folds of the flare, leaving the inside of the throat in shadow.
+        float uplight = .24+.96*max(0.,dot(n,normalize(vec3(.41,-.88,-.49))));
+        float lip = 1.-smoothstep(96.,102.,p.z);
+        float high = smoothstep(-16.,2.,p.y);
+        vec3 fill = vec3(.66,.79,1.)*(.46+.47*high) + cue*.36;
+        vec3 toe = vec3(.31,.17,.52)*(.49+.94*band(p.y,-17.,7.));
+        float returnLight=.27*max(0.,dot(n,normalize(vec3(-.25,.78,-.6))));
+        float fleck=smoothstep(.57,.84,grit)*.14;
+        c *= (.73+.47*stain+fleck)*(lip*lip*uplight*fill + toe*.38 + shafts*3.+returnLight*lip);
+        c += (.003+.042*edge)*lip*(vec3(.37,.4,.7)+cue);
+        float ridge=pow(max(0.,dot(n,normalize(v+vec3(.33,-.77,-.32)))),23.);
+        c+=ridge*lip*(paint+.016)*vec3(.52,.46,.51);
+        if (p.y < -12.8 && p.z>97.) {
+            vec2 dots = fract(uv*5.);
+            c *= .43+.57*smoothstep(.22,.38,length(dots-.5));
+        }
     } else {
-        if(finish == 4) c *= p.z>95. ? .62 : 3.2;
-        if(finish == 5) c *= (p.z>110. ? 5. : 2.) + .62*kick;
-        if(finish == 6) c = cue*(4.+4.8*kick) + red*.18;
+        if(finish == 4) c *= p.z>95. ? .41 : (p.z>26. ? 1.48 : 2.45);
+        if(finish == 5) c *= .79 + .18*kick;
+        if(finish == 6) {
+            for(int i=0;i<4;i++){
+                if (distance(world,source[i].xyz)<1.17) c = radiance[i]*(3.2+8.*max(dot(n,v),0.));
+            }
+        }
         if(finish == 7) {
             if(p.x<2.9 && p.x>2.6 && p.y> -15.5){
                 float meter = .48 + .42*kick + .08*sin(7.*time+world.x);
                 c *= .035 + 1.65*step((p.z-98.)/4.5,meter);
-            } else c *= .13+.95*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
+            } else c *= .06+.61*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
         }
-        c *= 1.-.56*fog;
     }
     gl_FragColor = vec4(c,1.);
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
-import { Group, Line, Texture, Vector2 } from 'three'
-import { makeSignal } from '../dev/src/club/signal'
-import type { AppState } from '../dev/src/types'
+import { Quaternion, Texture, Vector2, Vector3 } from 'three'
+import { clubRig } from '../dev/src/club/rig'
+import { joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 
 const sheet = new Texture()
@@ -35,19 +35,26 @@ test('binding, page edges, heading and foot are inert and hit testing leaves UVs
     }
 })
 
-test('a reduced-motion visitor can switch the suspended trace without starting animation', () => {
-    const room = new Group()
-    const state = { currentLightShow: 'lightShow2', softLights: true } as AppState
-    const update = makeSignal(room, state)
-    const trace = (room.children[0] as Line).geometry.getAttribute('position')
-    update(0, 0)
-    expect(trace.getX(0)).toBeCloseTo(-12.5)
-    state.currentLightShow = 'lightShow3'
-    update(0, 0)
-    expect(trace.getX(0)).toBeCloseTo(0)
-    state.currentLightShow = 'lightShow1'
-    update(0, 0)
-    expect(trace.getX(0)).toBeCloseTo(8)
+test('all four beams leave their actual moving lenses, including between cues', () => {
+    const rig = clubRig()
+    expect(rig.heads).toHaveLength(4)
+    for (const show of ['lightShow1','lightShow2','lightShow3'] as const) {
+        for (const t of [0,1.3,1.32,31.7,210]) {
+            rig.update(t,.64,show,t === 0 ? 0 : .016)
+            for (const { barrel, aim, source } of rig.heads) {
+                const axis = new Vector3(0,-1,0).applyQuaternion(barrel.getWorldQuaternion(new Quaternion()))
+                expect(axis.distanceTo(aim)).toBeLessThan(.00001)
+                const lens = barrel.localToWorld(new Vector3(0,-1.73,0))
+                expect(lens.distanceTo(new Vector3(source.x,source.y,source.z))).toBeLessThan(.00001)
+                expect(source.w).toBeGreaterThan(0)
+                expect(aim.y).toBeLessThan(0)
+            }
+        }
+    }
+    rig.update(0,0,'lightShow2',0)
+    const still = rig.heads.map(head => head.aim.clone())
+    rig.update(0,0,'lightShow2',0)
+    rig.heads.forEach((head,i) => expect(head.aim.distanceTo(still[i])).toBeLessThan(.00001))
 })
 
 async function glb(name: string) {
@@ -70,13 +77,38 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
     expect(scope.meshes[screen.mesh].primitives[0].attributes.TEXCOORD_0).toBeDefined()
     const hall = await glb('hall')
     expect(hall.nodes.some(n => n.name.startsWith('Booth'))).toBeTrue()
+    expect(hall.nodes.some(n => n.name.startsWith('Podium'))).toBeTrue()
+    expect(hall.nodes.filter(n => n.name.endsWith(' Lens')).map(n => n.name).sort()).toEqual(
+        ['Head0 Lens','Head1 Lens','Head2 Lens','Head3 Lens'])
+    expect(hall.nodes.filter(n => n.name.startsWith('Yoke'))).toHaveLength(4)
+    expect(hall.nodes.filter(n => n.name.endsWith(' Horn'))).toHaveLength(2)
     expect(hall.materials.map(m => m.name).sort()).toEqual(
-        ['Amber', 'Floor', 'Iron', 'Pulse', 'Ruby', 'Signal', 'Stone', 'Window'])
+        ['Amber', 'Floor', 'Horn', 'Iron', 'Lens', 'Ruby', 'Signal', 'Stone', 'Window'])
     for (const mesh of hall.meshes) expect(mesh.primitives[0].attributes.COLOR_0).toBeDefined()
 })
 
+test('each dancer has two detail levels rigged for the same pose texture', async () => {
+    const asset = await glb('crowd')
+    for (const skin of asset.skins) {
+        expect(skin.joints.map(i => asset.nodes[i].name.replaceAll('.','')).sort()).toEqual([...joints].sort())
+    }
+    for (let i=0; i<8; i++) {
+        const counts = ['Dancer','Distant'].map(prefix => {
+            const node = asset.nodes.find(n => n.name === prefix+i)
+            const primitive = asset.meshes[node.mesh].primitives[0]
+            expect(node.skin).toBeDefined()
+            for (const name of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL']) {
+                expect(primitive.attributes[name]).toBeDefined()
+            }
+            return asset.accessors[primitive.indices].count
+        })
+        expect(counts[1]).toBeLessThan(counts[0]*.4)
+    }
+    expect(asset.nodes.find(n => n.name === 'Headphones')?.skin).toBeDefined()
+})
+
 test('local derivatives contain actual Meshopt glTF data and require no Draco decoder', async () => {
-    for (const file of ['monitor', 'wall', 'bike', 'car', 'bagel', 'plane', 'scope', 'hall']) {
+    for (const file of ['monitor', 'wall', 'bike', 'car', 'bagel', 'plane', 'scope', 'hall','crowd']) {
         const asset = await glb(file)
         expect(asset.extensionsRequired).toContain('EXT_meshopt_compression')
         expect(asset.extensionsRequired).not.toContain('KHR_draco_mesh_compression')
@@ -111,7 +143,7 @@ test('mobile props stay within their texture budget and retain renderable geomet
     expect(pixels).toBeLessThan(10 * 1024 * 1024)
 })
 
-test('the hidden burn effect loops the original ten frames locally', async () => {
+test('the pattern inside the CRT loops the original ten frames locally', async () => {
     const { decodeGIF } = await import('../dev/src/utils/gifLoader')
     const file = Bun.file(new URL('../public/k2.gif', import.meta.url))
     const frame = decodeGIF(new Uint8Array(await file.arrayBuffer()))

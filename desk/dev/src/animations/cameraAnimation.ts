@@ -11,7 +11,7 @@ const station = (eye: THREE.Vector3, center: THREE.Vector3, width: number, heigh
 
 // Aim normal to the convex tube, and down the turned page. The short tilt
 // above the page establishes its up direction without a roll discontinuity.
-const screen = station(new V(-3.76, 2.76, 1.48), new V(-4.39, 2.59, -.43), 2.32, 1.85)
+export const screen = station(new V(-3.76, 2.76, 1.48), new V(-4.39, 2.59, -.43), 2.32, 1.85)
 const notebook = station(new V(2.89, 2.63, 1.97), new V(2.98, .23, 1.64), 1.97, 2.69)
 const booth = station(new V(0, -4.5, 94.2), new V(0, -15.7, 100.3), 24, 13.4)
 const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)

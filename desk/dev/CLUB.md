@@ -1,6 +1,6 @@
 # The desk and the club
 
-The steel door still opens onto Braelyn’s desk. Turn around and the muffled music has a source. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to the decks. The suspended scope mirrors the one on the desk. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
+The steel door still opens onto Braelyn’s desk. Turn around and the muffled music has a source. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to a packed dance floor between two [Funktion-One Dance Stacks](https://funktion-one.com/ranges/dance-stack/). Four moving heads sweep through the haze. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
 
 ## Run locally
 
@@ -24,12 +24,14 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 ## Explore
 
-- Click or tap **enter**, or press Enter. The speaker and sun buttons control sound and flashing from the entrance onward. Reduced motion starts with steady lights and skips animated travel to the floor.
+- Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and gives the hidden sequence a shorter, stationary version.
 - Drag or swipe to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
-- **club** turns toward the hall and walks downstairs. Move or drag to take over. **desk** returns home. **back** or Escape leaves a close-up and restores the previous view.
+- **club** turns toward the hall and walks downstairs. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
+- Take the steps by the rear shutters or select **podium** from the floor. Stand still on top to dance. Tap, click or press Space to raise both hands. Walk off to stop.
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
 - Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
+- The powder by the keyboard leads through the monitor. Tap anywhere or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
 ## Edit the room
@@ -38,19 +40,22 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 | File | Responsibility |
 | --- | --- |
-| `scripts/club/hall.py` | Architecture, fixtures, speaker arrays, turntables and mixer, with baked contact shadows in vertex colours |
-| `dev/src/club/hall.ts`, `surface.frag`, `signal.ts` | Materials, reflected lights, audio spectrum and phosphor traces |
+| `scripts/club/hall.py` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
+| `scripts/club/crowd.py` | Eight rigged figures, their distance models and the DJ’s headphones |
+| `dev/src/club/hall.ts`, `rig.ts`, `surface.frag` | Room materials, gimbals, mirror reflections and mixer meters |
+| `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
+| `dev/src/animations/afterimage.ts`, `particles.ts`, `tunnel.ts` | Surface sampling, the original striped GIF, a passage through the CRT and particle choreography |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
 | `dev/src/club/controls.ts`, `dev/src/interaction.ts` | Touch input, object picking and CRT distortion correction |
 | `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
 | `dev/src/meshes/Terminal.ts`, `dev/src/terminalSession.ts` | Canvas layers on the glass, keyboard, viewport fit and WebSocket PTY |
-| `dev/src/sound.ts` | Streamed spatial music, filter, reverb, analyser, effects and master volume |
+| `dev/src/sound.ts`, `dev/src/club/rhythm.ts` | Streamed spatial music, filter, reverb, analyser, delays and the shared 128 BPM clock |
 | `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, shafts, bloom, CRT and reading mode |
 
-The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9 and the dance floor at Y = −27. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
+The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
 
-To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall and intermediate exports.
+To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall, the dancer lineup and the intermediate exports.
 
 ```sh
 bash scripts/club/build.sh public

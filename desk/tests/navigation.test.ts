@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { Vector2 } from 'three'
-import { deskView, eyeHeight, move, routeToFloor, walkable } from '../dev/src/club/path'
+import { deskView, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium, walkable } from '../dev/src/club/path'
 import { terminalBand, visibleArea } from '../dev/src/mobile'
 
 test('a stale WebKit viewport cannot strand the landscape keyboard below the screen', () => {
@@ -95,6 +95,44 @@ test('all guided route segments stay inside the walkable footprint', () => {
         }
     }
     expect(routes).toBeGreaterThan(400)
+})
+
+test('the podium is accessible up both sides and all five front steps', () => {
+    for (const sign of [-1,1]) {
+        expect(podiumHeight(sign*9,35)).toBe(5)
+        const p = new Vector2(sign*18,32)
+        for (let i=0; i<36; i++) {
+            const previous = eyeHeight(p.x,p.y)
+            move(p,-sign*.5,0)
+            expect(eyeHeight(p.x,p.y) - previous).toBeWithin(0,.44)
+        }
+        expect(eyeHeight(p.x,p.y)).toBe(-9)
+        move(p,0,-12)
+        expect(p.y).toBeGreaterThan(25.5)
+        move(p,0,20)
+        expect(eyeHeight(p.x,p.y)).toBe(-14)
+    }
+    for (let i=0; i<=5; i++) expect(podiumHeight(0,35+i*1.15)).toBeCloseTo(5-i)
+})
+
+test('the podium route clears pillars, stair rails and their boundaries', () => {
+    for (let x=-44.5; x<=44.5; x+=1.25) {
+        const cuts = [44.3,51.7,68.3,75.7,92.3]
+        for (let z=26; z<=95; z+=1) cuts.push(z)
+        for (const z of cuts) {
+            if (!walkable(x,z) || (z<39 && Math.abs(x)>=30)) continue
+            let p = new Vector2(x,z)
+            for (const end of routeToPodium(x,z)) {
+                const steps = Math.ceil(p.distanceTo(end)/.2)
+                for (let i=1; i<=steps; i++) {
+                    const q = p.clone().lerp(end,i/steps)
+                    if (!walkable(q.x,q.y)) throw Error(`Blocked en route from ${x},${z} at ${q.x},${q.y}`)
+                }
+                p = end
+            }
+            expect(p.toArray()).toEqual([0,31])
+        }
+    }
 })
 
 test('the terminal letterboxes only for very short landscape viewports', () => {

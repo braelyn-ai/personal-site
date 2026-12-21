@@ -2,7 +2,7 @@ import * as THREE from 'three'
 
 // One point cloud for the dust caught in the moving lights. Drift is analytic,
 // so its cost is independent of the frame interval and there is no CPU upload.
-export function dust(time: THREE.IUniform, cue: THREE.IUniform) {
+export function dust(uniforms: Record<string, THREE.IUniform>, beams: string) {
     const points = new Float32Array(3600 * 3)
     let seed = 2605
     function random() {
@@ -17,13 +17,12 @@ export function dust(time: THREE.IUniform, cue: THREE.IUniform) {
     const geometry = new THREE.BufferGeometry()
     geometry.setAttribute('position', new THREE.BufferAttribute(points, 3))
     const material = new THREE.ShaderMaterial({
-        uniforms: { time, cue },
+        uniforms,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
-        vertexShader: `
+        vertexShader: beams + `
             uniform float time;
-            uniform vec3 cue;
             varying vec3 tint;
             void main() {
                 float t = time*.25+position.x*5.;
@@ -32,16 +31,10 @@ export function dust(time: THREE.IUniform, cue: THREE.IUniform) {
                 float depth = -view.z;
                 gl_Position = projectionMatrix*view;
                 gl_PointSize = clamp(27./max(1.,depth),1.,4.);
-                float row = clamp(floor((p.z-37.)/24.+.5), 0., 2.);
-                float pan = cos(time*.44+row*.88);
-                float drop = max(0.,13.3-p.y);
-                float gap = max(.01,12.-drop*(.23+.085*pan));
-                float sx = p.x-drop*.34*sin(time*.59+row*2.35);
-                vec2 d = vec2(sx-gap*clamp(floor(sx/gap+.5),-2.,2.),p.z-49.-row*24.-drop*(.31*pan-.18));
-                float shaft = 1.-smoothstep(0., 3.2, length(d));
+                vec3 shaft = lightAt(p,vec3(0.,1.,0.));
                 float flicker = .45+.55*sin(t*4.);
                 float fade = smoothstep(2.,7.,depth)*(1.-smoothstep(24.,59.,depth));
-                tint = (cue*(.035+1.5*shaft)+vec3(.025,.025,.038))*fade*flicker*flicker;
+                tint = (2.7*shaft+vec3(.009,.009,.012))*fade*flicker*flicker;
             }
         `,
         fragmentShader: `

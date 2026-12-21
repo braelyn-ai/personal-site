@@ -8,7 +8,7 @@ interface Actions {
     enter: () => void
     openDoorLink: (link: Object3D) => void
     openPost: (row: number) => void
-    activate: (object: 'screen' | 'paper' | 'ipod' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat') => void
+    activate: (object: 'screen' | 'paper' | 'ipod' | 'powder' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat') => void
 }
 
 // Canvas text has no native tab stops. Expose the same actions to a keyboard
@@ -29,7 +29,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
     let posts = paper.blogPosts
     let updateDecks: (() => void) | undefined
     return () => {
-        const mode = !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
+        const mode = state.pixelationAnimationStartTime || !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
             state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
@@ -56,6 +56,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             if (state.bikePivot) add('Yamaha R1', () => actions.activate('bike'))
             if (state.carPivot) add('Mazda RX-7', () => actions.activate('car'))
             if (state.octocatPivot) add('GitHub', () => actions.activate('octocat'))
+            if (state.powerPilePivot) add('powder', () => actions.activate('powder'))
             if (state.bagelPivot) add('bagel ratings', () => actions.activate('bagel'))
         } else if (mode === 'posts') {
             paper.blogPosts.forEach((post, index) => add(post.title, () => actions.openPost(index)))

@@ -12,7 +12,11 @@ The original screen carries xterm and the ringbound page carries a blog canvas. 
 
 The C++ baker traces 96 directions per probe through a 112 × 48 × 64 voxel capture of the desk. It approximates reflectance with three material classes and computes four diffuse bounces for a static pose. Moving objects sample this field. The hall gets separate contact shading from the Blender export.
 
-The scene target uses half floats when supported and falls back to 8-bit colour. Depth drives contacts and haze. The volume pass uses 24 steps at one third width and height on desktop, 16 steps at one quarter on mobile. Fifteen moving beams share the light cue and audio kick with the stage. Bloom, highlight compression, scanlines and grain complete the frame. Close-ups lower the bloom and colour separation so text remains legible.
+The scene target uses half floats when supported and falls back to 8-bit colour. Depth drives contacts and haze. The volume pass uses 24 steps at one third width and height on desktop, 16 steps at one quarter on mobile. The resolve pass uses the nearest silhouettes to keep haze from leaking across their edges. Bloom, highlight compression, scanlines and grain complete the frame. Close-ups lower the bloom and colour separation so text remains legible.
+
+The four moving heads use the position and direction of each physical lens for both surface light and scattering. A 72 × 72 RGBA texture holds one shadow depth per head in each pixel. The browser projects simplified volumes along the same bones that pose the dancers. Test shadows from the stairs and the podium, and check a beam crossing someone’s hands from the floor. The record plays at 128 BPM and starts at beat 256.
+
+The hidden passage samples the desk geometry on first use. While the camera is fully inside the CRT, the main render stops. The pass reuses the dancer rig to draw the solo and its echoes. Check the transition back to the same camera pose, the music filter and the terminal after a full run and after skipping.
 
 The drawing buffer starts at up to about 2.1 megapixels. Sustained frame times above 36 ms lower the internal resolution in steps. Five consecutive fast sampling windows below 20 ms restore a step. Text views keep their own resolution budget. The task shadow refreshes at most once per 75 ms during normal motion when the desk is in view. The entrance hides the room until the hinge moves. A small offscreen draw prepares the desk before entry.
 
@@ -25,7 +29,7 @@ g++ -std=c++17 -O3 bake.cpp -o /tmp/desk-bake
 /tmp/desk-bake
 ```
 
-Check for four decreasing bounce energies. Rebuild without the capture flag. Hall-only changes use the [Blender export](../README.md#edit-the-room).
+Check for four decreasing bounce energies. Rebuild without the capture flag. Hall-only changes use the [Blender export](CLUB.md#edit-the-room).
 
 ## Checking a change
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { AppState } from './types'
+import { secondsPerBeat } from './club/rhythm'
 import { assetUrl } from '../../src/utils/assetUrl'
 
 // Put music, the entrance and the hidden effects on one master volume.
@@ -48,6 +49,25 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     convolver.connect(reverbGain)
     reverbGain.connect(sound.gain)
 
+    // Let a dotted eighth and a quarter note hang in the room as the
+    // image breaks up. Both taps come from the playing record. No extra
+    // samples, autoplay requests or changes to the playhead are needed.
+    const echo = listener.context.createGain()
+    echo.gain.value = 0
+    for (const fraction of [.75,1]) {
+        const delay = listener.context.createDelay(1)
+        delay.delayTime.value = fraction*secondsPerBeat
+        filter.connect(delay).connect(echo)
+    }
+    echo.connect(sound.gain)
+    state.afterimageMix = amount => {
+        const now = listener.context.currentTime
+        const dry = state.filterEngaged ? 540 : 2500
+        filter.frequency.value = dry * Math.pow(380/dry,amount)
+        reverbGain.gain.setTargetAtTime(.3+.59*amount,now,.095)
+        echo.gain.setTargetAtTime(.135*amount,now,.083)
+    }
+
     const audioLoader = new THREE.AudioLoader()
 
     // --- MUSIC ---
@@ -57,6 +77,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     // Stream the eight-minute track through the existing spatial graph. A
     // decoded stereo AudioBuffer would keep ~190 MB resident on a phone.
     const stream = new Audio()
+    state.track = stream
     stream.crossOrigin = 'anonymous'
     stream.preload = 'metadata'
     stream.loop = true
@@ -82,12 +103,10 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     fallbackMusic.loop = true
     fallbackMusic.preload = 'none'
     let usingFallback = false
-    let muted = false
 
     function unlockFallback(): void {
         if (!fallbackMusic.paused) return
         if (!fallbackMusic.src) fallbackMusic.src = stream.src
-        fallbackMusic.muted = muted
         fallbackMusic.play().catch((err: unknown) => console.warn('[audio] <audio> play() rejected:', err))
     }
 
@@ -122,7 +141,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
                     console.warn('[audio] Switching to the browser audio player')
                     usingFallback = true
                     stream.pause()
-                    fallbackMusic.muted = muted
+                    state.track = fallbackMusic
                     fallbackMusic.volume = 0.5
                     unlockFallback()
                 }
@@ -224,10 +243,5 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     })
     state.lampBuzzSound = lampBuzzSound
 
-    function mute(off: boolean) {
-        muted = off
-        listener.setMasterVolume(muted ? 0 : 1)
-        fallbackMusic.muted = muted
-    }
-    return { startMusic, stopMusic, mute }
+    return { startMusic, stopMusic }
 }

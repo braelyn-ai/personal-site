@@ -8,8 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { WhiteOutShader } from '../../src/shaders/WhiteOutShader'
+import { AfterimagePass } from './animations/afterimage'
 import { Terminal } from './meshes/Terminal'
 import { Oscilloscope } from '../../src/meshes/Oscilloscope'
 import { Notepad } from './meshes/Notepad'
@@ -72,7 +71,7 @@ function start(renderer: THREE.WebGLRenderer) {
     const budget = createRenderBudget(scene, renderer, state)
     budget.resize()
     const walk = new Walk(state)
-    const hall = createHall(state, camera.position)
+    const hall = createHall(state, camera, walk)
     const type = colorType(renderer)
     const studio = lighting(scene, camera, state, IS_MOBILE, hall.uniforms, type)
 
@@ -158,15 +157,12 @@ function start(renderer: THREE.WebGLRenderer) {
     composer.addPass(renderPass)
     composer.addPass(renderPixelatedPass)
 
-    const whiteOutPass = new ShaderPass(WhiteOutShader)
-    whiteOutPass.uniforms['resolution'].value = new THREE.Vector2(window.innerWidth, window.innerHeight)
-    whiteOutPass.uniforms['fadeAmount'].value = 0.0
-    whiteOutPass.enabled = false // Disabled by default
+    const afterimage = new AfterimagePass(scene, camera, IS_MOBILE, type)
 
     // Create death screen overlay
     createDeathOverlay()
 
-    composer.addPass(whiteOutPass)
+    composer.addPass(afterimage)
 
     const bloomPass = studio.bloom
     const crtPass = studio.crt
@@ -205,7 +201,7 @@ function start(renderer: THREE.WebGLRenderer) {
         oscilloscope,
         composer,
         renderPixelatedPass,
-        whiteOutPass
+        afterimage
     })
 
     // --- RESIZE ---
@@ -225,7 +221,6 @@ function start(renderer: THREE.WebGLRenderer) {
         camera.updateProjectionMatrix()
         budget.resize(composer)
         crtPass.uniforms['resolution'].value.set(width, height)
-        whiteOutPass.uniforms['resolution'].value.set(width, height)
     }
     window.visualViewport?.addEventListener('resize', handleResize)
     window.visualViewport?.addEventListener('scroll', placeViewport)
