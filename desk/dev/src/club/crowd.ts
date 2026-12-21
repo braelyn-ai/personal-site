@@ -4,7 +4,7 @@ import type { AppState } from '../types'
 import type { Walk } from './walk'
 import { choreographer, crowdLayout, joints } from './choreography'
 import { periodOf } from './rhythm'
-import { chair, eyeHeight } from './path'
+import { eyeHeight } from './path'
 import type { crowdShadows } from './shadows'
 import crowdUrl from './assets/crowd.glb?url'
 import vertexShader from './dancer.vert?raw'
@@ -170,15 +170,14 @@ export async function fillFloor(
         // Undo the forward lean and head sway so the feet stay on the floor.
         const m = camera.matrixWorld.elements
         const turn = Math.atan2(-m[8],-m[10])
-        const lean = 1.24*THREE.MathUtils.smoothstep(Math.asin(THREE.MathUtils.clamp(m[9],-1,1)),.51,1.39)
+        const lean = (1-seat)*1.24*THREE.MathUtils.smoothstep(Math.asin(THREE.MathUtils.clamp(m[9],-1,1)),.51,1.39)
         const sway = .62*Math.sin(beat*Math.PI-.29)*dance
         const x = camera.position.x-Math.sin(turn)*lean+Math.cos(turn)*sway
         const z = camera.position.z-Math.cos(turn)*lean-Math.sin(turn)*sway
         position.set(x,eyeHeight(x,z,walk.upstairs)-13,z)
         // The visitor can turn their head without swivelling their knees
         // through the chair arms. Blend on the short arc across +/- pi.
-        position.x += seat*(chair.x-position.x)
-        position.z += seat*(Math.max(chair.z+.26,camera.position.z-.71)-position.z)
+        position.z += seat*.89
         const face = turn + seat*Math.atan2(Math.sin(Math.PI-turn),Math.cos(Math.PI-turn))
         matrix.makeRotationY(face).setPosition(position)
         visitor.setMatrixAt(0,matrix)

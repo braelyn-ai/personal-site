@@ -371,7 +371,13 @@ export function choreographer(count: number) {
                     dest.set(s*(2.36+.12*speed+.04*breath+.08*follow+.17*swing)+.53*across*stride,
                         6.61+.03*speed+.23*armSwing**2-.15*swing+.051*breath,
                         .32-1.58*swing-.14*follow+.09*breath+.48*speed*Math.abs(across))
-                    if (seat) dest.lerp(aim.set(1.29*s,6.42+.04*breath,1.34-.18*s),seat)
+                    if (seat) {
+                        // Lift the forearms out and over the cargo cuffs on
+                        // the way down. Rest the palms on the uneven knees.
+                        dest.lerp(aim.set(1.29*s,6.735+.049*s,1.34-.18*s),seat)
+                        dest.y += 1.53 * seat * (1-seat)
+                        dest.x += 1.2 * s * seat * (1-seat)
+                    }
                     goal.lerp(dest,idle)
                 }
                 // Tuck the walking elbow behind the wrist and open it out
@@ -379,7 +385,7 @@ export function choreographer(count: number) {
                 reachGoal(at+3,shoulder,elbow,wrist,(1.32-.97*idle)*s,-1+.74*idle,.03-1.12*idle)
                 finishHand(at,side,-s*((inside-.41+.19*pulse)*dance+(1.23-1.11*seat)*idle),
                     (s*(.22-.38*accent)+.14*pulse)*dance-(.12+.18*seat)*s*idle,
-                    (.47+.45*up+.15*pulse)*dance-(1-.55*seat)*idle,
+                    (.47+.45*up+.15*pulse)*dance-(1-.82*seat)*idle,
                     (.56-.4*up+.19*accent)*dance+(.3-.35*s*armSwing+.68*seat)*idle,true)
                 continue
             }

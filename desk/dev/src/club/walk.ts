@@ -455,21 +455,12 @@ export class Walk {
             this.eye.y -= (.36 + .33 * Math.cos(phase * 2) - this.handsUp*.22) * dance
             this.direction.y += Math.sin(phase * 2 - .35) * dance * .018
         }
-        // The wide desk shot leans back to fit the Mac and both pages.
-        // Lean over the lap when looking down, even over one shoulder.
-        const leaving = Math.max(1-this.seat,
-            Math.abs(shortest(this.yaw-view.yaw)), Math.abs(this.pitch-view.pitch)*1.75)
-        const close = THREE.MathUtils.smoothstep(leaving,0,1)
-        if (this.seat) {
-            const lean = (.79+.51*Math.abs(Math.sin(this.yaw)))*this.seat*close
-            this.eye.z -= (view.z-chair.z)*this.seat*close + lean
-            this.eye.x += (chair.x-view.x)*this.seat*close
-        }
-        // Pivot over the collarbone when looking down, in every room.
-        const lean = 1.24 * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
+        // Turning in the chair is pure rotation. Blend in the standing
+        // lean and walking lens only as the visitor actually rises.
+        const lean = (1-this.seat) * 1.24 * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
         this.eye.x += lean * Math.sin(this.yaw)
-        this.eye.z -= lean * Math.cos(this.yaw)*(1-.73*this.seat)
+        this.eye.z -= lean * Math.cos(this.yaw)
         this.target.copy(this.eye).addScaledVector(this.direction, 9)
-        return THREE.MathUtils.lerp(view.fov, view.walkingFov, close)
+        return THREE.MathUtils.lerp(view.walkingFov, view.fov, this.seat)
     }
 }

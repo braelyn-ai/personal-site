@@ -141,13 +141,15 @@ export function nearChair(x: number, z: number) {
 
 export function deskView(aspect: number) {
     const portrait = 1 - MathUtils.smoothstep(aspect, .48, 1.17)
-    const x = chair.x - .4 * portrait
-    const z = chair.z + 1.18 + 1.58 * portrait
+    // The desktop tools span the narrow side of a phone screen. Frame
+    // them from a fixed point on the seat, independent of look direction.
+    const x = chair.x - .45 * portrait
+    const z = chair.z + .08 + .68 * portrait
     return {
-        x, y: 2.825 + .38 * portrait, z,
-        yaw: Math.atan2(-x-.44, z),
-        pitch: MathUtils.lerp(-.324, -.308, portrait),
-        fov: 75 + 37 * portrait,
+        x, y: 2.02, z,
+        yaw: Math.atan2(-x-.62-.18*portrait, z),
+        pitch: -.252+.021*portrait,
+        fov: 75 + 50 * portrait,
         walkingFov: 75 + 11 * portrait,
     }
 }

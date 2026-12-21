@@ -183,6 +183,25 @@ test('standing still relaxes the first-person rig and walking swings opposite ar
     }
 })
 
+test('the palms clear both raised knee panels throughout a seated breath', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    for (const breath of [-1,0,1]) {
+        pose(0,visitor,0,1,0,0,{phase:0,weight:0,forward:0,lateral:0,slope:0,breath},1)
+        for (const s of [-1,1]) {
+            const side = s < 0 ? 'L' : 'R'
+            // Nearest opposing surfaces on the mesh. The back hand rests
+            // on the next quilted rib due to the offset of the two boots.
+            const palm = s<0 ? point(data,0,'handL',-1.726,6.253,.585)
+                : point(data,0,'handR',1.716,6.224,.617)
+            const panel = s<0 ? point(data,0,'thighL',-.882,5.126,.894)
+                : point(data,0,'thighR',.888,5.5,.949)
+            expect(Math.hypot(palm.x-panel.x,palm.z-panel.z)).toBeLessThan(.02)
+            expect(palm.y-panel.y).toBeWithin(.01,.055)
+        }
+    }
+})
+
 test('flat forward, backward and sideways steps have a stationary support foot', () => {
     const visitor = crowdLayout().find(p => p.role==='visitor')!
     const { pose, data } = choreographer(1)

@@ -84,6 +84,27 @@ test('look and stride slow together, steering both glimpses and returning to the
     })
 })
 
+test('looking around while seated changes only the view direction, including on phones', () => {
+    inRoom(walk => {
+        for (const aspect of [390/844,1,16/9]) {
+            const view = deskView(aspect)
+            walk.yaw = view.yaw
+            walk.pitch = view.pitch
+            walk.update(.02, aspect)
+            const eye = walk.eye.clone()
+            for (const yaw of [-chair.arc, 0, chair.arc]) {
+                for (const pitch of [-1.52,-.72,0,1.4]) {
+                    walk.yaw = yaw
+                    walk.pitch = pitch
+                    expect(walk.update(.02, aspect)).toBeCloseTo(view.fov, 7)
+                    expect(walk.eye.distanceTo(eye)).toBeLessThan(1e-7)
+                    expect(walk.target.clone().sub(eye).normalize().y).toBeCloseTo(Math.sin(pitch), 7)
+                }
+            }
+        }
+    })
+})
+
 test('sit from either side or behind, pan 160 degrees, then stand clear of the chair', () => {
     inRoom((walk,state,step) => {
         const view = deskView(390/844)
