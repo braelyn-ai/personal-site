@@ -11,6 +11,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0,str(Path(__file__).parent))
 import hands
@@ -382,6 +383,28 @@ def skinned_part(name):
     return ob
 
 
+def contact_shade(mesh):
+    # Bake short-range occlusion into one byte per vertex. Longer rays
+    # would bake the arms onto the belt when the visitor starts moving.
+    tree = BVHTree.FromPolygons(points, faces)
+    samples = []
+    for i in range(32):
+        z = math.sqrt((i+.5)/32)
+        r = math.sqrt(1-z*z)
+        a = i*2.39996323
+        samples.append(Vector((r*math.cos(a),r*math.sin(a),z)))
+    shade = mesh.attributes.new('_shade','FLOAT','POINT')
+    for v in mesh.vertices:
+        p = v.co+.003*v.normal
+        rot = v.normal.to_track_quat('Z','Y')
+        cover = 0.
+        for sample in samples:
+            length = tree.ray_cast(p,rot @ sample,.324)[3]
+            if length is not None:
+                cover += 1-(length/.324)**.58
+        shade.data[v.index].value = round(255*(1-min(.77,cover/30)))/255
+
+
 for idx,(shirt,pants,skin,hair) in enumerate(outfits):
     points,faces,groups,paints=[],[],[],[]
     torso()
@@ -412,9 +435,10 @@ skin=0xF5D4C1
 outfit.dress(piece,rings,oval,box,blend,skin)
 for s,tag in [(-1,'.L'),(1,'.R')]:
     hands.arm(anatomy,piece,rings,oval,blend,s,tag,skin)
-skinned_part('Visitor')
+contact_shade(skinned_part('Visitor').data)
 
 bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animations=False,
+                         export_attributes=True,
                          export_vertex_color='ACTIVE', export_materials='EXPORT',
                          export_skins=True,export_influence_nb=2)
 # In the editable file give each outfit its own armature and put the lineup

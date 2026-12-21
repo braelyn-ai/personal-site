@@ -202,6 +202,24 @@ test('the palms clear both raised knee panels throughout a seated breath', () =>
     }
 })
 
+test('the walking elbows open behind the shoulders and the heels roll over the tread', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    for (const phase of [0,Math.PI]) {
+        pose(0,visitor,0,1,0,0,{phase,weight:1,forward:1,lateral:0,slope:0,breath:0})
+        const side = phase ? 'L' : 'R'
+        const s = phase ? -1 : 1
+        const shoulder = point(data,0,'arm'+side,s*1.55,11.03,0)
+        const wrist = point(data,0,'hand'+side,s*2,6.52,.38)
+        expect(wrist.z).toBeLessThan(shoulder.z-1)
+        expect(wrist.distanceTo(shoulder)).toBeWithin(4.35,4.57)
+        const heel = point(data,0,'boot'+side,s*1.04,0,-.7)
+        const toe = point(data,0,'boot'+side,s*1.04,0,1.3)
+        expect(heel.y).toBeWithin(-.01,.035)
+        expect(toe.y).toBeGreaterThan(heel.y+.1)
+    }
+})
+
 test('flat forward, backward and sideways steps have a stationary support foot', () => {
     const visitor = crowdLayout().find(p => p.role==='visitor')!
     const { pose, data } = choreographer(1)

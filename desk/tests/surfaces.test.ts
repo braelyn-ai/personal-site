@@ -148,6 +148,7 @@ test('each dancer has two detail levels rigged for the same pose texture', async
         const node = asset.nodes.find(n => n.name === accessory)
         expect(node?.skin).toBeDefined()
         const mesh = asset.meshes[node.mesh].primitives[0]
+        if (accessory==='Visitor') expect(mesh.attributes._SHADE).toBeDefined()
         for (const attribute of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL']) {
             expect(mesh.attributes[attribute]).toBeDefined()
         }

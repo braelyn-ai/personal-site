@@ -4,6 +4,8 @@ varying vec3 world, face, paint;
 varying float energy;
 #ifdef VISITOR
 varying vec3 rest;
+attribute float _shade;
+varying float contact;
 uniform float beat,dance;
 #endif
 mat3x4 joint(int i,int actor) {
@@ -18,6 +20,7 @@ void main() {
     vec3 vertex=position, direction=normal;
 #ifdef VISITOR
     rest=position;
+    contact=_shade;
     // The scan and the lofted forearm share one smooth cuff normal.
     if (color.r>.51 && color.r-color.b>.15 && abs(position.x)>1.5 && position.y>6.51 && position.y<6.96) {
         vec2 r=vec2(abs(position.x),position.z)-vec2(2.,.38)+vec2(.057,.124)*(position.y-6.52);

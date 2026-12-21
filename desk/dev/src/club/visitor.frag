@@ -1,4 +1,5 @@
 varying vec3 world,face,paint,rest;
+varying float contact;
 uniform sampler2D ink;
 uniform sampler2D sunlight;
 uniform mat4 toSun;
@@ -13,6 +14,11 @@ void main(){
     float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
     vec3 c=paint;
     float skin=step(.51,c.r)*step(.15,c.r-c.b);
+    // Sample in the garment's rest coordinates, so the weave and the
+    // grain of the leather stay attached through flexion of the joints.
+    vec2 weave=vec2(rest.x+.463*rest.z,rest.y-.677*rest.z);
+    float grain=texture2D(ink,fract(weave*.112)).b-.5;
+    c*=1.+grain*(skin>.5?.176:.47);
     if(skin>.5 && abs(rest.x)>1.5 && rest.y>5.8 && rest.y<9.){
         float h=rest.y-6.52;
         vec2 centre=vec2(2.,.38)-vec2(.057,.124)*max(0.,h);
@@ -38,10 +44,10 @@ void main(){
     if(skin<.5 && c.b<.14 && abs(rest.x)<1.86) {
         // A broad softbox on the woven panels, a much narrower reflection
         // on the raised welts, quilted leather and toes of the boots.
-        float gloss=smoothstep(.03,.055,c.b);
+        float gloss=smoothstep(.021,.048,paint.b);
         float strip=pow(max(0.,1.-abs(reflect(-eye,n).z-.43)),mix(4.,13.,gloss));
         float roll=pow(max(0.,dot(n,normalize(vec3(.25,.55,1.)+eye))),8.+23.*gloss);
-        rgb+=c*(.39+.32*bounce)+cool*(.013+.091*gloss)*(roll+.76*strip);
+        rgb+=c*(.39+.32*bounce)+cool*(.013+.079*gloss)*(roll+.76*strip)*(1.+grain*.51);
     }
     if(c.b>.14 && skin<.5){
         // Narrow strips of overhead and stage light reflected in the
@@ -72,5 +78,8 @@ void main(){
         if(c.b>.14 && skin<.5)day+=c*(.08+1.74*edge+3.1*specular*lit);
         rgb=mix(rgb,day,daylight);
     }
+    // Diffuse bounce softens the shadows on skin. Keep a little light in
+    // the recessed metalwork and the overlapping straps, even at night.
+    rgb*=mix(vec3(.09,.08,.096)+skin*vec3(.16,.054,.03),vec3(1.),contact*contact);
     gl_FragColor=vec4(rgb,1.);
 }

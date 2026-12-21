@@ -99,6 +99,10 @@ export function markings() {
             c.stroke()
         }
     }
+    // A repeatable mipmapped grain uses the spare blue channel.
+    const surface=c.getImageData(0,0,sheet.width,sheet.height)
+    for(let i=2;i<surface.data.length;i+=4) surface.data[i]=random()*255
+    c.putImageData(surface,0,0)
     const texture=new CanvasTexture(sheet)
     texture.flipY=false
     texture.anisotropy=4

@@ -238,8 +238,11 @@ export function choreographer(count: number) {
         const along = gait?.forward ?? 0, across = gait?.lateral ?? 0, climb = gait?.slope ?? 0
         const length = player ? stepDistance(across,climb) : 0
         const armSwing = speed*cos(cycle-.17)*along
-        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.25*shift-.08*stride*across,
-            7.36-lift*dance-.21*idle-(.195+.39*cos(cycle-.03)**2+.29*across**2+.71*Math.abs(climb))*speed-1.21*seat,
+        // Settle over the back heel, leaving the other foot half a step
+        // ahead. Extend the knees as the walking bounce dies away.
+        const restWeight = (1-speed)*(1-seat)
+        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.25*shift-.08*stride*across-.091*idle*restWeight,
+            7.36-lift*dance-(.21-.163*restWeight)*idle-(.195+.39*cos(cycle-.03)**2+.29*across**2+.71*Math.abs(climb))*speed-1.21*seat,
             -1.13+.19*idle+.24*seat-.08*speed*sin(2*cycle))
         if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
         joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038-.13*seat,turn*.6*(1-idle)-.144*stride*along-.07*shift*across,
@@ -296,11 +299,11 @@ export function choreographer(count: number) {
                 const toe = smoothstep(t,.31,.52)*(1-smoothstep(t,.55,.81))
                 const heel = smoothstep(t,.85,.98)+1-smoothstep(t,0,.1)
                 rock = speed*(.29*toe-.095*heel)*along
-                const rise = (.79+.72*Math.abs(climb))*swing*speed+Math.max(1.13*rock,-.49*rock)
+                const rise = (.79+.72*Math.abs(climb))*swing*speed+Math.max(1.18*rock,-.747*rock)
                 // Open the stance for a sidestep. The trailing foot closes
                 // the gap without crossing through the planted ankle.
-                const spread = 1.04+speed*Math.max(-.2,.5*length*Math.abs(across)-.48)
-                dest.set(s*spread+ahead*across,.85+rise+climb*ahead,-.77+ahead*along)
+                const spread = 1.04+.117*restWeight+speed*Math.max(-.2,.5*length*Math.abs(across)-.48)
+                dest.set(s*spread+ahead*across,.85+rise+climb*ahead,-.77+ahead*along+(.282+.236*s)*restWeight)
                 // This seat is higher than the knee. Let the heels hang
                 // below the cushion instead of forcing the shins through it.
                 if (seat) dest.lerp(aim.set(s*1.36,2.36,2.91+s*.36),seat)
@@ -364,19 +367,26 @@ export function choreographer(count: number) {
                 goal.set(eye+s*(width+(.16+.27*clearance)*pulse+.29*(1-up)),y,
                     depth-.64*(1-up)+.163*sin(long*2+s))
                 if (idle) {
-                    // Soft elbows, wrists just ahead of the thighs. The
-                    // trailing arm swings opposite the travelling boot.
+                    // The upper arm swings first, opposite the travelling
+                    // boot. Let the elbow open on the backswing. Measuring
+                    // both arcs from the shoulder keeps the hands from
+                    // pumping up and down when the hips roll.
                     const swing = s*armSwing
-                    const follow = speed*sin(cycle-.36)*s
-                    dest.set(s*(2.36+.12*speed+.04*breath+.08*follow+.17*swing)+.53*across*stride,
-                        6.61+.03*speed+.23*armSwing**2-.15*swing+.051*breath,
-                        .32-1.58*swing-.14*follow+.09*breath+.48*speed*Math.abs(across))
+                    const follow = s*speed*along*cos(cycle-.43)
+                    const upper = -.073-.384*swing+.014*breath
+                    const lower = .314+.043*s-.492*follow+.047*speed
+                    const reachAcross = .31*across*stride
+                    const out = .727+.062*s+.023*breath+.11*speed+.147*swing
+                    const scale = Math.sqrt(1-((out+s*reachAcross)/4.55)**2)
+                    dest.set(start.x+s*out+reachAcross,
+                        start.y-scale*(2.437*cos(upper)+2.106*cos(lower)),
+                        start.z+scale*(2.437*sin(upper)+2.106*sin(lower)))
                     if (seat) {
                         // Lift the forearms out and over the cargo cuffs on
                         // the way down. Rest the palms on the uneven knees.
                         dest.lerp(aim.set(1.29*s,6.735+.049*s,1.34-.18*s),seat)
-                        dest.y += 1.53 * seat * (1-seat)
-                        dest.x += 1.2 * s * seat * (1-seat)
+                        dest.y += 3.1 * seat * (1-seat)
+                        dest.x += 2.49 * s * seat * (1-seat)
                     }
                     goal.lerp(dest,idle)
                 }
@@ -386,7 +396,7 @@ export function choreographer(count: number) {
                 finishHand(at,side,-s*((inside-.41+.19*pulse)*dance+(1.23-1.11*seat)*idle),
                     (s*(.22-.38*accent)+.14*pulse)*dance-(.12+.18*seat)*s*idle,
                     (.47+.45*up+.15*pulse)*dance-(1-.82*seat)*idle,
-                    (.56-.4*up+.19*accent)*dance+(.3-.35*s*armSwing+.68*seat)*idle,true)
+                    (.56-.4*up+.19*accent)*dance+(.195-.459*s*armSwing+.785*seat)*idle,true)
                 continue
             }
             const high = smoothstep(sin(long*.5+s*1.78+.38*lead),-.04,.78)*clearance

@@ -134,7 +134,7 @@ export async function fillFloor(
     const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,-7,110))
     const corner = new THREE.Box3(new THREE.Vector3(-47,-27,149),new THREE.Vector3(-27,-9,167))
     const shifts = people.map(() => ({ offset:new THREE.Vector2(), side:new THREE.Vector2() }))
-    const lastEye = new THREE.Vector2(), travel = new THREE.Vector2()
+    const lastStep = new THREE.Vector2(), travel = new THREE.Vector2()
     const tint = new THREE.Color()
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const detail = mobile ? 20 : 29
@@ -198,10 +198,15 @@ export async function fillFloor(
         firstPerson(beat)
         if (!room.visible) return
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
-        travel.set(camera.position.x,camera.position.z).sub(lastEye)
-        const crossing = travel.lengthSq() > .001 && travel.lengthSq() < 12
+        // People step around the visitor's body. A glance at the boots
+        // or a turn of the head shouldn't part the crowd.
+        const px = visitor.visible ? walk.position.x : camera.position.x
+        const pz = visitor.visible ? walk.position.y : camera.position.z
+        travel.set(px,pz).sub(lastStep)
+        const cut = travel.lengthSq() >= 12
+        const crossing = !cut && travel.lengthSq() > .001
         travel.normalize()
-        lastEye.set(camera.position.x,camera.position.z)
+        lastStep.set(px,pz)
         const inClub = frustum.intersectsBox(floor) && throughDoors(floor)
         const inCorner = camera.position.z > 112 && frustum.intersectsBox(corner)
         if (!inClub && !inCorner) {
@@ -232,27 +237,31 @@ export async function fillFloor(
             sphere.center.set(x,-19,z)
             const visible = frustum.intersectsSphere(sphere)
             if (!visible && !mask) continue
-            const dx = x-camera.position.x, dz = z-camera.position.z
+            const dx = x-px, dz = z-pz
             const distance = Math.hypot(dx,dz)
             // Pick a side as the visitor approaches, then keep it until
             // they've passed. A radial push alone would carry a dancer
             // down the aisle and snap them back through the camera.
             const { offset: shift, side } = shifts[i]
             const near = dancing && distance<7.8 && camera.position.y < -4
-            if (!near) side.set(0,0)
-            else if (side.lengthSq()===0) {
+            if (!near || cut) side.set(0,0)
+            if (near && side.lengthSq()===0) {
                 if (edge && Math.abs(x)>32) {
                     // Give way across the aisle, away from the adjacent
                     // columns, instead of backing up into a speaker stack.
                     side.set(Math.sign(x),0)
                 } else if (crossing) side.set(travel.y,-travel.x)
+                else if (distance<.001) side.set(1,0)
                 else side.set(dx,dz).normalize()
                 if (dx*side.x+dz*side.y<0) side.negate()
             }
-            const reach = near ? THREE.MathUtils.clamp((edge ? 5.12 : 4.28)-dx*side.x-dz*side.y,0,edge ? 5.2 : 4.72) *
-                (1-THREE.MathUtils.smoothstep(distance,2.1,7.8)) : 0
-            shift.x = THREE.MathUtils.damp(shift.x, side.x*reach, 13, elapsed)
-            shift.y = THREE.MathUtils.damp(shift.y, side.y*reach, 13, elapsed)
+            const reach = near ? THREE.MathUtils.clamp((edge ? 5.94 : 5.12)-dx*side.x-dz*side.y,0,edge ? 6.1 : 5.32) *
+                (1-THREE.MathUtils.smoothstep(distance,3.8,7.8)) : 0
+            if (cut) shift.copy(side).multiplyScalar(reach)
+            else {
+                shift.x = THREE.MathUtils.damp(shift.x, side.x*reach, 15, elapsed)
+                shift.y = THREE.MathUtils.damp(shift.y, side.y*reach, 15, elapsed)
+            }
             if (near) {
                 if (Math.hypot(dx+shift.x,dz+shift.y)<1.9) continue
                 clearance = THREE.MathUtils.smoothstep(distance,3.4,6.8)
