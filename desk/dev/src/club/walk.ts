@@ -106,8 +106,8 @@ export class Walk {
         if (!this.enabled) return
         this.atDesk = this.touring = false
         const sensitivity = (touch ? 2.45 : 1.8) / Math.max(300, Math.min(innerWidth, innerHeight))
-        this.yaw -= dx * sensitivity
-        this.pitch = clamp(this.pitch + dy * sensitivity, -1.52, 1.4)
+        this.yaw += dx * sensitivity
+        this.pitch = clamp(this.pitch - dy * sensitivity, -1.52, 1.4)
     }
 
     // Follow the same physical staircase as manual movement. Both sides work

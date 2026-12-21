@@ -25,7 +25,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 ## Explore
 
 - Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and gives the hidden sequence a shorter, stationary version.
-- Drag or swipe to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
+- Drag or swipe in the direction you want to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
 - Stop in the centre about five feet from the DJ, or take the steps up to the rear platform. You’ll start dancing in either spot and hear the direct stereo feed. Tap empty space or press Space to raise both hands. Look down to see the outfit and boots. Move to stop dancing. The platform is also tappable from the floor.
 - Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.

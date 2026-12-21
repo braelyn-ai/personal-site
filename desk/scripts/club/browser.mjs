@@ -169,9 +169,9 @@ try {
     const stick = page.locator('.stick')
     const decks = page.locator('.keyboard-actions')
     const drag = async (dx, dy) => {
-        await page.mouse.move(334, 416)
+        await page.mouse.move(56, 416)
         await page.mouse.down()
-        await page.mouse.move(334 + dx, 416 + dy)
+        await page.mouse.move(56 + dx, 416 + dy)
         await page.mouse.up()
     }
     const leave = async () => {
@@ -227,8 +227,8 @@ try {
     console.log('Entered and skipped the reduced-motion sequence.')
     // Discover the room by turning to the right and tapping the actual
     // flight. With reduced motion the landing is reached in a single cut.
-    await drag(-209, -17)
-    await drag(-209, -17)
+    await drag(209, 17)
+    await drag(209, 17)
     await decks.getByText('stairs').waitFor({ state: 'attached' })
     await tap(195, 412)
     await decks.getByText('DJ booth').waitFor({ state: 'attached' })
@@ -241,9 +241,9 @@ try {
     await decks.getByText('next light show · currently 3').waitFor({ state: 'attached' })
     await leave()
     // Turn back from the decks and step onto the physical podium.
-    await drag(-227, -27)
-    await drag(-227, -27)
-    await drag(-227, -27)
+    await drag(227, 27)
+    await drag(227, 27)
+    await drag(227, 27)
     const steps = decks.getByText('rear steps')
     await steps.waitFor({ state: 'attached' })
     await tap(195, 421)
