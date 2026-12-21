@@ -134,6 +134,15 @@
 
         .travel-list li[tabindex] { cursor: pointer; }
 
+        .travel-section {
+            margin: 3.5rem 0 1rem;
+            padding-top: 1.25rem;
+            border-top: 1px solid var(--border);
+            font-size: 1.35rem;
+        }
+
+        .travel-section + .ride-meta { margin-bottom: 1.5rem; }
+
         .travel-list li[tabindex]:hover,
         .travel-list li[tabindex]:focus-visible {
             background: var(--accent);
@@ -156,9 +165,10 @@
         </div>
 
         <!--
-            The list of countries I've been to. The map is coloured from this list, so adding a
-            country is adding a line. The text has to match the country's name in world.svg; when
-            the map's name is clunky, show a nicer one and put the map's name in data-map.
+            The lists of countries and states I've been to. Each map is coloured from its list, so
+            adding a place is adding a line. The text has to match the place's name in world.svg or
+            us-states.svg; when the map's name is clunky, show a nicer one and put the map's name
+            in data-map.
         -->
         <ul class="travel-list" id="travel-list">
             <li>Canada</li>
@@ -177,6 +187,42 @@
             <li>United Kingdom</li>
             <li data-map="United States of America">United States</li>
         </ul>
+
+        <h2 class="travel-section">United States</h2>
+        <p class="ride-meta" id="states-count">States I've been to so far.</p>
+
+        <div class="travel-map" id="states-map">
+            <p class="travel-map-loading">Loading the map…</p>
+        </div>
+
+        <ul class="travel-list" id="states-list">
+            <li>Arizona</li>
+            <li>California</li>
+            <li>Florida</li>
+            <li>Georgia</li>
+            <li>Illinois</li>
+            <li>Indiana</li>
+            <li>Iowa</li>
+            <li>Kentucky</li>
+            <li>Louisiana</li>
+            <li>Michigan</li>
+            <li>Minnesota</li>
+            <li>Nevada</li>
+            <li>New York</li>
+            <li>North Carolina</li>
+            <li>North Dakota</li>
+            <li>Ohio</li>
+            <li>Pennsylvania</li>
+            <li>South Dakota</li>
+            <li>Tennessee</li>
+            <li>Texas</li>
+            <li>Vermont</li>
+            <li>Virginia</li>
+            <li>Washington</li>
+            <li data-district data-map="District of Columbia">Washington, DC</li>
+            <li>West Virginia</li>
+            <li>Wisconsin</li>
+        </ul>
     </main>
 
     <footer>
@@ -185,19 +231,28 @@
     </footer>
 
     <script>
-        (async function () {
-            const box = document.getElementById('travel-map');
-            const items = [...document.querySelectorAll('#travel-list li')];
+        const $ = (id) => document.getElementById(id);
+        const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+        const countries = $('travel-list').children.length;
+        $('travel-count').textContent = `${plural(countries, 'country', 'countries')} so far.`;
+        const states = $('states-list').querySelectorAll('li:not([data-district])').length;
+        const dc = $('states-list').querySelector('li[data-district]');
+        $('states-count').textContent = `${plural(states, 'state', 'states')}${dc ? ' and DC' : ''} so far.`;
+
+        // Outlines are baked into one <path data-name> per place.
+        // world.svg: Natural Earth. us-states.svg: US Census Bureau, Albers USA. Both public domain.
+        travelMap($('travel-map'), $('travel-list'), 'world.svg?v=1', 'World map', 'countries');
+        travelMap($('states-map'), $('states-list'), 'us-states.svg?v=1', 'Map of the United States', 'states');
+
+        async function travelMap(box, list, src, title, places) {
+            const items = [...list.children];
             const mapName = (li) => li.dataset.map || li.textContent.trim();
             const labels = new Map(items.map((li) => [mapName(li), li.textContent.trim()]));
 
-            document.getElementById('travel-count').textContent =
-                `${items.length} ${items.length === 1 ? 'country' : 'countries'} so far.`;
-
-            // Country outlines: Natural Earth (public domain), baked into one <path data-name> per country
             let svg;
             try {
-                const res = await fetch('world.svg?v=1');
+                const res = await fetch(src);
                 if (!res.ok) throw new Error(res.status);
                 svg = new DOMParser().parseFromString(await res.text(), 'image/svg+xml').documentElement;
                 if (svg.nodeName !== 'svg') throw new Error('not an svg');
@@ -208,13 +263,13 @@
             }
             svg = document.importNode(svg, true);
             svg.setAttribute('role', 'img');
-            svg.setAttribute('aria-label', `World map with the ${items.length} countries listed below highlighted`);
+            svg.setAttribute('aria-label', `${title} with the ${items.length} ${places} listed below highlighted`);
             box.replaceChildren(svg);
 
             const paths = new Map([...svg.querySelectorAll('path')].map((p) => [p.dataset.name, p]));
             items.forEach((li) => {
                 const path = paths.get(mapName(li));
-                if (!path) return console.warn(`travel map: no country named "${mapName(li)}" in world.svg`);
+                if (!path) return console.warn(`travel map: nothing named "${mapName(li)}" in ${src}`);
                 path.classList.add('visited');
                 svg.appendChild(path); // draw on top, so its borders aren't covered by neighbours
             });
@@ -238,7 +293,7 @@
             };
             const zoomIn = button('+', 'Zoom in', () => zoomAt(null, 1.8));
             const zoomOut = button('−', 'Zoom out', () => zoomAt(null, 1 / 1.8));
-            const reset = button('⤢', 'Show the whole world', () => setView({ x: 0, y: 0, w: W }));
+            const reset = button('⤢', 'Show the whole map', () => setView({ x: 0, y: 0, w: W }));
             box.appendChild(controls);
 
             function setView(next) {
@@ -338,7 +393,7 @@
                 if (!pointers.delete(e.pointerId)) return;
                 pinch = null;
                 if (!pointers.size) box.classList.remove('dragging');
-                // A tap (no drag) on a phone shows the country's name
+                // A tap (no drag) on a phone shows the place's name
                 if (!moved && e.type === 'pointerup' && e.pointerType !== 'mouse') showTip(e);
             };
             svg.addEventListener('pointerup', release);
@@ -397,7 +452,7 @@
             });
 
             setView(view);
-        })();
+        }
     </script>
 </body>
 

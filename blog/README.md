@@ -226,11 +226,13 @@ uv run new_urbex.py update soviet-barracks-in-wittstock --near 53.17,12.49 --are
 ## The Travel Map
 
 `/travel/` is a world map with the countries I've been to highlighted. It isn't
-linked from anywhere, isn't in the sitemap, and is marked `noindex`. To add a
-country, add an `<li>` to the list in `travel/index.html`: the map is coloured
-from that list. The text has to match the country's `data-name` in
-`travel/world.svg` (Natural Earth outlines, public domain); use `data-map` when
-the page should show a different name, as "United States" does.
+linked from anywhere, isn't in the sitemap, and is marked `noindex`. Under it is a
+map of the US states I've been to. To add a country or a state, add an `<li>`
+to its list in `travel/index.html`: each map is coloured from its list. The
+text has to match the place's `data-name` in `travel/world.svg` (Natural Earth
+outlines) or `travel/us-states.svg` (US Census Bureau outlines), both public
+domain; use `data-map` when the page should show a different name, as "United
+States" does.
 
 ## posts.json Format
 
