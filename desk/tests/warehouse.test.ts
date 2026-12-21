@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test'
 import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
-import { across, bay, depth, entrance, fridgeHinge, passage, warehouseFloor } from '../dev/src/home/plan'
-import { mechanisms } from '../dev/src/home/mechanisms'
+import { across, bay, depth, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
+import { bikeView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
@@ -148,6 +148,50 @@ test('the fridge can open, reverse, and close without swinging into the visitor 
     open.run()
     expect(home.step(.01).fridgeLight).toBe(0)
     expect(hinge.rotation.y).toBe(0)
+})
+
+test('inspection stays on the clear side of each bike and returns each helmet to its seat', () => {
+    const state = {} as AppState
+    const home = mechanisms(state,{} as AudioListener)
+    const scene = new Group()
+    const shells = ['ShoeiBlue','ShoeiOrange'].map((name,i) => {
+        const part = new Mesh(new BoxGeometry(.3,.3,.3))
+        part.name = name + '_Solid'
+        part.position.set(i*2,1.1,-12)
+        scene.add(part)
+        return part
+    })
+    home.mount(scene)
+    const near = at(.32,-9.6)
+    const actions = home.nearby(new Vector3(near.x,-14,near.y))
+    expect(actions).toHaveLength(6)
+    for (const [i,bike] of motorcycles.entries()) {
+        const part = shells[i]
+        const world = () => part.getWorldPosition(new Vector3())
+        const rest = world()
+        actions[i].run()
+        for (let k=0;k<36;k++) home.step(.02)
+        expect(world().y-rest.y).toBeCloseTo(.207)
+        state.helmet!.pivot.rotation.y += 15
+        state.helmet = undefined
+        for (let k=0;k<36;k++) home.step(.02)
+        expect(world().distanceTo(rest)).toBeLessThan(1e-5)
+        expect(part.getWorldQuaternion(part.quaternion.clone()).w).toBeCloseTo(1)
+        const view = bikeView(bike)
+        view.turn(10)
+        const start = view.eye.clone()
+        for (let j=0;j<320;j++) {
+            const x = across(view.eye.z), z = depth(view.eye.x)
+            expect(z).toBeGreaterThan(-12.72)
+            expect(Math.hypot(x-bike.x,z-bike.z)).toBeCloseTo(2.12)
+            const other = motorcycles[1-i]
+            expect(Math.hypot(x-other.x,z-other.z)).toBeGreaterThan(1.12)
+            view.turn(-.01)
+        }
+        expect(view.eye.distanceTo(start)).toBeGreaterThan(2*entrance.units)
+        view.turn(10)
+        expect(view.eye.distanceTo(start)).toBeLessThan(1e-5)
+    }
 })
 
 test('solid furniture, lift bay, bikes and server cabinet all block the camera', () => {

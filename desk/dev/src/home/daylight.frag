@@ -149,6 +149,10 @@ void main(){
         }
         #endif
         ao=1.; kind=0;
+        #ifdef DETAIL
+        // Below the fridge labels the atlas is clear-coated paintwork.
+        if(surface.y>.24) kind=7;
+        #endif
     #endif
     vec2 uv=abs(n.y)>.68?p.xz:(abs(n.x)>.68?p.zy:p.xy);
     float detail=noise2(uv*282.);

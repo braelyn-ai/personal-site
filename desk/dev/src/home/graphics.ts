@@ -106,13 +106,16 @@ export async function graphics() {
     type('YAMAHA',905,675,279,55,'white')
     type('cardo',1777,1671,136,36,'white',undefined,.18)
     type('DAVE DESIGNS',1767,1726,241,29,'#ffe29a',undefined,.24)
-    const badge = new Path2D('M1217 713 L1261 674 H1416 L1459 713 V729 L1421 764 H1257 L1217 729 Z')
+    const badge = new Path2D('M1217 713 Q1217 710 1222 706 L1255 679 Q1261 674 1268 674 H1411 Q1419 674 1425 680 L1454 706 Q1459 711 1459 714 V726 Q1459 731 1454 735 L1425 759 Q1420 764 1412 764 H1268 Q1261 764 1255 760 L1222 734 Q1217 730 1217 726 Z')
     c.fillStyle = 'white'
     c.fill(badge)
     c.lineWidth = 6
     c.strokeStyle = ink
     c.stroke(badge)
-    type('SHOEI',1254,692,169,53,ink,'900 100px Arial',.073)
+    type('SHOEI',1245,689,186,59,ink,'900 100px Arial',.135)
+    c.lineWidth = 2
+    c.strokeStyle = 'white'
+    c.stroke(badge)
     fill(768,1792,320,108,'#191a1c')
     type('PRIVATE',803,1824,247,43,paper)
     type('CLUB',116,1873,218,65,'white')

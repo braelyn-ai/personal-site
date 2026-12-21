@@ -2,6 +2,7 @@ import type * as THREE from 'three'
 import type { AppState as DeskState } from '../../src/types'
 import type { exposure } from './animations/exposure'
 import type { record } from './home/record'
+import type { bikeView } from './home/mechanisms'
 
 export interface AppState extends DeskState {
     isFocusingOnBooth: boolean
@@ -10,6 +11,7 @@ export interface AppState extends DeskState {
     showOverrideUntil: number
     clubReady: boolean
     warehouseReady: boolean
+    motorcycle?: ReturnType<typeof bikeView>
     helmet?: {
         pivot: THREE.Group
         center: THREE.Vector3

@@ -40,7 +40,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
             doorway ? doorway :
-            walk.inPassage ? nearby[0]?.label ?? 'off' :
+            walk.inPassage ? (nearby.length ? nearby[0].label+' / '+nearby.length : 'off') :
             walk.onPodium ? 'dance' : walk.danceSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :

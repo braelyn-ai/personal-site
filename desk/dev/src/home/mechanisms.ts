@@ -1,8 +1,28 @@
 import * as T from 'three'
 import type { AppState } from '../types'
-import { across, bay, depth, entrance, fridgeHinge } from './plan'
+import { across, bay, depth, entrance, fridgeHinge, motorcycles } from './plan'
 
 type Action = { label: string, run(): void }
+
+// Orbit the parked bike instead of rotating it on its side stand. Each
+// has a clear arc between the other bike, the rear wall and the bench.
+export function bikeView(bike: typeof motorcycles[number]) {
+    const { units, floor } = entrance
+    const center = new T.Vector3(entrance.x+units*bike.z,floor+units*.624,entrance.z-units*bike.x)
+    let angle = bike.yaw + (bike.x > 0 ? .863 : -.613)
+    const view = {
+        center, eye: new T.Vector3(), width: 0, height: 0,
+        turn(delta: number) {
+            angle = T.MathUtils.clamp(angle-delta,bike.left,bike.right)
+            view.eye.set(2.12*Math.cos(angle),.157,-2.12*Math.sin(angle)).multiplyScalar(units).add(center)
+            view.width = units*(1.39 + 1.18*Math.abs(Math.sin(angle-bike.yaw)))
+            // The nearest tyre is nearly a metre closer head-on.
+            view.height = units*(1.64 + .72*Math.cos(angle-bike.yaw)**2)
+        },
+    }
+    view.turn(0)
+    return view
+}
 
 // Pivot and mounting points are baked in metres in scripts/club/home.
 // Reparent before applying the building transform so that these offsets
@@ -80,24 +100,48 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         label: 'play or pause vinyl',
         run: () => state.vinyl?.toggle(),
     }
+    const identity = new T.Quaternion()
+    const bikes = motorcycles.map(bike => ({
+        mesh: bike.mesh,
+        action: {
+            label: 'inspect '+bike.name,
+            run() { state.motorcycle = bikeView(bike) },
+        },
+    }))
     const helmets = ['Blue','Orange'].map(color => {
         const pivot = new T.Group()
+        const inner = new T.Group()
+        // Reverse the pitch of the neck opening and the lean of the bike
+        // for inspection. Turning the helmet should turn around its own axis.
+        const bike = motorcycles[color === 'Blue' ? 0 : 1].yaw
+        const seat = color === 'Blue' ? -.21 : -.39
+        const rest = new T.Quaternion().setFromEuler(new T.Euler(0,bike,-.067,'YZX'))
+            .multiply(new T.Quaternion().setFromEuler(new T.Euler(-.334,seat,0,'YXZ')))
+        const upright = new T.Quaternion().setFromEuler(new T.Euler(0,bike+seat,0)).multiply(rest.invert())
+        const rise = .207
         const action = {
             label: 'inspect '+color.toLowerCase()+' Shoei',
             run() {
-                const center = pivot.getWorldPosition(new T.Vector3())
-                const eye = center.clone().add(new T.Vector3(.58,.095,-.024).multiplyScalar(entrance.units))
-                state.helmet = { pivot, center, eye, width: .448*entrance.units, height: .39*entrance.units }
+                const center = pivot.parent!.localToWorld(pivot.position.clone().setY(helmet.base+rise-.016))
+                const eye = center.clone().add(new T.Vector3(.65,.097,-.024).multiplyScalar(entrance.units))
+                state.helmet = { pivot, center, eye, width: .472*entrance.units, height: .438*entrance.units }
             },
         }
-        return { name:'Shoei'+color, pivot, action, previous:0 }
+        const helmet = { name:'Shoei'+color, pivot, inner, upright, rise, action, base:0, amount:0, previous:0 }
+        return helmet
     })
+    const bayActions = [headlights,raise]
+    const bikesOnly = [...helmets.map(h => h.action),...bikes.map(bike => bike.action)]
+    const both = [...bikesOnly,...bayActions]
 
     function mount(scene: T.Group) {
-        for (const { name,pivot } of helmets) {
-            const body = scene.getObjectByName(name+'_Solid')!
-            new T.Box3().setFromObject(body).getCenter(pivot.position)
-            scene.add(pivot)
+        for (const h of helmets) {
+            const bounds = new T.Box3()
+            for (const child of scene.children) if (child.name.startsWith(h.name+'_')) bounds.expandByObject(child)
+            bounds.getCenter(h.pivot.position)
+            h.base = h.pivot.position.y
+            h.pivot.add(h.inner)
+            scene.add(h.pivot)
         }
         for (const child of [...scene.children]) {
             if (!(child instanceof T.Mesh)) continue
@@ -109,13 +153,13 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'Platter') platter.attach(child)
             if (name === 'FridgeDoor') door.attach(child)
             const helmet = helmets.find(h => name===h.name)
-            if (helmet) helmet.pivot.attach(child)
+            if (helmet) helmet.inner.attach(child)
             const action = ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
                 ['Turntable','Platter'].includes(name) ? player :
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
-                name === 'MoonPalace' ? sleeve : helmet?.action
+                name === 'MoonPalace' ? sleeve : helmet?.action ?? bikes.find(bike => name === bike.mesh)?.action
             if (action) {
                 actions.set(child,action)
                 targets.push(child)
@@ -129,13 +173,14 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function nearby(position: T.Vector3): Action[] {
-        if (state.helmet) return []
+        if (state.helmet || state.motorcycle) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
-        if (z < -9 && z > -12.98 && x > -2.35 && x < 4.42) return helmets.map(h => h.action)
+        const nearBay = Math.hypot(x-bay.x,z-bay.z) < 5.7
+        if (z < -8.13 && z > -12.98 && x > -3.27 && x < 4.42) return nearBay ? both : bikesOnly
         if (x < -5.15 && z > -5.4) return [player,sleeve]
-        if (Math.hypot(x-bay.x,z-bay.z) < 5.7) return [headlights,raise]
+        if (nearBay) return bayActions
         return []
     }
     function hit(ray: T.Raycaster) {
@@ -160,8 +205,15 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         door.rotation.y = 1.5 * T.MathUtils.smoothstep(swing,0,1)
         for (const h of helmets) {
             const turn = h.pivot.rotation
-            if (!state.helmet && turn.y !== 0) {
-                turn.y = ease(Math.atan2(Math.sin(turn.y),Math.cos(turn.y)),0,3.8)
+            const held = state.helmet?.pivot === h.pivot
+            if (!held && turn.y !== 0) {
+                turn.y = ease(Math.atan2(Math.sin(turn.y),Math.cos(turn.y)),0,6.65)
+            }
+            if (held || h.amount > 0) {
+                h.amount = ease(h.amount,held ? 1 : 0,2.1)
+                const t = T.MathUtils.smoothstep(h.amount,0,1)
+                h.inner.quaternion.slerpQuaternions(identity,h.upright,t)
+                h.pivot.position.y = h.base + h.rise*t
             }
             moving ||= h.previous !== turn.y
             h.previous = turn.y

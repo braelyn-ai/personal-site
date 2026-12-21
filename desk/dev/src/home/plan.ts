@@ -7,6 +7,10 @@ export const across = (z: number) => (entrance.z - z) / entrance.units
 export const depth = (x: number) => (x - entrance.x) / entrance.units
 export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
 export const fridgeHinge = { x: -.989, z: -17.214 }
+export const motorcycles = [
+    { mesh: 'MT10', name: 'Yamaha MT-10', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },
+    { mesh: 'SuperDuke', name: 'KTM 1290 Super Duke', x: -.173, z: -11.575, yaw: -.53, left: -1.804, right: .341 },
+]
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
 const landing = 3.52
 

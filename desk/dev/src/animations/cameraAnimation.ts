@@ -80,7 +80,7 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
     } else {
         const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
-            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet
+            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet ?? state.motorcycle
         if (focus) {
             let height = focus.height
             if (focus === screen) {
