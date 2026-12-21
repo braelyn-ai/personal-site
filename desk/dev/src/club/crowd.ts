@@ -4,7 +4,7 @@ import type { AppState } from '../types'
 import type { Walk } from './walk'
 import { choreographer, crowdLayout, joints } from './choreography'
 import { periodOf } from './rhythm'
-import { eyeHeight } from './path'
+import { chair, eyeHeight } from './path'
 import type { crowdShadows } from './shadows'
 import crowdUrl from './assets/crowd.glb?url'
 import vertexShader from './dancer.vert?raw'
@@ -116,7 +116,7 @@ export async function fillFloor(
                     gl_FragColor=vec4(0.,0.,0.,.59*(1.-smoothstep(.0,.49,d)));
                 }`,
         }),2)
-    const soles = ['bootL','bootR'].map(name => (self*joints.length+joints.indexOf(name))*12)
+    const soles = ['bootL','bootR'].map(name => joints.indexOf(name))
     const boot = new THREE.Vector3()
     const sole = new THREE.Matrix4()
     contact.name = 'Boot contact'
@@ -125,12 +125,13 @@ export async function fillFloor(
     visitor.setColorAt(0,new THREE.Color(self,people[self].tint,1))
     visitor.count = 1
     passage.add(visitor,contact)
-    const batches = [...outfits.flat(),headphones,keys,shade]
+    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge').length)
+    const batches = [...outfits.flat(),headphones,keys,shade,footfalls]
     const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion()
     const position = new THREE.Vector3(), scale = new THREE.Vector3()
     const sphere = new THREE.Sphere(new THREE.Vector3(),9.2)
     const frustum = new THREE.Frustum()
-    const floor = new THREE.Box3(new THREE.Vector3(-35,-27,22),new THREE.Vector3(35,-7,110))
+    const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,-7,110))
     const corner = new THREE.Box3(new THREE.Vector3(-47,-27,149),new THREE.Vector3(-27,-9,167))
     const shifts = people.map(() => ({ offset:new THREE.Vector2(), side:new THREE.Vector2() }))
     const lastEye = new THREE.Vector2(), travel = new THREE.Vector2()
@@ -140,6 +141,13 @@ export async function fillFloor(
     let previous = -1
     let lastPose = -1
     const posed = new Set<number>()
+
+    function footPosition(actor: number, foot: number, body: THREE.Matrix4) {
+        const bones = palette.data
+        const start = (actor*joints.length+soles[foot])*12
+        const point = (k: number) => bones[k]*(foot ? 1.04 : -1.04)+bones[k+1]*.85+bones[k+2]*.49+bones[k+3]
+        return boot.set(point(start),point(start+4),point(start+8)).applyMatrix4(body)
+    }
 
     function firstPerson(beat: number) {
         const trip = state.trip
@@ -151,7 +159,8 @@ export async function fillFloor(
         const lift = trip?.shot ? THREE.MathUtils.smoothstep(count,.8,2.4)*
             (1-THREE.MathUtils.smoothstep(count,5.5,7.9))*(trip.shot===1 ? .35 : 1) : walk.handsUp
         const clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
-        palette.pose(self,people[self],beat,clearance,dance,lift,walk.gait)
+        const seat = walk.seat
+        palette.pose(self,people[self],beat,clearance,dance,lift,walk.gait,seat)
         texture.needsUpdate = true
         personal.uniforms.beat.value = beat
         personal.uniforms.dance.value = dance
@@ -166,16 +175,18 @@ export async function fillFloor(
         const x = camera.position.x-Math.sin(turn)*lean+Math.cos(turn)*sway
         const z = camera.position.z-Math.cos(turn)*lean-Math.sin(turn)*sway
         position.set(x,eyeHeight(x,z,walk.upstairs)-13,z)
-        matrix.makeRotationY(turn).setPosition(position)
+        // The visitor can turn their head without swivelling their knees
+        // through the chair arms. Blend on the short arc across +/- pi.
+        position.x += seat*(chair.x-position.x)
+        position.z += seat*(Math.max(chair.z+.26,camera.position.z-.71)-position.z)
+        const face = turn + seat*Math.atan2(Math.sin(Math.PI-turn),Math.cos(Math.PI-turn))
+        matrix.makeRotationY(face).setPosition(position)
         visitor.setMatrixAt(0,matrix)
         visitor.instanceMatrix.needsUpdate = true
         // Project each boot onto the floor under it. A single fixed shadow
         // would stay behind in the empty space between strides.
-        const bones = palette.data
         for (let i=0;i<2;i++) {
-            const point = (k: number) => bones[k]*(i ? 1.04 : -1.04)+bones[k+1]*.85+bones[k+2]*.49+bones[k+3]
-            const first = soles[i]
-            boot.set(point(first),point(first+4),point(first+8)).applyMatrix4(matrix)
+            footPosition(self,i,matrix)
             boot.y = eyeHeight(boot.x,boot.z,walk.upstairs)-13+.048
             contact.setMatrixAt(i,sole.copy(matrix).setPosition(boot))
         }
@@ -215,7 +226,9 @@ export async function fillFloor(
             if (role === 'visitor') continue
             if (role === 'corner' ? !inCorner : !inClub) continue
             let clearance = 1
-            const mask = casting && role==='floor' ? shadows.affects(x,z) : 0
+            const edge = role==='edge'
+            const dancing = role==='floor' || edge
+            const mask = casting && dancing ? shadows.affects(x,z) : 0
             const dj = role === 'dj'
             sphere.center.set(x,-19,z)
             const visible = frustum.intersectsSphere(sphere)
@@ -226,14 +239,18 @@ export async function fillFloor(
             // they've passed. A radial push alone would carry a dancer
             // down the aisle and snap them back through the camera.
             const { offset: shift, side } = shifts[i]
-            const near = role==='floor' && distance<7.8 && camera.position.y < -4
+            const near = dancing && distance<7.8 && camera.position.y < -4
             if (!near) side.set(0,0)
             else if (side.lengthSq()===0) {
-                if (crossing) side.set(travel.y,-travel.x)
+                if (edge && Math.abs(x)>32) {
+                    // Give way across the aisle, away from the adjacent
+                    // columns, instead of backing up into a speaker stack.
+                    side.set(Math.sign(x),0)
+                } else if (crossing) side.set(travel.y,-travel.x)
                 else side.set(dx,dz).normalize()
                 if (dx*side.x+dz*side.y<0) side.negate()
             }
-            const reach = near ? THREE.MathUtils.clamp(4.28-dx*side.x-dz*side.y,0,4.72) *
+            const reach = near ? THREE.MathUtils.clamp((edge ? 5.12 : 4.28)-dx*side.x-dz*side.y,0,edge ? 5.2 : 4.72) *
                 (1-THREE.MathUtils.smoothstep(distance,2.1,7.8)) : 0
             shift.x = THREE.MathUtils.damp(shift.x, side.x*reach, 13, elapsed)
             shift.y = THREE.MathUtils.damp(shift.y, side.y*reach, 13, elapsed)
@@ -262,7 +279,13 @@ export async function fillFloor(
                 keys.setColorAt(keys.count,tint)
                 keys.setMatrixAt(keys.count++,matrix)
             }
-            if (role === 'floor' || role === 'corner') {
+            if (edge) {
+                for (let foot=0;foot<2;foot++) {
+                    footPosition(i,foot,matrix)
+                    boot.y = -27+.048
+                    footfalls.setMatrixAt(footfalls.count++,sole.copy(matrix).setPosition(boot))
+                }
+            } else if (!dj) {
                 matrix.elements[13]+=.044
                 shade.setMatrixAt(shade.count++,matrix)
             }

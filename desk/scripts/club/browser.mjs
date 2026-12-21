@@ -58,10 +58,18 @@ async function checkAcoustics(page) {
 async function checkSwipes(page, isChromium) {
     const canvas = page.locator('body > canvas')
     const home = page.locator('.home')
+    const stand = page.locator('.stand')
+    const stick = page.locator('.stick')
+    const rise = async () => {
+        await stand.tap()
+        await stick.waitFor()
+        assert.ok(!await stand.isVisible())
+    }
     const returnToDesk = async () => {
         await home.tap()
         await home.waitFor({ state: 'hidden' })
-        await page.locator('.stick').waitFor()
+        await stand.waitFor()
+        assert.ok(!await stick.isVisible())
     }
 
     // Drop the capture notification on purpose. The release alone must end
@@ -73,6 +81,10 @@ async function checkSwipes(page, isChromium) {
     await page.mouse.down()
     await page.mouse.move(93, 408)
     await page.mouse.up()
+    // Swiping from the chair only turns the head.
+    assert.ok(await stand.isVisible())
+    assert.ok(!await home.isVisible())
+    await rise()
     await home.waitFor()
     assert.equal(await canvas.evaluate(el => el.style.cursor), '')
     await returnToDesk()
@@ -82,7 +94,7 @@ async function checkSwipes(page, isChromium) {
         // contacts, an OS cancellation and a fast swipe immediately afterward.
         const client = await page.context().newCDPSession(page)
         const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
-        const stick = page.locator('.stick')
+        await rise()
         const { x, y, width, height } = await stick.boundingBox()
         const thumb = { x: x + width / 2, y: y + height / 2, id: 1 }
         const start = { x: 290, y: 430, id: 2 }
@@ -95,6 +107,7 @@ async function checkSwipes(page, isChromium) {
         await touch('touchCancel')
         await page.waitForFunction(() => document.querySelector('.stick i').style.transform === '')
         await returnToDesk()
+        await rise()
         await touch('touchStart', start)
         await touch('touchMove', end)
         await touch('touchEnd')
@@ -168,6 +181,7 @@ try {
     }
     const controls = page.locator('.controls:not([hidden])')
     const stick = page.locator('.stick')
+    const stand = page.locator('.stand')
     const decks = page.locator('.keyboard-actions')
     const drag = async (dx, dy) => {
         await page.mouse.move(56, 416)
@@ -185,7 +199,8 @@ try {
     await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
     assert.equal(await page.locator('.audio, .lights, .back, .floor, .podium').count(), 0)
     await tap(195, 527)
-    await stick.waitFor()
+    await stand.waitFor()
+    assert.ok(!await stick.isVisible())
     assert.ok(models.some(path => path.endsWith('/crowd.glb')))
     assert.ok(models.some(path => path.endsWith('/mobile/metal_desk/scene.glb')))
     assert.ok(!models.some(path => path.endsWith('/metal_desk/scene.glb') && !path.includes('/mobile/')))
@@ -229,6 +244,8 @@ try {
     console.log('Kept the stick available and skipped the reduced-motion sequence.')
     // Discover the room by turning to the right and tapping the actual
     // flight. With reduced motion the landing is reached in a single cut.
+    await stand.tap()
+    await stick.waitFor()
     await drag(209, 17)
     await drag(209, 17)
     await decks.getByText('stairs').waitFor({ state: 'attached' })
@@ -258,6 +275,8 @@ try {
     await page.locator('.home').tap()
     await decks.getByText('notebook').waitFor({ state: 'attached' })
     // Cross both thresholds by tapping the two physical doorways.
+    await stand.tap()
+    await stick.waitFor()
     await drag(209,17)
     await drag(209,17)
     await decks.getByText('stairs').waitFor({ state: 'attached' })

@@ -24,7 +24,7 @@ export function walkable(x: number, z: number, homeReady = true, upper = false) 
     // At arm's length from the controls, the front row can reach up and
     // turn sideways without putting a hand through the lip of the booth.
     if (z > 92.4 + 2.6*MathUtils.smoothstep(side,4.4,11)) return false
-    if (z < 5.2 && x > -8.6 && x < 16.25) return false // desk and chair
+    if (z < 5.2 && side < 8.6) return false // desk
     if (z < 9 && side < 43) return true
     if (side > 31.4 && side < 42.6 && z >= 8 && z <= 39) return true
     if (side < 28.5 && z < 22.3) return true
@@ -127,15 +127,27 @@ export function entryProgress(elapsed: number) {
     return MathUtils.smootherstep(elapsed, 990, 3770)
 }
 
+// The wooden chair sits at (.5, -5, 6), with the cushion at y = -4.
+// Include approaches from the sides but leave the path along the rail open.
+export const chair = { x: .5, z: 6, arc: MathUtils.degToRad(80) }
+
+export function stepDistance(lateral: number, slope: number) {
+    return 5.84 * (1-.39*Math.abs(lateral)) * (1-.68*Math.abs(slope))
+}
+
+export function nearChair(x: number, z: number) {
+    return z < 11.3 && Math.hypot(Math.max(0, Math.abs(x-chair.x)-1.9), Math.max(0,z-chair.z-1.6)) < 3.7
+}
+
 export function deskView(aspect: number) {
     const portrait = 1 - MathUtils.smoothstep(aspect, .48, 1.17)
-    const homePitch = -Math.atan2(4, Math.hypot(8, 1))
+    const x = chair.x - .4 * portrait
+    const z = chair.z + 1.18 + 1.58 * portrait
     return {
-        x: 1 - .9 * portrait,
-        z: 8 + 1.05 * portrait,
-        yaw: Math.atan2(-1 + .48 * portrait, 8 + 1.05 * portrait),
-        pitch: MathUtils.lerp(homePitch, -.355, portrait),
-        fov: 75 + 33 * portrait,
+        x, y: 2.825 + .38 * portrait, z,
+        yaw: Math.atan2(-x-.44, z),
+        pitch: MathUtils.lerp(-.324, -.308, portrait),
+        fov: 75 + 37 * portrait,
         walkingFov: 75 + 11 * portrait,
     }
 }
@@ -144,12 +156,16 @@ export function deskView(aspect: number) {
 // Aim at the nearest landing when starting from the side of the mezzanine.
 export function routeToFloor(x: number, z: number, side = x < 0 ? -1 : 1) {
     const route = []
-    // If the visitor picked the opposite flight, cross along the open
-    // gallery between the two rails, clear of the back of the desk.
-    if (x * side < 0) {
-        route.push(new Vector2(x, 7.4))
+    // Cross behind the backrest before lining up with the opposite stairs.
+    if (x * side < 0 && Math.abs(x) >= 28) {
+        route.push(new Vector2(x, 7.4),new Vector2(Math.sign(x)*26, 7.4))
+        x = Math.sign(x)*26
         z = 7.4
-    } else if (Math.abs(x) < 30 && z > 8) route.push(new Vector2(side * 26, 7.4))
+    }
+    if (Math.abs(x)<28 && (x*side < 5 || z > 8)) {
+        if (z < 11.8 && x*side < 5) route.push(new Vector2(x, 12))
+        route.push(new Vector2(17*side, 12), new Vector2(side*26, 7.4))
+    }
     if (z <= 9 || Math.abs(x) < 30) route.push(new Vector2(side * 37, 7.4))
     route.push(new Vector2(side * 37, 41), new Vector2(side * 26, 43), new Vector2(0, 62))
     return route

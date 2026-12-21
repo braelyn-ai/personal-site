@@ -6,7 +6,7 @@ import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/chor
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
-import { frontDance } from '../dev/src/club/path'
+import { frontDance, stepDistance, walkable } from '../dev/src/club/path'
 
 test('the floor keeps a route to the decks and enough space for each dancer', () => {
     const people = crowdLayout()
@@ -55,6 +55,39 @@ test('front rows move harder and keep some quiet dancers between them', () => {
     expect(rear.some(m=>m.travel<.01)).toBeTrue()
     expect(rail.filter(m=>m.travel>5).length).toBeGreaterThan(rail.length/2)
     expect(crowdLayout().filter(p=>p.role==='corner')).toHaveLength(2)
+})
+
+test('the outside dancers have open space, large steps and clearance under the gallery lamps', () => {
+    const dancers = crowdLayout().filter(p => p.role==='floor' || p.role==='edge')
+    const outside = dancers.filter(p => p.role==='edge')
+    expect(outside.length).toBeGreaterThanOrEqual(8)
+    const { pose,data } = choreographer(1)
+    for (const actor of outside) {
+        expect(walkable(actor.x,actor.z)).toBeTrue()
+        for (const other of dancers) if (other!==actor) {
+            expect(Math.hypot(actor.x-other.x,actor.z-other.z)).toBeGreaterThanOrEqual(8)
+        }
+        let low=Infinity, high=-Infinity, hands=0, step=0
+        const moves = new Set<number>()
+        for (let frame=0; frame<144*12; frame++) {
+            const beat = frame/12
+            pose(0,actor,beat)
+            moves.add(phrase(actor,beat).from)
+            const hip=point(data,0,'hips',0,7.36,0)
+            low=Math.min(low,hip.x)
+            high=Math.max(high,hip.x)
+            for (const [s,tag] of [[-1,'L'],[1,'R']] as const) {
+                hands=Math.max(hands,point(data,0,'hand'+tag,s*2,5.25,.4).y*actor.size)
+                const foot=point(data,0,'boot'+tag,s*1.04,.85,0)
+                step=Math.max(step,foot.y-.85)
+                if (frame%12===0) expect(foot.y).toBeCloseTo(.85,4)
+            }
+        }
+        expect(high-low).toBeGreaterThan(2)
+        expect(step).toBeGreaterThan(1.42)
+        expect(hands).toBeLessThan(15.35)
+        expect(moves.size).toBeGreaterThanOrEqual(4)
+    }
 })
 
 test('every clubgoer changes steps, including the back row, on staggered phrases', () => {
@@ -147,6 +180,27 @@ test('standing still relaxes the first-person rig and walking swings opposite ar
         const right=point(data,0,'handR',2,6.52,.38)
         const leg=point(data,0,'bootR',1.04,.85,0).z-point(data,0,'bootL',-1.04,.85,0).z
         expect((left.z-right.z)*leg).toBeGreaterThan(3)
+    }
+})
+
+test('flat forward, backward and sideways steps have a stationary support foot', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    for (const [forward,lateral] of [[1,0],[-1,0],[0,1],[0,-1],[.6,.8]]) {
+        const length = stepDistance(lateral,0)
+        let anchor: Vector3 | undefined
+        for (let f=0; f<100; f++) {
+            const t=f/100
+            pose(0,visitor,0,1,0,0,{phase:t*2*Math.PI,weight:1,forward,lateral,slope:0,breath:0})
+            const a = point(data,0,'bootR',1.04,.85,0)
+            const b = point(data,0,'bootL',-1.04,.85,0)
+            expect(a.x-b.x).toBeGreaterThan(.87)
+            const support = t<.5 ? a : b
+            support.z+=forward*2*t*length
+            support.x+=lateral*2*t*length
+            if (f%50===0) anchor=support
+            expect(Math.hypot(support.x-anchor!.x,support.z-anchor!.z)).toBeLessThan(.005)
+        }
     }
 })
 

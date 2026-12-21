@@ -19,13 +19,14 @@ test('a stale WebKit viewport cannot strand the landscape keyboard below the scr
     })
 })
 
-test('desktop opens at the original 75° desk camera looking at the origin', () => {
+test('desktop keeps a 75° lens, seated above the chair and aimed at the desktop', () => {
     const camera = deskView(16 / 9)
-    expect(camera.x).toBe(1)
-    expect(camera.z).toBe(8)
+    expect(camera.x).toBe(.5)
+    expect(camera.z).toBeWithin(5,8.5)
+    expect(camera.y).toBeWithin(2,3.3)
     expect(camera.fov).toBe(75)
-    expect(Math.tan(camera.yaw) * camera.z).toBeCloseTo(-camera.x)
-    expect(Math.tan(camera.pitch) * Math.hypot(camera.x, camera.z)).toBeCloseTo(-4)
+    expect(Math.abs(camera.x+Math.tan(camera.yaw)*camera.z)).toBeLessThan(1)
+    expect(Math.abs(camera.y+Math.tan(camera.pitch)*camera.z/Math.cos(camera.yaw))).toBeLessThan(1)
 })
 
 test('entry crosses the threshold after the swing and stops at the desk at every aspect', () => {

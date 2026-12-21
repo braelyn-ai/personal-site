@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test'
 import { exposure } from '../dev/src/animations/exposure'
 import { Walk } from '../dev/src/club/walk'
+import { chair, deskView, nearChair } from '../dev/src/club/path'
 import type { AppState } from '../dev/src/types'
 
-test('look and stride slow together, steering both glimpses and returning to the same spot', () => {
+function inRoom(run: (walk: Walk, state: AppState, step: (frames: number) => void) => void) {
     const screen = {
         innerWidth: 390, innerHeight: 844,
         window: { addEventListener() {}, matchMedia: () => ({ matches: false }) },
@@ -19,6 +20,17 @@ test('look and stride slow together, steering both glimpses and returning to the
                 walk.cut = false
             }
         }
+        run(walk,state,step)
+    } finally {
+        for (const [key,descriptor] of saved) {
+            if (descriptor) Object.defineProperty(globalThis,key,descriptor)
+            else Reflect.deleteProperty(globalThis,key)
+        }
+    }
+}
+
+test('look and stride slow together, steering both glimpses and returning to the same spot', () => {
+    inRoom((walk,state,step) => {
         walk.pitch = walk.yaw = 0
         walk.look(100,50,true)
         const turn = walk.yaw, tilt = walk.pitch
@@ -30,6 +42,7 @@ test('look and stride slow together, steering both glimpses and returning to the
         walk.look(100,50,true)
         expect(walk.yaw/turn).toBeCloseTo(.34)
         expect(walk.pitch/tilt).toBeCloseTo(.34)
+        walk.atDesk = false
         walk.position.set(0,12)
         walk.yaw = 0
         walk.stick.set(-1,0)
@@ -68,10 +81,65 @@ test('look and stride slow together, steering both glimpses and returning to the
         expect(walk.position.equals(origin)).toBeTrue()
         expect(walk.pitch).toBe(pitch)
         expect(walk.drift.length()).toBe(0)
-    } finally {
-        for (const [key,descriptor] of saved) {
-            if (descriptor) Object.defineProperty(globalThis,key,descriptor)
-            else Reflect.deleteProperty(globalThis,key)
+    })
+})
+
+test('sit from either side or behind, pan 160 degrees, then stand clear of the chair', () => {
+    inRoom((walk,state,step) => {
+        const view = deskView(390/844)
+        for (const [x,z,yaw] of [[11,7,-Math.PI/2],[-11,8,Math.PI/2],[.5,17,Math.PI*4]]) {
+            walk.atDesk = false
+            walk.position.set(x,z)
+            walk.yaw = yaw
+            walk.pressed.add('KeyW')
+            step(84)
+            expect(walk.atDesk).toBeTrue()
+            expect(walk.eye.y).toBeCloseTo(view.y)
+            const seated = walk.position.clone()
+            expect(seated.x).toBeCloseTo(view.x)
+            expect(seated.y).toBeCloseTo(view.z)
+            walk.look(-5000,135,true)
+            expect(walk.yaw).toBeCloseTo(-chair.arc)
+            walk.look(5000,0,false)
+            expect(walk.yaw).toBeCloseTo(chair.arc)
+            walk.pressed.add('ArrowLeft')
+            walk.pressed.add('KeyS')
+            walk.stick.set(1,1)
+            step(97)
+            expect(walk.yaw).toBeCloseTo(-80*Math.PI/180)
+            expect(walk.position.equals(seated)).toBeTrue()
+            expect(walk.gait.weight).toBe(0)
+            state.isFocusingOnScreen = true
+            step(5)
+            expect(walk.stand()).toBeFalse()
+            state.isFocusingOnScreen = false
+            expect(walk.stand()).toBeTrue()
+            step(80)
+            expect(walk.seat).toBe(0)
+            expect(walk.atDesk).toBeFalse()
+            expect(nearChair(walk.position.x,walk.position.y)).toBeFalse()
+            expect(walk.eye.y).toBeCloseTo(4)
         }
-    }
+    })
+})
+
+test('the balcony stays open for passers-by and reduced motion snaps into the seat', () => {
+    inRoom((walk,_,step) => {
+        Object.defineProperty(walk.motion,'matches',{value:true})
+        walk.stand()
+        step(1)
+        expect(walk.seat).toBe(0)
+        walk.position.set(-12,13)
+        walk.yaw=Math.PI/2
+        walk.stick.set(0,-1)
+        step(75)
+        expect(walk.position.x).toBeGreaterThan(10)
+        expect(walk.atDesk).toBeFalse()
+        walk.position.set(.5,11.4)
+        walk.yaw=0
+        step(3)
+        expect(walk.seat).toBe(1)
+        expect(walk.atDesk).toBeTrue()
+        expect(walk.stick.length()).toBe(0)
+    })
 })

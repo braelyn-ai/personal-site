@@ -41,6 +41,14 @@ void main(){
     float glint=pow(max(0.,dot(n,normalize(eye+vec3(.83,.57,.21)))),43.);
     c+=glint*(.027+.48*smoothstep(.16,.42,paint.b))*cold;
     c*=.14+.86*height;
+    // Warm practicals under the side galleries catch a back or a wrist
+    // between sweeps of the four stage lights.
+    if(abs(world.x)>29. && world.z<96.){
+        vec3 lamp=vec3(sign(world.x)*41.,-11.45,world.z<68.?56.:80.)-world;
+        float pool=smoothstep(29.,36.,abs(world.x))/(1.+.014*dot(lamp,lamp));
+        float lit=max(0.,dot(n,normalize(lamp)));
+        c+=vec3(1.,.43,.18)*pool*((.19+.65*lit)*paint+(.04+.25*lit)*edge);
+    }
     if(world.z>99.){
         // The small work lamps on the decks catch the mixer, hands and
         // bottom of the headphones, even between sweeps of the rig.

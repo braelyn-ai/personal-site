@@ -62,7 +62,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     root.hidden = true
     root.innerHTML = `
       <div class="stick" aria-hidden="true"><i></i></div>
-      <span class="instructions">${mobile ? 'swipe to look · left stick to walk' : 'drag to look · wasd to walk'}</span>
+      <button class="stand" aria-label="Stand up" hidden>${icon('M6 11l6-6 6 6M12 5v14')}stand</button>
+      <span class="instructions"></span>
       <div class="controls">
         <button class="home" aria-label="Return to desk">${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}desk</button>
       </div>
@@ -91,6 +92,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         shell.appendChild(control)
     }
     const stick = root.querySelector<HTMLElement>('.stick')!
+    const stand = root.querySelector<HTMLButtonElement>('.stand')!
+    stand.onclick = () => { walk.stand() }
     const thumb = stick.querySelector('i')!
     walk.motion.addEventListener('change', e => { state.softLights = e.matches })
     function reset() {
@@ -149,8 +152,11 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
         rotateHint.hidden = mode !== 'model'
         controls.hidden = focus || mode === 'trip'
-        instructions.hidden = !state.clubReady || mode !== 'desk'
-        stick.hidden = !mobile || state.isIntro || focus || !state.clubReady
+        stand.hidden = mode !== 'desk' || !state.clubReady
+        instructions.hidden = !state.clubReady || (mode !== 'desk' && mode !== 'explore') || walk.downstairs
+        instructions.textContent = walk.atDesk ? mobile ? 'swipe to look' : 'drag to look · space to stand' :
+            mobile ? 'left stick to walk' : 'wasd to walk'
+        stick.hidden = !mobile || state.isIntro || focus || !state.clubReady || mode === 'desk'
         if (stick.hidden || root.hidden) holder.cancel()
         home.hidden = walk.atDesk
     }

@@ -149,10 +149,12 @@ export function setupInteractions(
             // Only the real flight and its banister. Steam pipes and the
             // flyer at the top share the same batched Blender mesh.
             const { x, y, z } = hit.point
-            if (walk.downstairs || z < 9.8 || z > 38 || y > -1 || Math.abs(x) > 44.1) return
+            if (walk.atDesk || walk.downstairs || z < 9.8 || z > 38 || y > -1 || Math.abs(x) > 44.1) return
         }
         if (hit?.object.userData.podium && (!walk.onFloor || walk.onPodium)) return
-        if (hit && hit.distance < (hit.object.userData.url ? 32 : 45)) return hit
+        // Both staircases should be reachable just after standing beside
+        // the chair, including the farther flight across the mezzanine.
+        if (hit && hit.distance < (hit.object.userData.url ? 32 : hit.object.userData.stairs ? 57 : 45)) return hit
     }
 
     function hover(x: number, y: number) {

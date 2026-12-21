@@ -169,7 +169,7 @@ body > canvas, .walk {
 .walk .instructions {
   position: absolute;
   bottom: calc(var(--bottom) + 14px);
-  left: max(var(--edge), env(safe-area-inset-left));
+  left: calc(max(var(--edge), env(safe-area-inset-left)) + 98px);
   animation: hint 8s both;
 }
 
@@ -178,7 +178,7 @@ body > canvas, .walk {
   12%, 83% { opacity: .82 }
 }
 
-.stick {
+.stick, .walk .stand {
   position: absolute;
   bottom: var(--bottom);
   left: max(var(--edge), env(safe-area-inset-left));
@@ -191,6 +191,21 @@ body > canvas, .walk {
   place-items: center;
   pointer-events: auto;
 }
+
+.walk .stand {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  opacity: .94;
+  background: rgb(8 8 10 / 48%);
+  border-color: #fff8;
+}
+.walk .stand:is(:hover, :focus-visible) {
+  background: rgb(8 8 10 / 70%);
+  border-color: #fffc;
+  text-decoration: none;
+}
+.walk .stand:active { transform: scale(.96); }
 
 .stick i {
   width: 28px;
@@ -214,7 +229,7 @@ body > canvas, .walk {
 }
 @media (max-height: 500px) {
   .is-mobile .instructions { bottom: calc(var(--bottom) + 14px); }
-  .stick { width: 72px; height: 72px; }
+  .stick, .walk .stand { width: 72px; height: 72px; }
   .walk { --edge: 8px; }
   .is-mobile .easter-egg-notification { display: none; }
 }
@@ -278,7 +293,7 @@ body > canvas, .walk {
   .walk .controls .home svg { display: none; }
 }
 @media (max-width: 360px) {
-  .stick { width: 68px; height: 68px; }
+  .stick, .walk .stand { width: 68px; height: 68px; }
   .walk { --edge: 7px; }
 }
 @media (prefers-reduced-motion: reduce) {

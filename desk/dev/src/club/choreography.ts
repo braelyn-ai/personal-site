@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, Vector4 } from 'three'
 import type { Walk } from './walk'
+import { stepDistance } from './path'
 
 const V = Vector3
 const { sin, cos, PI } = Math
@@ -16,7 +17,7 @@ export interface Dancer {
     energy: number
     style: number
     tint: number
-    role: 'floor' | 'dj' | 'visitor' | 'corner'
+    role: 'floor' | 'edge' | 'dj' | 'visitor' | 'corner'
 }
 
 export function crowdLayout(): Dancer[] {
@@ -44,6 +45,17 @@ export function crowdLayout(): Dancer[] {
             phase: random() * 16, energy: .58 + .58*front + random()*.2, tint: random(),
         })
     }
+    // Leave at least a metre between the big steps and the next dancer,
+    // clear of the stacks, rear steps and the way into the warehouse.
+    for (const [x,z,yaw,style,outfit] of [
+        [-20.95,33.9,.45,8,2], [20.39,34.41,-.89,10,5],
+        [-36.77,55.55,.97,9,4], [36.57,56.78,-1.47,7,3],
+        [-37.6,65.53,1.52,7,1], [37.76,65.77,-.74,9,6],
+        [-36.55,87.89,1.22,10,7], [36.34,87.23,-1.68,8,0],
+    ]) people.push({
+        x,z,yaw,style,outfit, role:'edge', size:.925+random()*.046, breadth:.91+random()*.085,
+        phase:random()*16, energy:1.45+random()*.14, tint:random(),
+    })
     people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
     people.push({ x:-37.2, z:160.6, yaw:-2.61, size:1.045, breadth:1, style:0, phase:7, tint:.54, energy:.18, outfit:2, role:'corner' })
     people.push({ x: 0, z: 104.25, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
@@ -55,15 +67,16 @@ export function crowdLayout(): Dancer[] {
 // shuffle, a stomper will join a hands-up response, and the back row gets
 // a breather between bursts of footwork. Never change steps in mid-air.
 const phrases = [
-    [0,1,6,2,0,5], [1,2,1,5,6,3], [2,3,4,2,5,1], [3,2,5,3,1,4],
-    [4,2,3,4,5,2], [5,4,1,5,2,3], [6,5,0,1,6,2],
+    [0,1,6,2,0,5], [1,2,11,5,6,3], [2,3,4,2,5,12], [3,2,5,3,11,4],
+    [4,12,3,4,5,2], [5,4,1,5,2,11], [6,5,0,1,6,12],
+    [7,10,8,7,9,12], [8,7,9,8,10,5], [9,8,10,9,12,7], [10,9,7,10,4,8],
 ]
 
 export function phrase(dancer: Dancer, beats: number) {
     const { role, phase, style, tint } = dancer
-    if (role !== 'floor') return { from: style, to: style, mix: 0 }
+    if (role !== 'floor' && role !== 'edge') return { from: style, to: style, mix: 0 }
     const pattern = phrases[style]
-    const length = 12 + 4*(Math.floor(phase*7)%4)
+    const length = (role==='edge' ? 8 : 12) + 4*(Math.floor(phase*7)%4)
     const count = beats + 4*Math.floor(tint*length/4)
     const index = Math.floor(count/length)
     const k = index*(tint>.5 ? 1 : -1)
@@ -72,6 +85,15 @@ export function phrase(dancer: Dancer, beats: number) {
         from: mod(k), to: mod(k+(tint>.5 ? 1 : -1)),
         mix: smoothstep(count-index*length,length-2,length),
     }
+}
+
+// Each travelling foot has its own landing marks two beats apart. A new
+// phrase changes the path through the air, never a planted footprint.
+function landing(out: Vector3, phase: number, beat: number, s: number) {
+    const angle = PI*.25*beat+phase
+    const x = 1.21*sin(angle)+.28*sin(angle*.5+phase)
+    const z = .72*cos(angle)+.27*sin(angle*1.5)
+    return out.set(s*(1.12+.19*sin(angle*2+s))+x,.85,z)
 }
 
 // The pose texture contains affine matrices in three RGBA texels per bone.
@@ -166,79 +188,127 @@ export function choreographer(count: number) {
     }
 
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0,
-        gait?: Walk['gait']) {
+        gait?: Walk['gait'], seat = 0) {
         row = index
         const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
+        const edge = role === 'edge', floor = edge || role==='floor'
         const { from, to, mix } = phrase(dancer,beats)
         const amount = (n: number) => (from===n ? 1-mix : 0)+(to===n ? mix : 0)
         const nod = amount(0)+amount(6)
-        const stomp = amount(4), shuffle = amount(5), drive = amount(2)
+        const stomp = amount(4)+amount(9), shuffle = amount(5)+amount(8), drive = amount(2)+amount(7)
         // The feet change on whole kicks. Keep the spread of the actual
         // impacts small (about 10 ms) while varying the lead leg and phrase.
         const count = beats + Math.round(phase) + (player ? 0 : .022*sin(phase*34))
-        const step = PI*count, long = PI*(beats+phase)/4
+        const pulse = PI*count, long = PI*(beats+phase)/4
+        // A straight or swung recovery, a favourite side and a different
+        // amount of weight on the backbeat. The kick itself stays put.
+        const lead = sin(phase*17.64)
+        const step = floor ? pulse+.17*lead*sin(2*pulse) : pulse
+        const shoulder = step-.27+.26*cos(phase*2.7)+.09*sin(long)
+        const armPhase = shoulder-.19+.18*lead
+        const pocket = sin(.5*long+phase*3)
+        const accent = (.5+.5*cos(pulse-.24))*lead
         const reply = sin(long*.5+.71)
-        const dip = .5+.5*cos(2*step-.18)
-        const bounce = dip*(.75+.25*dip)
-        const sway = cos(step-.18)
-        const push = energy*(.84+.16*reply)*(1-nod*(dj||waiting ? .38 : .18))
-        const turn = push*((.18+.14*drive)*sin(step+.64)+.16*sin(long))
-        const lift = .17+(.49+.27*stomp-(dj||waiting ? .25 : .119)*nod)*push*bounce
+        const dip = .5+.5*cos(2*pulse-.18)
+        const spring = floor ? .24+.21*lead : .25
+        const bounce = dip*(1-spring*(1-dip))
+        const sway = floor ? sin(step+.33+.46*lead) : cos(step-.18)
+        const strength = floor ? .84+.115*reply+.115*accent+.084*pocket : .84+.16*reply
+        const push = energy*strength*(1-nod*(dj||waiting ? .38 : .18))
+        const turn = push*((.18+.14*drive)*sin(step+.64)+.16*sin(long))+(floor ? .12*lead*pocket : 0)
+        const lift = (edge ? .43 : .17)+(.49+.27*stomp-(dj||waiting ? .25 : .119)*nod)*push*bounce
         const lean = dj ? .28+.14*sin(long) : .064+push*((.14+.16*stomp)*bounce+.078*cos(long))
+            +(floor ? .058*sin(shoulder+phase)+.1*amount(11)+.052*lead : 0)
         const beatInBar = (beats+phase)%16
         const raise = smoothstep(beatInBar,2.4,4.7)*(1-smoothstep(beatInBar,6.6,8.7))
         const sniff = smoothstep(beatInBar,5.63,6.12)*(1-smoothstep(beatInBar,6.21,6.78))
         pivot.set(dj ? .56*sin(long) : (.4+.14*shuffle)*sway*push,7.36-lift,-.17+.13*cos(step+.4))
+        if (edge) {
+            landing(dest,phase,count-.49,0)
+            pivot.x = .27*pivot.x+.91*dest.x
+            pivot.z += .83*dest.z
+        }
         const idle = player ? 1-dance : 0
-        const speed = idle*(gait?.weight ?? 0)
-        const stride = speed*cos(gait?.phase ?? 0)
-        const shift = speed*sin(gait?.phase ?? 0)
+        const speed = idle*(1-seat)*(gait?.weight ?? 0)
+        const cycle = gait?.phase ?? 0
+        const stride = speed*cos(cycle)
+        const shift = speed*sin(cycle)
         const breath = idle*(gait?.breath ?? 0)
-        const armSwing = stride*(gait?.forward ?? 0)
-        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.15*shift,
-            7.36-lift*dance-.21*idle-.32*Math.abs(stride)-.12*speed,-1.13+.19*idle)
+        const along = gait?.forward ?? 0, across = gait?.lateral ?? 0, climb = gait?.slope ?? 0
+        const length = player ? stepDistance(across,climb) : 0
+        const armSwing = speed*cos(cycle-.17)*along
+        if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.25*shift-.08*stride*across,
+            7.36-lift*dance-.21*idle-(.195+.39*cos(cycle-.03)**2+.29*across**2+.71*Math.abs(climb))*speed-1.21*seat,
+            -1.13+.19*idle+.24*seat-.08*speed*sin(2*cycle))
         if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
-        joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038,turn*.6*(1-idle)-.13*armSwing,
-            -.062*sway*push*(1-idle)+.023*shift)))
+        joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038-.13*seat,turn*.6*(1-idle)-.144*stride*along-.07*shift*across,
+            -.062*sway*push*(1-idle)+.046*shift)))
         if (waiting) {
             rotate(1,0,waist,.083+.26*raise+.1*sniff,.07*sin(long),-.04*raise)
             rotate(2,1,neck,.28+.56*raise-.17*sniff,.24*sin(long)*(1-raise),.15*raise)
         } else {
             // The sternum follows the knees, shoulders counter-rotate the
             // hips. Head nods hit a fraction after the shoulders.
-            rotate(1,0,waist,player ? .01+lean*.19*dance+.053*speed+.013*breath : lean,
-                -turn*.74*(1-idle)+.18*armSwing,(.103+.077*shuffle)*push*sin(step+.75)*(1-idle)-.04*shift)
-            rotate(2,1,neck,lean+(.09+.16*push)*cos(2*step-.59)+(dj ? .46 : .013),
-                .39*sin(long*.5)-turn,.078*sin(step+.14)*push)
+            const roll = floor ? (.105+.08*shuffle)*push*sin(shoulder+.75)+.07*lead*pocket :
+                .103*push*sin(step+.75)*(1-idle)-.052*shift
+            const twist = floor ? .16*lead*sin(shoulder-.37)+.15*sin(long+.9*phase) : 0
+            rotate(1,0,waist,player ? .01+lean*.19*dance+.062*speed+.013*breath+.102*seat : lean,
+                -turn*.74*(1-idle)+.15*armSwing+twist,roll)
+            const glance = floor ? .63*(smoothstep(sin(.37*long+phase),.51,.94))*lead : 0
+            const nodPhase = floor ? 2*shoulder-.32 : 2*step-.59
+            rotate(2,1,neck,lean+(.09+.16*push)*cos(nodPhase)+(dj ? .46 : .013),
+                .34*sin(long*.5)-.75*turn+glance,.078*sin(step+.14)*push-.36*roll)
         }
         for (let side = 0; side < 2; side++) {
             const { s, hip, knee: restKnee, ankle, shoulder, elbow, wrist } = limbs[side]
             const at = 3 + side * 6
             // One boot stays planted for the whole weight transfer. Only
             // the unloaded foot can swing, and it lands before the kick.
-            const foot = smoothstep(-s*sin(step),.08,1)
+            const foot = smoothstep(-s*sin(pulse),.08,1)
             const weight = foot*push*(1-nod)
             const cross = .26+shuffle*(.78*sin(long)-.26)
             const stepLength = .38+shuffle*(1.04*cos(long+side)-.48*cos(step)-.38)
                 +stomp*(.53-.58*s*cos(step))+drive*(.74*cos(long)-.36*s*cos(step)-.38)
             start.copy(hip).applyMatrix4(matrices[0])
             goal.set(ankle.x+s*weight*cross,ankle.y+weight*(.32+.37*stomp+.22*shuffle),stepLength*weight)
+            if (edge) {
+                const k = Math.floor((count+1-side)*.5)*2-1+side
+                landing(goal,phase,k,s)
+                landing(dest,phase,k+2,s)
+                goal.lerp(dest,MathUtils.smootherstep(count-k,1.025,1.975))
+                goal.x += foot*s*(.37+.66*drive-.42*shuffle)*clearance
+                goal.y += foot*(.73+.39*push+.42*stomp+.25*s*lead)
+                goal.z += foot*(.87*stomp-.96*shuffle+.71*sin(step+.27)+.35)
+            } else if (floor) {
+                goal.x += s*(.136*lead+.11*cos(phase*13))
+                goal.z += s*.27*sin(phase*2.4)
+            }
+            let rock = 0
             if (idle) {
-                const travel = 2.08*s*stride
-                const climb = gait?.slope ?? 0
-                const rise = Math.max(0,-s*shift)
-                // Shorten the stride on a flight. Lift the unloaded boot
-                // above the next tread before shifting the body's weight.
-                const ahead = travel*(1-.56*Math.abs(climb))
-                dest.set(ankle.x+.76*s*stride*(gait?.lateral ?? 0),
-                    ankle.y+(.58+.61*Math.abs(climb))*rise+climb*ahead,
-                    -.74+ahead*(gait?.forward ?? 0))
+                // In contact the sole recedes at walking speed. During the
+                // swing the boot rolls off the toe, passes under the hip
+                // and reaches forward again, easing into heel strike.
+                const t = (cycle/(2*PI)+(side ? 0 : .5)) % 1
+                const forward = .5-2*t+2*MathUtils.smootherstep(t,.5,1)
+                const ahead = forward*length*speed
+                const swing = smoothstep(t,.48,.68)*(1-smoothstep(t,.71,.99))
+                const toe = smoothstep(t,.31,.52)*(1-smoothstep(t,.55,.81))
+                const heel = smoothstep(t,.85,.98)+1-smoothstep(t,0,.1)
+                rock = speed*(.29*toe-.095*heel)*along
+                const rise = (.79+.72*Math.abs(climb))*swing*speed+Math.max(1.13*rock,-.49*rock)
+                // Open the stance for a sidestep. The trailing foot closes
+                // the gap without crossing through the planted ankle.
+                const spread = 1.04+speed*Math.max(-.2,.5*length*Math.abs(across)-.48)
+                dest.set(s*spread+ahead*across,.85+rise+climb*ahead,-.77+ahead*along)
+                // This seat is higher than the knee. Let the heels hang
+                // below the cushion instead of forcing the shins through it.
+                if (seat) dest.lerp(aim.set(s*1.36,2.36,2.91+s*.36),seat)
                 goal.lerp(dest,idle)
             }
-            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn*(1-idle),0,1)
+            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn*(1-idle)-.06*seat*s+(edge ? s*.3*foot : 0),0,1)
             joint(at+2,ankle,goal,q.setFromEuler(euler.set((.147+.113*shuffle)*weight*(1-idle)
-                +.17*Math.max(0,-s*shift),s*.12+.21*weight*(1-idle),0)))
+                +rock+.44*seat,s*.12+.21*weight*(1-idle)+.12*speed*across,0)))
             if (waiting) {
                 start.copy(shoulder).applyMatrix4(matrices[1])
                 if (side===0) {
@@ -296,24 +366,58 @@ export function choreographer(count: number) {
                 if (idle) {
                     // Soft elbows, wrists just ahead of the thighs. The
                     // trailing arm swings opposite the travelling boot.
-                    dest.set(s*(2.36+.14*speed+.04*breath),6.61+.28*speed+.24*Math.abs(armSwing)
-                        +.051*breath,.51-s*1.51*armSwing+.09*breath)
+                    const swing = s*armSwing
+                    const follow = speed*sin(cycle-.36)*s
+                    dest.set(s*(2.36+.12*speed+.04*breath+.08*follow+.17*swing)+.53*across*stride,
+                        6.61+.03*speed+.23*armSwing**2-.15*swing+.051*breath,
+                        .32-1.58*swing-.14*follow+.09*breath+.48*speed*Math.abs(across))
+                    if (seat) dest.lerp(aim.set(1.29*s,6.42+.04*breath,1.34-.18*s),seat)
                     goal.lerp(dest,idle)
                 }
-                reachGoal(at+3,shoulder,elbow,wrist,1.32*s,-1,.03)
-                finishHand(at,side,-s*((inside-.41+.19*pulse)*dance+1.23*idle),
-                    (s*(.22-.38*accent)+.14*pulse)*dance-.12*s*idle,
-                    (.47+.45*up+.15*pulse)*dance-idle,
-                    (.56-.4*up+.19*accent)*dance+(.3-.27*s*armSwing)*idle,true)
+                // Tuck the walking elbow behind the wrist and open it out
+                // gradually as the hands rise to dance.
+                reachGoal(at+3,shoulder,elbow,wrist,(1.32-.97*idle)*s,-1+.74*idle,.03-1.12*idle)
+                finishHand(at,side,-s*((inside-.41+.19*pulse)*dance+(1.23-1.11*seat)*idle),
+                    (s*(.22-.38*accent)+.14*pulse)*dance-(.12+.18*seat)*s*idle,
+                    (.47+.45*up+.15*pulse)*dance-(1-.55*seat)*idle,
+                    (.56-.4*up+.19*accent)*dance+(.3-.35*s*armSwing+.68*seat)*idle,true)
                 continue
             }
-            const high = smoothstep(sin(long*.5+s*1.78),-.04,.78)*clearance
-            const leading = .5+.5*s*cos(step-.1)
+            const high = smoothstep(sin(long*.5+s*1.78+.38*lead),-.04,.78)*clearance
+            // Some arms ride half time for a bar. Others catch an
+            // offbeat with one hand while the feet keep both kicks.
+            const half = smoothstep(pocket*s*lead,.13,.79)
+            const stroke = cos(armPhase)*(1-half)+sin(long*2+.23*s)*half
+            const leading = .5+.5*s*stroke
             const snap = leading*leading
+            const arc = armPhase+s*.84+phase*.47
             // Blend wrist goals, including the overhead response, before
             // solving the elbows. Mixing bone matrices would shorten the arms.
             function gesture(out: Vector4, style: number) {
                 switch (style) {
+                    case 7:
+                        // Swing the elbows wide, sweeping the opposite hand
+                        // across the sternum before the next downbeat.
+                        return out.set(1.95+clearance*(4.48*leading-2.37),
+                            9.91+.87*sin(arc)+.55*leading,2.52-.82*leading+.23*pocket,.29*high)
+                    case 8:
+                        // Running shuffle with a tucked backswing and a high guard.
+                        return out.set(2.07-.86*leading+.45*s*pocket,
+                            7.77+3.49*leading+.29*sin(arc),1.71+1.6*leading,.18*high)
+                    case 9:
+                        // Heavy double-time pushes from high to low.
+                        return out.set(1.81+1.32*clearance*cos(arc),10.59-2.04*bounce+.88*s*pocket,
+                            2.67+.88*snap+.19*sin(arc),.14*high)
+                    case 10:
+                        // One arm extends as the other pulls the next beat down.
+                        return out.set(2.5+.72*sin(arc),10.38+.96*leading,2.03+.61*sin(arc),
+                            clearance*(.23+.72*leading))
+                    case 11:
+                        // A low pocket with one wrist held just below the chest.
+                        return out.set(1.71-.62*leading,8.35+.68*s+.52*sin(arc),2.13+.47*leading,0)
+                    case 12:
+                        // Slower forearm circles over the faster footwork.
+                        return out.set(1.41+.97*cos(long*2+s),9.33+1.37*sin(long*2+s),2.39+.72*s*reply,.36*high)
                     case 0:
                         // Planted nod, weight rolling from hip to hip.
                         return side ? out.set(2.03,7.36+.45*sway,.91+.42*sin(long),0) :
@@ -339,17 +443,23 @@ export function choreographer(count: number) {
             gesture(first,from)
             if (mix>0) first.lerp(gesture(second,to),mix)
             const { x, y, z, w:liftArm } = first
-            const volume=Math.min(1,push*1.25)
+            const volume=Math.min(1,push*1.25) * (1-(edge ? .17 : .32)*half)
             const overhead=liftArm*volume
-            const shoulderRoll=.42*push*s*sin(step-.23)
-            goal.set(s*(1.9+(x-1.9)*volume)+.36*pivot.x,7.13+(y-7.13)*volume+shoulderRoll,
-                1.02+(z-1.02)*volume)
-            dest.set(s*(1.82+.73*sin(long+s)),14.31+.52*sin(step+s),1.37+.44*sway)
+            const shoulderRoll=.42*push*s*sin(armPhase)+.19*lead*sin(long+arc)
+            goal.set(s*(1.9+(x-1.9)*volume+.13*sin(arc))+.36*pivot.x,7.13+(y-7.13)*volume+shoulderRoll,
+                1.02+(z-1.02)*volume+.22*sin(arc-.38))
+            dest.set(s*(1.82+.73*sin(long+s)),14.31+.52*sin(armPhase+s),1.37+.44*sway)
             goal.lerp(dest,overhead)
+            if (edge) {
+                goal.x += .64*pivot.x
+                // A deep forward fold carries the guard with the chest.
+                // Keep the wrist in front of its own turning shoulder.
+                goal.z += start.z
+            }
             reachGoal(at+3,shoulder,elbow,wrist,s*1.32,-1,-.28)
             reach.subVectors(goal,hinge).normalize()
-            finishHand(at,side,s*(.61+.31*sin(long+s)),reach.x*.44-.061*s,
-                reach.y-.14+.13*sin(step),reach.z+.36)
+            finishHand(at,side,s*(.61+.31*sin(long+s)+.21*sin(arc-.58)),reach.x*.44-.061*s,
+                reach.y-.14+.13*sin(armPhase-.41),reach.z+.36)
         }
     }
     return { data, pose }
