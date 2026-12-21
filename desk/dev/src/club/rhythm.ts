@@ -1,7 +1,6 @@
-// The original record starts two minutes in, exactly on beat 256.
-// Am Wriezener Bahnhof's "Sphinx" excerpt is 32 bars with a short lead-in.
+// The beat clock drives the room. Track lengths come from the media player.
 export const secondsPerBeat = 60 / 128
-export const sphinx = { period: 60 / 142, lead: .102, beats: 128 }
+export const sphinx = { period: 60 / 142, lead: .102 }
 export const periodOf = (record?: HTMLAudioElement) =>
     record?.dataset?.record === 'sphinx' ? sphinx.period : secondsPerBeat
 

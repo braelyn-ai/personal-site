@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { Quaternion, Texture, Vector2, Vector3 } from 'three'
-import { clubRig } from '../dev/src/club/rig'
+import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 
@@ -51,10 +51,23 @@ test('all four beams leave their actual moving lenses, including between cues', 
             }
         }
     }
-    rig.update(0,0,'lightShow2',0)
+})
+
+test('the reduced-motion lights stay still and clear the floor and podium arrivals', () => {
+    const rig = clubRig()
+    rig.update(0,0,'lightShow2',0,stillBeat)
     const still = rig.heads.map(head => head.aim.clone())
-    rig.update(0,0,'lightShow2',0)
+    rig.update(0,0,'lightShow2',0,stillBeat)
     rig.heads.forEach((head,i) => expect(head.aim.distanceTo(still[i])).toBeLessThan(.00001))
+    for (const { source, aim } of rig.heads) {
+        for (const eye of [new Vector3(0,-14,62), new Vector3(0,-9,31)]) {
+            const ray = eye.sub(new Vector3(source.x,source.y,source.z))
+            const depth = Math.max(0,ray.dot(aim))
+            // Same outer radius as lightAt in beams.glsl.
+            const radius = 2.5 * (.56 + depth * source.w)
+            expect(ray.addScaledVector(aim,-depth).length()).toBeGreaterThan(radius)
+        }
+    }
 })
 
 test('four-bar light cues go from single spots to a prism, then rotating blades', () => {

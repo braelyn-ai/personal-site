@@ -9,7 +9,7 @@ import washroomShader from './washroom.frag?raw'
 import hallUrl from './assets/hall.glb?url'
 import type { Walk } from './walk'
 import { fillFloor } from './crowd'
-import { clubRig } from './rig'
+import { clubRig, stillBeat } from './rig'
 import { crowdShadows } from './shadows'
 import beams from './beams.glsl?raw'
 import { dust } from './dust'
@@ -137,7 +137,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         uniforms.kick.value = fixed ? 0 : pulse
         const elapsed = last && time > last ? Math.min(.13, time - last) : 0
         last = time
-        rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? 0 : state.beat)
+        rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? stillBeat : state.beat)
         crowd?.()
         if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
         else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)

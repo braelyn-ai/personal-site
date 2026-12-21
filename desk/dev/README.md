@@ -22,7 +22,7 @@ The drawing buffer starts at up to about 2.1 megapixels. Sustained frame times a
 
 ## Listening checks
 
-The original stereo mix starts two minutes in at beat 256 and runs at 128 BPM. The second player carries the unmodified 54-second mono cut of Dax J’s “Sphinx” from Am Wriezener Bahnhof at 142 BPM. The two alternate in 32-bar sections, advancing through the long record. The next visit starts on the other record when storage is available. Both share a Web Audio bus. If Web Audio stays blocked, a plain media element can play the tracks without room processing.
+The original stereo mix (128 BPM) alternates with the unmodified 54-second mono cut of Dax J’s “Sphinx” (142 BPM) from Am Wriezener Bahnhof. One media element plays each file from the beginning until its natural end. Its playhead drives the choreography. The next visit starts on the other record when storage is available. If Web Audio stays blocked, a plain media element can play the same sequence without room processing.
 
 Check the muffled knock and swing over the podium, then follow a side aisle into the WC. The high end should disappear and a metallic rattle should follow the bass. Try both doorways. Stand on the podium, turn a full circle and raise your hands. The signal bypasses the panner, low-pass filter, echo and reverb there. The visitor’s feet determine the mix while dancing. The browser test checks the two channels independently and measures rejection of the high tones behind the wall.
 

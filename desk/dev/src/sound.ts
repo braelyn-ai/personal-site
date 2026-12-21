@@ -78,9 +78,12 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     let musicWanted = false
     let musicStart: Promise<void> | null = null
     const bus = listener.context.createGain()
-    const playlist = records(state,listener.context,bus)
-    // The pair of HTML players owns transport. Route the dry spatial
-    // branch through the positional panner and keep the wet returns wide.
+    const stream = new Audio()
+    stream.crossOrigin = 'anonymous'
+    listener.context.createMediaElementSource(stream).connect(bus)
+    state.track = stream
+    let playlist = records(stream, trim => { bus.gain.value = trim })
+    // Keep the room graph connected between songs.
     sound.hasPlaybackControl = false
     bus.connect(filter).connect(sound.getOutput())
     sound.setVolume(hallLevel)
@@ -92,12 +95,11 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         const x = feet?.x ?? camera.position.x
         const z = feet?.y ?? camera.position.z
         const height = camera.position.y
-        if (usingFallback) {
+        if (fallbackMusic) {
             const { throughWall } = roomMix(x,z,height)
-            fallbackMusic.volume = .5-.38*throughWall
+            fallbackMusic.volume = (.5-.38*throughWall)*fallbackTrim
             return
         }
-        playlist.update()
         mix(x,z,height)
         if (period !== periodOf(state.track)) {
             period = periodOf(state.track)
@@ -117,42 +119,13 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     // <audio> element goes through a different autoplay path and usually still plays.
     // The backup bypasses the filters and only downloads media if the primary
     // route fails. A later gesture can unlock it on restrictive browsers.
-    const fallbackMusic = new Audio()
-    let fallbackIndex = 0
-    function selectFallback() {
-        const { player } = playlist.decks[fallbackIndex]
-        fallbackMusic.dataset.record = player.dataset.record
-        fallbackMusic.src = player.src
-    }
-    fallbackMusic.onended = () => {
-        fallbackIndex = 1-fallbackIndex
-        selectFallback()
-        if (musicWanted && !document.hidden) unlockFallback()
-    }
-    fallbackMusic.preload = 'none'
-    let usingFallback = false
-
-    function unlockFallback(): void {
-        if (!fallbackMusic.paused) return
-        if (!fallbackMusic.src) selectFallback()
-        fallbackMusic.play().catch((err: unknown) => console.warn('[audio] <audio> play() rejected:', err))
-    }
+    let fallbackMusic: HTMLAudioElement | undefined
+    let fallbackTrim = 1
 
     function stopMusic(): void {
         musicWanted = false
         state.isAudioPlaying = false
         playlist.pause()
-        fallbackMusic.pause()
-    }
-
-    function webAudioAudible(): boolean {
-        const ctx = listener.context
-        const stream = playlist.active().player
-        return ctx.state === 'running' && !stream.paused && stream.readyState >= 3 && stream.currentTime > 0
-    }
-
-    function fallbackAudible(): boolean {
-        return !fallbackMusic.paused && fallbackMusic.readyState >= 3 && fallbackMusic.currentTime > 0
     }
 
     // Give a suspended context 1.5s or a buffering stream 3.5s, then try the
@@ -162,22 +135,20 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         return new Promise(resolve => {
             const check = () => {
                 const elapsed = performance.now() - waitStart
-                if (!usingFallback && webAudioAudible()) {
+                const player = fallbackMusic ?? stream
+                if ((fallbackMusic || listener.context.state === 'running') &&
+                    !player.paused && player.readyState >= 3 && player.currentTime > 0) {
                     resolve()
                     return
                 }
-                if (!usingFallback && (elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
+                if (!fallbackMusic && (elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
                     console.warn('[audio] Switching to the browser audio player')
-                    usingFallback = true
                     playlist.pause()
-                    fallbackIndex = playlist.decks.indexOf(playlist.active())
+                    fallbackMusic = new Audio()
                     state.track = fallbackMusic
-                    fallbackMusic.volume = 0.5
-                    unlockFallback()
-                }
-                if (usingFallback && fallbackAudible()) {
-                    resolve()
-                    return
+                    playlist = records(fallbackMusic, trim => { fallbackTrim = trim }, playlist.index)
+                    fallbackMusic.volume = .5*fallbackTrim
+                    if (musicWanted && !document.hidden) playlist.play()
                 }
                 if (elapsed > 8000) {
                     console.warn('[audio] Could not confirm music playback, opening the door anyway')
@@ -208,17 +179,14 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     function resumeMusic() {
         if (!musicWanted || document.hidden) return
         resumeAudio()
-        if (usingFallback) unlockFallback()
-        else playlist.play()
+        playlist.play()
     }
     for (const type of ['click', 'touchend', 'keydown']) {
         window.addEventListener(type, resumeMusic, { capture: true })
     }
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-            playlist.pause()
-            fallbackMusic.pause()
-        } else resumeMusic()
+        if (document.hidden) playlist.pause()
+        else resumeMusic()
     })
 
     // Emergency switch sound

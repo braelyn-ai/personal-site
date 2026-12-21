@@ -145,8 +145,10 @@ test('a moving head can cast a dancer silhouette on its own channel and clear it
     mask.texture.dispose()
 })
 
-test('the playhead drives the dance, even when streaming starts at two minutes', () => {
-    const record = { currentTime: 120, paused:false, readyState: 3 } as HTMLAudioElement
+test('the dance follows the playing record from its first beat', () => {
+    const record = { currentTime: 0, paused:false, readyState: 3 } as HTMLAudioElement
+    expect(beatClock(record,3)).toBe(0)
+    record.currentTime = 120
     expect(beatClock(record,3)).toBe(256)
     record.currentTime += 2*secondsPerBeat
     expect(beatClock(record,90)).toBe(258)

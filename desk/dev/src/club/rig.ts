@@ -14,6 +14,9 @@ const amber = new THREE.Color(0xffaf55)
 const { smoothstep, lerp } = THREE.MathUtils
 const { sin, cos, PI } = Math
 
+// Hold the white pair crossed above the centre aisle for reduced motion.
+export const stillBeat = 6
+
 // Each cue lasts four bars. All positions are points on the dance floor,
 // so the yokes, beam, shadows and illuminated surfaces can share one axis.
 function focus(cue: number, phase: number, side: number, back: boolean) {
