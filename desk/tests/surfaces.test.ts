@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
-import { Group, Matrix4, Object3D, Quaternion, Texture, Vector2, Vector3 } from 'three'
+import { Group, Line3, Matrix4, Object3D, Quaternion, Texture, Vector2, Vector3 } from 'three'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
-import { joints } from '../dev/src/club/choreography'
+import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 import { seatEllie } from '../dev/src/home/ellie'
 import { enduros, entrance } from '../dev/src/home/plan'
@@ -202,6 +202,45 @@ async function meshReader() {
     return new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 }
+
+test('the exported headphone plug and lead stay clear of the mixing elbow', async () => {
+    const io = await meshReader()
+    const file = new URL('../dev/src/club/assets/crowd.glb', import.meta.url)
+    const model = await io.readBinary(new Uint8Array(await Bun.file(file).arrayBuffer()))
+    const phones = model.getRoot().listNodes().find(n => n.getName() === 'Headphones')!
+    const skin = phones.getSkin()!
+    const rest = new Matrix4().fromArray(skin.listJoints()[0].getWorldMatrix())
+        .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(0,[])))
+    const [mesh] = phones.getMesh()!.listPrimitives()
+    const socket = mesh.getAttribute('_SOCKET')!, positions = mesh.getAttribute('POSITION')!
+    const fixed: Vector3[] = []
+    for (let i=0; i<positions.getCount(); i++) {
+        if (socket.getScalar(i)>.999) fixed.push(new Vector3().fromArray(positions.getElement(i,[])).applyMatrix4(rest))
+    }
+    // Include the bend over the faceplate as well as the barrel of the jack.
+    expect(fixed.some(p => p.z<2.6)).toBeTrue()
+    expect(fixed.some(p => p.z>3.2)).toBeTrue()
+    const dj = crowdLayout().find(person => person.role==='dj')!
+    const { pose, data } = choreographer(1)
+    const forearm = new Line3(), nearest = new Vector3()
+    const start = joints.indexOf('forearmL')*12
+    let gap = Infinity
+    for (let frame=0; frame<128*12; frame++) {
+        pose(0,dj,frame/12)
+        const transform = (x: number,y: number,z: number,out: Vector3) => {
+            const row = (i: number) => x*data[i]+y*data[i+1]+z*data[i+2]+data[i+3]
+            out.set(row(start),row(start+4),row(start+8))
+        }
+        transform(-1.88,8.61,.12,forearm.start)
+        transform(-2,6.52,.38,forearm.end)
+        for (const point of fixed) {
+            const t = forearm.closestPointToPointParameter(point,true)
+            const radius = .385-.145*t
+            gap = Math.min(gap,point.distanceTo(forearm.at(t,nearest))-radius)
+        }
+    }
+    expect(gap).toBeGreaterThan(.04)
+})
 
 test('thin straps leave a soft shadow across the neckline after export', async () => {
     const io = await meshReader()
