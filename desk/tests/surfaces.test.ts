@@ -203,15 +203,56 @@ async function meshReader() {
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 }
 
-test('the exported headphone plug and lead stay clear of the mixing elbow', async () => {
+async function performer(name: 'Resident' | 'Headphones') {
     const io = await meshReader()
     const file = new URL('../dev/src/club/assets/crowd.glb', import.meta.url)
     const model = await io.readBinary(new Uint8Array(await Bun.file(file).arrayBuffer()))
-    const phones = model.getRoot().listNodes().find(n => n.getName() === 'Headphones')!
-    const skin = phones.getSkin()!
+    const node = model.getRoot().listNodes().find(n => n.getName() === name)!
+    const skin = node.getSkin()!
     const rest = new Matrix4().fromArray(skin.listJoints()[0].getWorldMatrix())
         .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(0,[])))
-    const [mesh] = phones.getMesh()!.listPrimitives()
+    const [mesh] = node.getMesh()!.listPrimitives()
+    return { mesh, rest, skin }
+}
+
+test('the collar stays smooth when the DJ raises a hand and turns to cue', async () => {
+    const { mesh, rest, skin } = await performer('Resident')
+    const positions = mesh.getAttribute('POSITION')!, bones = mesh.getAttribute('JOINTS_0')!
+    const weights = mesh.getAttribute('WEIGHTS_0')!, indices = mesh.getIndices()!
+    const palette = skin.listJoints().map(j => joints.findIndex(n => n===j.getName().replaceAll('.',''))*12)
+    const dj = crowdLayout().find(person => person.role==='dj')!
+    const { pose, data } = choreographer(1)
+    const collar = new Map<number, { p:Vector3, moved:Vector3, offsets:number[], w:number[] }>()
+    const p = new Vector3()
+    for (let i=0; i<positions.getCount(); i++) {
+        p.fromArray(positions.getElement(i,[])).applyMatrix4(rest)
+        if (p.y<11.12 || p.y>11.57 || Math.abs(p.x)>.79 || p.z>.43) continue
+        collar.set(i,{ p:p.clone(), moved:new Vector3(), offsets:bones.getElement(i,[]).map(b=>palette[b]), w:weights.getElement(i,[]) })
+    }
+    const edges = []
+    for (let i=0; i<indices.getCount(); i++) {
+        const a = collar.get(indices.getScalar(i))
+        const b = collar.get(indices.getScalar(i%3===2?i-2:i+1))
+        if (a && b) edges.push({ a, b, length:a.p.distanceTo(b.p) })
+    }
+    expect(edges.length).toBeGreaterThan(100)
+    // Five millimetres of local stretch. A single misplaced shoulder
+    // influence used to pull the side of the neckline by almost 2 cm.
+    let stretch = 0
+    for (const beat of [15.2, 73.2, 120, 124, 132, 184, 217.25, 230]) {
+        pose(0,dj,beat)
+        for (const { p, moved, offsets, w } of collar.values()) {
+            const row = (i: number) => p.x*data[i]+p.y*data[i+1]+p.z*data[i+2]+data[i+3]
+            const at = (i: number) => w[0]*row(offsets[0]+i)+w[1]*row(offsets[1]+i)
+            moved.set(at(0),at(4),at(8))
+        }
+        for (const { a,b,length } of edges) stretch = Math.max(stretch,a.moved.distanceTo(b.moved)-length)
+    }
+    expect(stretch).toBeLessThan(.04)
+})
+
+test('the exported headphone plug and lead stay clear of the mixing elbow', async () => {
+    const { mesh, rest } = await performer('Headphones')
     const socket = mesh.getAttribute('_SOCKET')!, positions = mesh.getAttribute('POSITION')!
     const fixed: Vector3[] = []
     for (let i=0; i<positions.getCount(); i++) {

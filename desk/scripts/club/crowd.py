@@ -276,7 +276,7 @@ def top(resident=False):
                     poly.append(b)
             cut.extend([[poly[0],poly[j],poly[j+1]] for j in range(1,len(poly)-1)])
     if resident:
-        artist.shirt(verts,cut,colors,seam,margins)
+        artist.shirt(verts,cut,colors,seam,margins,weights,polygons)
     piece(verts,cut,colors,tuple(weights))
     if resident:
         # Back the lip opening so the wall cannot shine through it.

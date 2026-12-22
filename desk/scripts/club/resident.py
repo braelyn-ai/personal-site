@@ -82,6 +82,14 @@ def prepare(vertices,polygons,tone,binding):
     # The cloth binding controls the existing hem splitter in crowd.py.
     for i,point in enumerate(pts):
         x,y,z=point
+        # The source rig swaps abruptly between shoulder and skull at the
+        # clavicle. Fade both into the spine at the neck of the tee.
+        if 10.37<y<11.77 and abs(x)<1.36:
+            if bones[i][1] in (6,12):
+                shoulder=1.-ease(10.37,11.06,y)*(1.-ease(.72,1.36,abs(x)))
+                bones[i][2]=round(bones[i][2]*shoulder)
+            elif bones[i][0]==1 and bones[i][1]==2:
+                bones[i][2]=round(bones[i][2]*ease(11.42,11.72,y))
         if y>11.63 and not pupil[i]:
             length=ease(-.026,.155,crop(point))
             wave=.012*sin(19*x+9*y)+.014*cos(21*z-13*x)
@@ -93,7 +101,24 @@ def prepare(vertices,polygons,tone,binding):
             bones[i][3]=round(127+min(119,max(-110,margin*247)))
         if 8.86<y<10.36 and bones[i][0] in (6,12):
             bones[i][3]=round(127+min(117,max(-105,(y-9.472+.054*(abs(x)-1.65))*182)))
-    return np.array(pts),np.array(triangles),np.array(tones),np.array(bones),pupil
+    # Soften the transition onto the deltoid along the shirt surface.
+    # Running this over mesh edges keeps the inner sleeve and chest separate.
+    xyz=np.array(pts)
+    faces=np.array(triangles)
+    x,y,_=xyz.T
+    mask=(y>10.23)&(y<11.63)&(abs(x)>.73)
+    strength=np.array([255.-q if a in (6,12) else q if b in (6,12) else 0. for a,b,q,_ in bones])
+    i,j=faces.ravel(),faces[:,[1,2,0]].ravel()
+    i,j=i[mask[i]],j[mask[i]]
+    w=1./np.maximum(.04,np.linalg.norm(xyz[i]-xyz[j],axis=1))
+    w/=np.bincount(i,w)[i]
+    rate=[.78*ease(.73,1.08,abs(u))*ease(10.23,10.74,v) for u,v in xyz[mask,:2]]
+    for _ in range(8):
+        avg=np.bincount(i,w*strength[j],minlength=len(pts))
+        strength[mask]+=rate*(avg[mask]-strength[mask])
+    for i in np.flatnonzero(mask):
+        bones[i][:3]=[1,6 if x[i]<0 else 12,round(strength[i])]
+    return xyz,faces,np.array(tones),np.array(bones),pupil
 
 
 def portrait(p,base,pupil):
@@ -147,17 +172,24 @@ def edge_weight(a,b,t):
     return [(joint,amount/total) for joint,amount in top]
 
 
-def shirt(verts,triangles,colors,seam,margins):
+def shirt(verts,triangles,colors,seam,margins,weights,source):
     """Raise the tee off the torso, closing each sleeve and the crew neck
     with a narrow turned hem. Inner and outer edges have paired weights."""
     hems={n:seam[i,j,False] for (i,j,fabric),n in seam.items() if fabric}
     p=np.asarray(verts)
     t=np.asarray(triangles)
-    a,b,c=p[t].transpose(1,0,2)
+    # Interpolate the original normals across each cut. The tiny slivers
+    # either side of the hem pull in different directions if split first.
+    a,b,c=p[source].transpose(1,0,2)
     normals=np.zeros_like(p)
     area=np.cross(b-a,c-a)
     for j in range(3):
-        np.add.at(normals,t[:,j],area)
+        np.add.at(normals,source[:,j],area)
+    normals/=np.maximum(1e-10,np.linalg.norm(normals,axis=1)[:,None])
+    for (a,b,fabric),i in seam.items():
+        if fabric:
+            w=margins[a]/(margins[a]-margins[b])
+            normals[i]=normals[a]*(1.-w)+normals[b]*w
     normals/=np.maximum(1e-10,np.linalg.norm(normals,axis=1)[:,None])
     for i in [*np.flatnonzero(margins>=0),*hems]:
         x,y,z=p[i]
@@ -166,7 +198,28 @@ def shirt(verts,triangles,colors,seam,margins):
             drape=.046 if y>10.9 else .06
             colors[i]=0x27262b
         verts[i]=p[i]+drape*normals[i]
+    # Roll the edge into the opening. The gradient of the neckline
+    # projected onto the torso also works at the top of the shoulders.
+    edges={}
+    for i,inner in hems.items():
+        x,y,z=p[i]
+        n=normals[i]
+        if y>10.9:
+            g=np.array([-.82*x,1.,.207])
+            r=.046
+        else:
+            g=np.array([0.,-1.,0.])
+            r=.06
+        g-=n*np.dot(g,n)
+        g/=max(.45,np.linalg.norm(g))
+        edges[i]=[i,len(verts),len(verts)+1,inner]
+        verts.extend([p[i]+r*(.824*n+.354*g),p[i]+r*(.281*n+.396*g)])
+        weights.extend([weights[i],weights[i]])
+        colors.extend([0x302e32,0x15151a])
     for tri in t:
         for i,j in zip(tri,(tri[1],tri[2],tri[0])):
             if i in hems and j in hems:
-                triangles.extend([(j,i,hems[i]),(hems[i],hems[j],j)])
+                for k in range(3):
+                    a,b=edges[i][k:k+2]
+                    d,c=edges[j][k:k+2]
+                    triangles.extend([(d,a,b),(b,c,d)])
