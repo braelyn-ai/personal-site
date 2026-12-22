@@ -3,6 +3,7 @@ from math import exp
 from mesh import *
 from interior import pad, book, bone
 from plants import trailing
+from wardrobe import wardrobe
 
 plaster, cream, wood = 0xe38780, 0xf1dfcd, 0x714939
 velvet, scarlet = 0x914751, 0x9e4551
@@ -333,6 +334,7 @@ def bedroom():
     with group('Bedroom',(0,3.52,0)):
         chamber()
         with group(None,(-7.029,0,-15.987)): bathroom()
+        wardrobe()
         with group(None,(-1.564,0,-14.954),-1.263): vanity()
         with group(None,(-4.267,.036,-16.469)):
             bedding()

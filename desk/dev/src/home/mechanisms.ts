@@ -1,25 +1,34 @@
 import * as T from 'three'
 import type { AppState } from '../types'
 import { seatedPitch } from '../club/path'
-import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles } from './plan'
+import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles } from './plan'
 import { bySofa, seatEllie, website } from './ellie'
 
 type Action = { label: string, run(): void }
 
 // Orbit the parked bike instead of rotating it on its side stand. Each
 // has a clear arc between the other bike, the rear wall and the bench.
-export function bikeView(bike: typeof motorcycles[number]) {
+export function bikeView(bike: typeof motorcycles[number] | typeof enduros[number]) {
     const { units, floor } = entrance
-    const center = new T.Vector3(entrance.x+units*bike.z,floor+units*.624,entrance.z-units*bike.x)
-    let angle = bike.yaw + (bike.x > 0 ? .863 : -.613)
+    const trail = 'start' in bike
+    const axleLine = new T.Vector3(entrance.x+units*bike.z,floor,entrance.z-units*bike.x)
+    let angle = trail ? bike.start : bike.yaw + (bike.x > 0 ? .863 : -.613)
     const view = {
-        kind: 'bike' as const, center, eye: new T.Vector3(), width: 0, height: 0,
+        kind: 'bike' as const, center: new T.Vector3(), eye: new T.Vector3(), width: 0, height: 0,
+        fixedOrbit: trail,
         turn(delta: number) {
             angle = T.MathUtils.clamp(angle-delta,bike.left,bike.right)
-            view.eye.set(2.12*Math.cos(angle),.157,-2.12*Math.sin(angle)).multiplyScalar(units).add(center)
-            view.width = units*(1.39 + 1.18*Math.abs(Math.sin(angle-bike.yaw)))
-            // The nearest tyre is nearly a metre closer head-on.
-            view.height = units*(1.64 + .72*Math.cos(angle-bike.yaw)**2)
+            const cs = Math.cos(angle), sn = Math.sin(angle)
+            const front = Math.cos(angle-bike.yaw), side = Math.sin(angle-bike.yaw)
+            // The tall forks lean on the stand, and the nearest tyre is
+            // a metre closer head-on. Pan down and across as it comes near.
+            const pan = trail ? front*(.092-.42*side) : 0
+            const aim = trail ? .715-.288*front*front-.034*side : .624
+            const height = trail ? .955+.286*front*front : .781
+            view.center.set(-pan*sn,aim,-pan*cs).multiplyScalar(units).add(axleLine)
+            view.eye.set(2.12*cs,height,-2.12*sn).multiplyScalar(units).add(axleLine)
+            view.width = units*(trail ? 1.44+1.22*Math.abs(side) : 1.39+1.18*Math.abs(side))
+            view.height = units*(trail ? 1.81+.59*front*front : 1.64+.72*front*front)
         },
     }
     view.turn(0)
@@ -139,12 +148,16 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         label: 'Moon Palace · TeeBee & Noisia',
         run: () => state.vinyl?.moonPalace(),
     }
+    const coldEarth = {
+        label: 'Spiralled · Mohican Sun',
+        run: () => state.vinyl?.coldEarth(),
+    }
     const player = {
         get label() { return 'play or pause vinyl · '+(state.vinyl?.title ?? 'Spiralled · Mohican Sun') },
         run: () => state.vinyl?.toggle(),
     }
     const identity = new T.Quaternion()
-    const bikes = motorcycles.map(bike => ({
+    const bikes = [...motorcycles,...enduros].map(bike => ({
         mesh: bike.mesh,
         action: {
             label: 'inspect '+bike.name,
@@ -174,8 +187,11 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         return helmet
     })
     const bayActions = [headlights,raise,cabin]
-    const bikesOnly = [...helmets.map(h => h.action),...bikes.map(bike => bike.action)]
+    const road = bikes.slice(0,motorcycles.length)
+    const trail = bikes.slice(motorcycles.length).map(bike => bike.action)
+    const bikesOnly = [...helmets.map(h => h.action),...road.map(bike => bike.action)]
     const both = [...bikesOnly,...bayActions]
+    const corner = [...trail,...bayActions]
 
     function mount(scene: T.Group) {
         for (const h of helmets) {
@@ -202,6 +218,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
                 ['Turntable','Platter'].includes(name) ? player :
+                name === 'ColdEarth' ? coldEarth :
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
                 name === 'MoonPalace' ? sleeve : helmet?.action ?? bikes.find(bike => name === bike.mesh)?.action
             if (action) actions.set(child,action)
@@ -220,9 +237,10 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
         const nearBay = Math.hypot(x-bay.x,z-bay.z) < 5.7
+        if (x > 3.65 && z > -6.48) return nearBay ? corner : trail
         if (z < -8.13 && z > -12.98 && x > -3.27 && x < 4.42) return nearBay ? both : bikesOnly
         const visiting = guest && bySofa(position)
-        if (x < -5.15 && z > -5.4) return visiting ? [player,sleeve,website] : [player,sleeve]
+        if (x < -5.15 && z > -5.4) return visiting ? [player,coldEarth,sleeve,website] : [player,coldEarth,sleeve]
         if (visiting) return nearBay ? [...bayActions,website] : [website]
         if (nearBay) return bayActions
         return []

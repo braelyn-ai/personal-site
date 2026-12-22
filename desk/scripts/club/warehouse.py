@@ -9,6 +9,7 @@ from mesh import finish_scene
 from architecture import build_shell
 from fc import build_fc
 from bikes import build_bikes
+from enduro import build_enduros
 from listening import build_audio
 from plants import build_garden
 from kitchen import kitchen
@@ -23,6 +24,7 @@ dest = Path(sys.argv[-1]).resolve()
 build_shell()
 build_fc(Path(sys.argv[-2]))
 build_bikes()
+build_enduros()
 build_audio()
 build_garden()
 kitchen()

@@ -28,7 +28,7 @@ The original stereo mix (128 BPM) alternates with the complete stereo version of
 
 Check the muffled knock and swing over the podium, then follow a side aisle into the WC. The high end should disappear and a metallic rattle should follow the bass. Try both doorways. Stand on the rear podium and again in the centre five feet from the DJ. Turn a full circle and raise your hands. Both spots bypass the panner, low-pass filter, echo and reverb. The visitor’s feet determine the mix while dancing. The browser test checks the two channels independently and measures rejection of the high tones behind the wall.
 
-Walk through the doorway to the right of the stage. The first sliding doors mute the club as the record on the other side comes into focus. Check both directions, including reversing halfway through. The loudest part of the room is the listening area near the speakers. Pausing the turntable should hold the record in its groove. Opening the sleeve brings up a separate credited player. Playback of the local record resumes if the player fails or closes.
+Walk through the doorway to the right of the stage. The first sliding doors mute the club as the record on the other side comes into focus. Check both directions, including reversing halfway through. The loudest part of the room is the listening area near the speakers. Pausing the turntable should hold the record in its groove. The coral sleeve also controls “Spiralled.” Opening the orange sleeve brings up a separate credited player. Playback of the local record resumes if the player fails or closes. Select a file there and check that clicking the coral sleeve returns to “Spiralled.”
 
 ## Refreshing the desk light field
 

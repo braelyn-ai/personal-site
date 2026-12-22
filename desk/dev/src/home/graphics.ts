@@ -1,12 +1,26 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import mosaic from '../club/assets/print.webp?url'
+import cover from '../club/assets/cold-earth.jpg?url'
+import discovery from '../club/assets/orbiter.png?url'
 
-// One print sheet for all the small lettering, the vinyl labels and the
-// car graphics. Coordinates match placard() in scripts/club/home/mesh.py.
+// The bottom 1024 px hold the larger reproductions. Coordinates match
+// placard() and the Print UVs in scripts/club/home/mesh.py.
 export async function graphics() {
     const sheet = document.createElement('canvas')
-    sheet.width = sheet.height = 2048
+    sheet.width = 2048
+    sheet.height = 3072
     const c = sheet.getContext('2d')!
+    c.imageSmoothingQuality = 'high'
+    const prints = [mosaic,cover,discovery].map(async src => {
+        const art = new Image()
+        art.src = src
+        try {
+            await art.decode()
+            return art
+        } catch (error) {
+            console.warn('Workshop print unavailable', error)
+        }
+    })
     const ink = '#12151a', carbon = '#292a2b', paper = '#fff5db', gold = '#ffbf40'
     function fill(x: number,y: number,w: number,h: number,color: string) {
         c.fillStyle = color
@@ -122,24 +136,6 @@ export async function graphics() {
     c.fillStyle = 'white'
     c.fill(new Path2D('M37 1908 L68 1875 L99 1908 L89 1918 L75 1902 V1940 H61 V1902 L47 1918 Z'))
 
-    // Two small fruit prints on the kitchen wall.
-    for (let i=0;i<2;i++) {
-        c.save()
-        c.translate(405+i*170,1850)
-        fill(0,0,148,185,i ? '#213d39' : '#f6c95d')
-        c.fillStyle = i ? '#edb745' : '#c13115'
-        c.fill(new Path2D(i ?
-            'M35 88 Q51 71 56 50 C61 22 89 21 93 47 Q94 65 116 96 C165 176 -37 179 35 88' :
-            'M68 64 C129 38 161 141 75 153 C5 163 4 52 68 64'))
-        c.fillStyle = i ? '#aecf9e' : '#1f4a36'
-        c.fill(new Path2D(i ?
-            'M79 28 Q100 -1 132 27 Q106 49 79 28 M79 38 L73 39 L67 10 L71 11 Z' :
-            'M71 66 Q74 20 123 16 Q120 55 71 66 M66 60 Q35 58 26 19 Q54 19 66 60'))
-        c.fillStyle = i ? '#7a3122' : '#ffae20'
-        c.fill(new Path2D('M28 117 Q33 131 57 142 Q31 141 28 117'))
-        c.restore()
-    }
-
     // Alternate jacket for the Subtitles twelve. The credit and catalog
     // number are on the sleeve, away from the screen while exploring.
     const midnight = '#0c2032', mist = '#aed9c9', persimmon = '#e95429'
@@ -163,11 +159,18 @@ export async function graphics() {
     }
     type('MOON PALACE',33,526,570,69,paper)
     c.restore()
-    circle(1460,912,109,persimmon)
-    type('MOHICAN SUN',1401,840,115,13,midnight)
-    type('SPIRALLED',1376,862,165,29,midnight)
-    type('INTEGRAL   /   043',1395,942,130,13,paper)
-    type('33 ⅓',1433,965,59,16,midnight)
+    // Keep the artist and track legible around the spindle.
+    const coral = '#db5568'
+    circle(1460,912,109,coral)
+    circle(1460,912,103,ink)
+    circle(1460,912,101,coral)
+    circle(1460,912,19,paper)
+    type('MOHICAN SUN',1405,837,110,12,ink)
+    type('SPIRALLED',1375,857,170,28,paper)
+    type('INT043',1381,906,48,11,ink)
+    type('33 ⅓',1495,906,42,11,ink)
+    type('COLD EARTH EP',1395,943,130,12,ink)
+    type('INTEGRAL',1422,964,76,13,paper)
     // Bauhaus triptych in the listening corner.
     for (let i=0;i<3;i++) {
         c.save()
@@ -260,13 +263,50 @@ export async function graphics() {
         type('250 g',53,186,38,10,ink)
         c.restore()
     })
-    const print = new Image()
-    print.src = mosaic
-    try {
-        await print.decode()
-        c.drawImage(print,16,710,608,874)
-    } catch (error) {
-        console.warn('Stair print unavailable', error)
+    // Enduro shroud transfers. The EXC lettering steps out of the
+    // orange plastics and the FE crown sits low on the navy panel.
+    c.save()
+    c.translate(1472,2664)
+    c.fillStyle = '#211e25'
+    c.fill(new Path2D('M28 11 H113 L87 54 192 11 H345 L326 45 H284 L233 122 H175 L225 45 H192 L129 70 169 122 H100 L73 83 48 122 H2 L56 32 Z M265 122 339 11 H401 L389 65 460 11 H526 L452 122 H401 L444 62 365 123 H339 L353 62 316 122Z'))
+    c.restore()
+    type('500 EXC-F',1481,2820,359,45,ink,'900 100px Arial',.23)
+    type('0',1878,2816,37,55,ink,'bold 100px monospace')
+    type('km/h',1924,2818,48,13,ink)
+    type('ODO 00501',1925,2852,96,18,ink,'100px monospace')
+    c.save()
+    c.translate(1472,2896)
+    c.strokeStyle = '#fffefa'
+    c.lineWidth = 9
+    c.stroke(new Path2D('M78 40 Q135 39 134 88 Q132 142 78 142 Q20 142 20 89 Q18 40 78 40Z'))
+    c.fillStyle = '#fffefa'
+    c.fill(new Path2D('M42 59 H61 V80 H92 V59 H111 V121 H92 V98 H61 V121 H42Z M9 15 L28 8 42 46 23 54 Z M67 5 H88 L86 38 H69 Z M126 9 L145 16 131 53 112 45Z'))
+    c.restore()
+    type('Husqvarna',1646,2903,356,42,'#172439','900 100px Arial')
+    type('FE 501s',1648,2984,305,40,paper,'bold 100px Arial',.19)
+    type('KTM',418,1862,189,55,paper,'900 100px Arial',.46)
+    type('Husqvarna',416,1945,303,43,paper,'900 100px Arial')
+
+    const [print,jacket,orbiter] = await Promise.all(prints)
+    if (print) c.drawImage(print,16,710,608,874)
+    if (jacket) c.drawImage(jacket,1472,2080,552,552)
+    else {
+        fill(1472,2080,552,552,coral)
+        type('MOHICAN SUN',1521,2132,454,56,ink)
+        circle(1748,2336,103,'#42aec2')
+        type('COLD EARTH EP',1556,2514,384,39,paper)
+    }
+    if (orbiter) {
+        // Print the original HAER sheet as a cyanotype. Overprinting
+        // keeps the fine ribs of the payload bay visible in the mipmaps.
+        c.save()
+        c.globalCompositeOperation = 'multiply'
+        for (let i=0;i<5;i++) c.drawImage(orbiter,16,2080)
+        c.globalCompositeOperation = 'difference'
+        fill(16,2080,1440,960,'white')
+        c.globalCompositeOperation = 'screen'
+        fill(16,2080,1440,960,'#164780')
+        c.restore()
     }
 
     const texture = new CanvasTexture(sheet)

@@ -14,6 +14,12 @@ export const motorcycles = [
     { mesh: 'MT10', name: 'Yamaha MT-10 SP', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },
     { mesh: 'SuperDuke', name: 'KTM 1290 Super Duke', x: -.173, z: -11.575, yaw: -.53, left: -1.804, right: .341 },
 ]
+// Match build_enduros(). Stagger the front wheels so that the bars clear
+// one another. Each camera arc follows the outside of its own bike.
+export const enduros = [
+    { mesh: 'EXC500', name: 'KTM 500 EXC-F', x: 7.42, z: -2.61, yaw: -1.826, left: -1.63, right: -.41, start: -.71 },
+    { mesh: 'FE501', name: 'Husqvarna FE 501s', x: 7.05, z: -3.331, yaw: -1.795, left: -3.57, right: -2.28, start: -2.66 },
+].map(bike => ({ ...bike, sin: Math.sin(bike.yaw), cos: Math.cos(bike.yaw) }))
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
 const landing = 3.52
 
@@ -65,7 +71,13 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (inside(-7.3, -9.45, .34, 3.95)) return false
     if (inside(-6.88, -6.18, .49, .47) || inside(-6.68,-11.74,.81,.76)) return false
     if (inside(-6.57,-.64,.77,.55) || inside(-3.17,-.74,.58,.54) || inside(-2.16,-.59,.41,.42)) return false
-    if (inside(8.33,-1.11,1.31,.64) || inside(8.65,-2.49,.42,.48) || inside(1.37,-.55,.47,.42)) return false
+    if (inside(8.33,-1.11,1.31,.64) || inside(8.98,-3.56,.42,.48) || inside(1.37,-.55,.47,.42)) return false
+    if (u>5.6 && v>-4.5) for (const bike of enduros) {
+        const side = (u-bike.x)*bike.cos - (v-bike.z)*bike.sin
+        const along = (u-bike.x)*bike.sin + (v-bike.z)*bike.cos
+        const bars = along > .02 && along < .65
+        if (Math.abs(along)<1.296 && Math.abs(side-.08)<(bars ? .59 : .403)) return false
+    }
     if (inside(4.51, -.51, 2.01, .54)) return false
     if (inside(8.72,-10.31,.54,.63) || inside(7.81,-11.39,.42,.45)) return false
     if (inside(6.26, -12.5, 3.34, .86) || inside(8.97, -6.72, .68, 2.82)) return false

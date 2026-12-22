@@ -4,6 +4,8 @@ import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 import { seatEllie } from '../dev/src/home/ellie'
+import { enduros, entrance } from '../dev/src/home/plan'
+import { bikeView } from '../dev/src/home/mechanisms'
 
 const sheet = new Texture()
 fitSheet(sheet)
@@ -166,12 +168,13 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
     for (const name of ['FC_Solid','FC_Print','FC_Glass','FC_Detail','LeftEye_Solid','RightEye_Solid',
         'LiftArms_Solid','Posts_Solid','LiftPanel_Solid','SuperDuke_Solid','MT10_Solid','LockLever_Solid',
         'SuperDuke_Detail','MT10_Detail','ShoeiBlue_Detail',
+        'EXC500_Solid','EXC500_Print','FE501_Solid','FE501_Print',
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
         'ColdStore_Solid','Cheese_Solid','Cheese_Detail','Cheese_Glass','FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass',
-        'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass',
+        'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass','Wardrobe_Solid',
         'Ellie_Solid','Ellie_Detail','EllieInk_Detail','EllieHead_Solid','EllieLids_Solid','EllieEyes_Solid',
         'EllieLeftIndex_Solid','EllieLeftMiddle_Solid','EllieRightIndex_Solid','EllieRightMiddle_Solid',
-        'Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
+        'Platter_Print','ColdEarth_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print','Discovery_Print']) {
         const node = house.nodes.find(n => n.name === name)
         const primitive = house.meshes[node.mesh].primitives[0]
         expect(house.materials[primitive.material].name).toBe(name.split('_')[1])
@@ -244,6 +247,50 @@ async function workshop() {
     const bytes = await Bun.file(file).arrayBuffer()
     return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
 }
+
+test('the parked enduros touch the floor, clear each other and fit the inspection frame', async () => {
+    const nodes = await workshop()
+    const up = new Vector3(0,1,0)
+    const { x, z, floor, units } = entrance
+    const guards = enduros.map(bike => {
+        const node = nodes.find(n => n.getName() === bike.mesh+'_Solid')!
+        const transform = new Matrix4().fromArray(node.getWorldMatrix())
+        const position = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!
+        const low = [Infinity,Infinity,Infinity]
+        let left = Infinity, right = -Infinity
+        const points = Array.from({length:position.getCount()},(_,i) => {
+            const p = new Vector3().fromArray(position.getElement(i,[])).applyMatrix4(transform)
+            const along = (p.x-bike.x)*bike.sin + (p.z-bike.z)*bike.cos
+            const region = along < -.5 ? 0 : along > .5 ? 2 : 1
+            low[region] = Math.min(low[region],p.y)
+            if (p.y > 1.19) {
+                left = Math.min(left,p.x)
+                right = Math.max(right,p.x)
+            }
+            return new Vector3(x+units*p.z,floor+units*p.y,z-units*p.x)
+        })
+        // Rear tyre, stand, front tyre, including mesh compression error.
+        for (const height of low) expect(Math.abs(height)).toBeLessThan(.002)
+        const view = bikeView(bike)
+        view.turn(10)
+        const local = new Vector3()
+        for (let i=0;i<=8;i++) {
+            const inverse = new Matrix4().lookAt(view.eye,view.center,up).setPosition(view.eye).invert()
+            const distance = view.eye.distanceTo(view.center)
+            let edge = 0
+            for (const p of points) {
+                local.copy(p).applyMatrix4(inverse)
+                // Width limits portrait, height limits landscape.
+                const fraction = Math.max(Math.abs(local.x)/view.width,Math.abs(local.y)/view.height)
+                edge = Math.max(edge,fraction*distance/-local.z)
+            }
+            expect(edge).toBeWithin(.36,.47)
+            view.turn((bike.left-bike.right)/8)
+        }
+        return {left,right}
+    })
+    expect(guards[0].left-guards[1].right).toBeWithin(.04,.21)
+})
 
 test('both sleeves wrap closed without a crease or a strip of the other tattoo', async () => {
     const ink = (await workshop()).find(n => n.getName() === 'EllieInk_Detail')!

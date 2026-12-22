@@ -99,7 +99,9 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
             }
             const size = Math.max(height, focus.width / camera.aspect)
             const distance = focus.eye.distanceTo(focus.center)
-            const fit = Math.max(distance, size / 1.75)
+            // Pulling back from the enduros in portrait would put the
+            // camera inside the plants. Widen the lens on that arc.
+            const fit = 'fixedOrbit' in focus && focus.fixedOrbit ? distance : Math.max(distance, size / 1.75)
             target = focus.center
             eye = offset.subVectors(focus.eye, target).setLength(fit).add(target)
             fov = THREE.MathUtils.radToDeg(2 * Math.atan(size / (2 * fit)))

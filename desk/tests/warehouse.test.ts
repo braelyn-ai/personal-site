@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
-import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
+import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
 
@@ -196,6 +196,42 @@ test('inspection stays on the clear side of each bike and returns each helmet to
         view.turn(10)
         expect(view.eye.distanceTo(start)).toBeLessThan(1e-5)
     }
+})
+
+test('the tyre rack aisle leads to both enduros without crossing a wheel or the lift', () => {
+    const state = {} as AppState
+    const home = mechanisms(state,{} as AudioListener)
+    const p = at(0,-1.7)
+    const aisle = at(5.2,-1.7)
+    move(p,aisle.x-p.x,aisle.y-p.y,true)
+    expect(p.distanceTo(aisle)).toBeLessThan(.001)
+    const eye = new Vector3(p.x,-14,p.y)
+    const actions = home.nearby(eye)
+    for (const bike of enduros) {
+        for (const along of [-.744,0,.32,.744]) {
+            const point = at(bike.x+along*bike.sin,bike.z+along*bike.cos)
+            expect(walkable(point.x,point.y)).toBeFalse()
+        }
+        actions.find(a => a.label === 'inspect '+bike.name)!.run()
+        expect(state.vehicle?.kind).toBe('bike')
+        expect(home.nearby(eye)).toHaveLength(0)
+        state.vehicle = undefined
+    }
+    expect(actions.some(a => a.label.includes('MT-10'))).toBeFalse()
+})
+
+test('the two warehouse jackets select their own records independently of the turntable', () => {
+    const hits: string[] = []
+    const state = { vinyl: {
+        toggle: () => hits.push('player'),
+        coldEarth: () => hits.push('Spiralled'),
+        moonPalace: () => hits.push('Moon Palace'),
+    } } as unknown as AppState
+    const home = mechanisms(state,{} as AudioListener)
+    const p = at(-7.74,-3.18)
+    const actions = home.nearby(new Vector3(p.x,-14,p.y))
+    for (const a of actions) a.run()
+    expect(hits).toEqual(['player','Spiralled','Moon Palace'])
 })
 
 test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {

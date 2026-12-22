@@ -283,12 +283,13 @@ def cookware():
                 ring((0,-h,-.07),Z,r,.004,bright,CHROME)
                 tube((0,-h,d),(0,-h,d+.004),r*.714,0xaa572f,STEEL,27)
                 ring((0,-h,d+.005),Z,r*.26,.0026,brass,STEEL)
-    with group(None,(-.83,1.63,-15.15),-pi/2):
-        for i in range(2):
-            x = (i-.5)*.92
-            box(x,0,.021,.822,.992,.048,oak,TIMBER,.011)
-            box(x,0,.042,.776,.943,.015,paper)
-            placard((x,0,.054),.676,.845,(405+i*170,1850,148,185))
+    # Discovery, exploded isometric. Float a linen mat inside a slim
+    # walnut frame so the linework reads against the brick at a distance.
+    with group('Discovery',(-.83,1.634,-15.15),-pi/2):
+        box(0,0,.024,2.073,1.465,.062,walnut,TIMBER,.009)
+        box(0,0,.054,2.008,1.4,.011,ink,MATTE)
+        box(0,0,.058,1.99,1.382,.009,paper,FABRIC)
+        placard((0,0,.064),1.838,1.225,(16,2080,1440,960))
 
 
 def kitchen():

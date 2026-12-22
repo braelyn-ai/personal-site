@@ -72,7 +72,7 @@ def direct_drive():
             ring((0,.006+j*.006,0),Y,.164,.0014,graphite,STEEL,44,4)
         tube((0,.024,0),(0,.031,0),.153,tyre,RUBBER,48)
         tube((0,.031,0),(0,.034,0),.15,0x131318,RECORD,48)
-        tube((0,.034,0),(0,.035,0),.049,0xeb461d,PAINT,32)
+        tube((0,.034,0),(0,.035,0),.047,0xdb5568,MATTE,32)
         placard((0,.036,0),.092,.092,(1350,802,220,220),tilt=-pi/2)
         tube((0,.032,0),(0,.05,0),.004,alloy,CHROME,10)
 
@@ -121,15 +121,21 @@ def stereo():
                 box(s*p,.56,.241,depth*.7,.044,.001,choose((ink,ivory,red)))
                 p -= depth
         direct_drive()
-        # A sleeve on a bent-wire stand, facing the listener.
-        with group('MoonPalace',(.389,.953,-.05),yaw=-.064,tilt=-.212):
-            box(0,0,0,.353,.353,.014,navy,MATTE,.003)
-            placard((0,0,.008),.349,.349,(660,782,640,640))
+        # Now spinning. The second jacket rests flat on the stack to the
+        # right so both records are easy to pick from above the console.
+        with group('ColdEarth',(.33,.953,.003),yaw=-.09,tilt=-.212):
+            box(0,0,0,.353,.353,.014,0xdb5568,MATTE,.003)
+            placard((0,0,.008),.349,.349,(1472,2080,552,552))
             for s in (-1,1):
                 curve([(.101*s,-.152,.031),(.101*s,-.191,.031),(.101*s,-.216,-.131),
                        (.101*s,.029,-.035)],.005,brass,CHROME)
         for j in range(3):
-            box(.814,.758+.021*j,-.076,.266,.019,.269,choose((ivory,red,ink)),FABRIC)
+            with group(None,(.776,.75+.018*j,.017),yaw=(.046,-.024,.091)[j]):
+                box(0,0,0,.334,.018,.334,choose((ivory,red,ink)),FABRIC,.002)
+                box(0,0,.167,.311,.008,.001,paper)
+        with group('MoonPalace',(.771,.802,.028),yaw=-.116,tilt=-pi/2):
+            box(0,0,0,.336,.336,.014,navy,MATTE,.003)
+            placard((0,0,.008),.332,.332,(660,782,640,640))
         # Walnut acoustic slats and three large framed prints.
         for j in range(39):
             box((j-19)*.096,1.67,-.423,.05,3.34,.075,walnut,TIMBER,.006)

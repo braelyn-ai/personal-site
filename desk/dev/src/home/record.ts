@@ -222,6 +222,13 @@ export function record(listener: AudioListener, camera: Camera) {
             paused = !paused
             cue()
         },
+        coldEarth() {
+            // Return to the resident record after trying another source.
+            const alternate = panel.close() || !!file
+            stopFile()
+            paused = !alternate && !paused
+            cue()
+        },
         moonPalace() {
             if (panel.close()) return
             stopFile()

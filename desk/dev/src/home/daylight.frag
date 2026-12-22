@@ -196,7 +196,7 @@ void main(){
         col*=mark.rgb;
         #ifndef DETAIL
         // The small return sign has a diffuser lit from behind.
-        if(surface.x<.18 && surface.y>.906) {
+        if(surface.x<.18 && surface.y>.604 && surface.y<.6667) {
             gl_FragColor=vec4(col*2.7,1.);
             return;
         }
@@ -278,6 +278,11 @@ void main(){
     }else if(kind==7){
         rough=.126;
         reflectivity=.18;
+    }else if(kind==39){
+        // Moulded enduro plastics soften the individual window bars.
+        rough=.41;
+        reflectivity=.087;
+        col*=.981+.038*detail;
     }else if(kind==28){
         rough=.116;
         reflectivity=.125;
@@ -412,6 +417,10 @@ void main(){
         ambient+=vec3(.76,.882,1.096)*softLight(sill,n,1.73);
         ambient+=vec3(1.84,1.27,.85)*softLight(p-vec3(-1.64,4.983,-15.03),n,.92);
         ambient+=vec3(.87,.86,.98)*softLight(p-vec3(-7.363,5.139,-17.644),n,1.19);
+        // Warm light under the corner shelf, along the diagonal clothes rail.
+        vec3 rail=p-vec3(-8.48,5.653,-15.02);
+        rail.xz=mat2(.707,.707,-.707,.707)*rail.xz;
+        ambient+=vec3(1.31,1.04,.92)*pool(rail*vec3(.47,.56,1.5),.54);
         // The large, flat rug needs contact below the bed between its
         // vertices. The thin outer falloff keeps the seam off the boards.
         if(p.y<3.574 && n.y>.7) {
