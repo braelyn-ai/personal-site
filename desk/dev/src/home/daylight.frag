@@ -10,6 +10,10 @@ float noise2(vec2 uv){return texture2D(grain,uv/256.).r;}
 float sq(float v){return v*v;}
 float diffuse(vec3 n,vec3 l){return .15+.85*max(0.,dot(n,l));}
 float pool(vec3 r,float w){return 1./(1.+dot(r,r)/(w*w));}
+float softLight(vec3 r,vec3 n,float radius){
+    float incidence=-dot(n,r)*inversesqrt(dot(r,r)+.06);
+    return pool(r,radius)*(.19+.99*max(.0,incidence));
+}
 float rect(vec2 p,vec2 span){return 1.-smoothstep(-.05,.05,max(abs(p.x)-span.x,abs(p.y)-span.y));}
 
 vec3 carpet(vec3 p) {
@@ -126,6 +130,7 @@ void main(){
     vec3 delta=cameraPosition-world;
     vec3 v=normalize(vec3(-delta.z,delta.y,delta.x));
     float edge=pow(1.-clamp(dot(n,v),0.,1.),4.);
+    int kind=int(floor(surface.x*64.));
     #ifdef EXTERIOR
         gl_FragColor=vec4(sky(-v),1.);
         return;
@@ -136,6 +141,15 @@ void main(){
         return;
     #endif
     #ifdef GLASS
+        if(kind==38){
+            // Thin voile gets darker as the view passes through the folds.
+            float graze=abs(dot(n,v));
+            float thread=noise2(vec2((p.x+p.z)*373.,p.y*95.));
+            float opacity=1.-exp(-.263/max(.18,graze));
+            float sheen=.014+.018*abs(n.y)+.015*thread;
+            gl_FragColor=vec4(paint*.52+vec3(.94,.77,.94)*sheen,opacity);
+            return;
+        }
         vec3 reflected=reflect(-v,n);
         vec3 glass=windowLight(p,reflected,.09);
         vec2 car=mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75));
@@ -155,7 +169,6 @@ void main(){
         }
         return;
     #endif
-    int kind=int(floor(surface.x*64.));
     #ifdef SOLID
         if(kind==23){
             gl_FragColor=vec4(visor(p,n,v),1.);
@@ -224,6 +237,14 @@ void main(){
         rough=kind==1?.38:.153;
         reflectivity=kind==1?.18:.61;
         col*=.89+.19*patina;
+    }else if(kind==37){
+        // Brushed titanium. Long soft reflections wrap the silencer,
+        // with a finer band where the floor meets the right windows.
+        metal=.67;
+        rough=.32;
+        reflectivity=.27;
+        float brush=noise2(vec2(p.y*1027.-p.z*487.,p.x*63.));
+        col*=.89+.16*brush+.08*detail;
     }else if(kind==3){
         vec2 grainDir=abs(n.y)>.7?uv:uv.yx;
         float fibres=noise2(grainDir*vec2(4.,128.)+medium*1.7);
@@ -309,9 +330,8 @@ void main(){
     }else if(kind==9){
         col*=.64+.57*detail+.13*medium;
         if(p.y>3.5 && p.z< -13.1) {
-            // Velvet catches the grazing light of the chandelier.
-            col*=.83+.24*abs(n.y)+.11*cloud;
-            col+=vec3(.066,.008,.016)*edge*(.4+col.r);
+            col*=.88+.12*abs(n.y)+.1*cloud;
+            col+=vec3(.076,.056,.054)*edge;
         }
         col+=edge*.023;
         rough=.96;
@@ -367,7 +387,7 @@ void main(){
     float shade=clamp(.65+.35*n.y,.26,1.);
     vec3 ambient=skylight*(.26+.54*right*diffuse(n,vec3(.83,.56,.0))+.72*north*diffuse(n,vec3(.0,.4,-.92)))*openSpace*shade;
     ambient+=vec3(.345,.245,.178)*(.52+.3*n.y+.20*right)*(.75+.25*openSpace);
-    ambient+=warmth*(.68*pool(p-vec3(-4.9,2.49,-15.86),2.6)+.6*pool(p-vec3(-4.27,5.98,-14.345),2.51));
+    ambient+=warmth*.68*pool(p-vec3(-4.9,2.49,-15.86),2.6);
     if(p.z < -13.1 && p.y<3.3) {
         vec3 counter=p-vec3(-4.55,1.63,-17.53);
         ambient+=warmth*1.06*pool(counter*vec3(.12,1.,1.),.62);
@@ -381,15 +401,27 @@ void main(){
     vec3 bench=p-vec3(6.13,2.18,-12.49);
     ambient+=vec3(.94,.73,.47)*pool(bench*vec3(.32,1.,1.4),.79);
     if(p.z < -13.08 && p.y>3.5 && p.x<-.8) {
-        vec3 crown=p-vec3(-4.27,6.14,-14.345);
-        ambient*=vec3(.88,.7,.67);
-        ambient+=vec3(1.37,.64,.29)*pool(vec3(length(crown.xz)-.67,crown.y,0.),.88);
-        vec3 shadeLight=p-vec3(-4.267,4.68,-16.757);
-        shadeLight.x=abs(shadeLight.x)-1.592;
-        ambient+=vec3(1.36,.097,.083)*pool(shadeLight,.91);
-        ambient+=vec3(1.18,.08,.113)*pool((p-vec3(-4.27,5.54,-17.81))*vec3(.46,1.,1.),1.16);
-        ambient+=vec3(1.52,1.05,.72)*pool(p-vec3(-1.64,4.983,-15.03),.86);
-        ambient+=vec3(.75,.73,.77)*pool(p-vec3(-7.363,5.139,-17.644),1.16);
+        // Single opal pendant, soft bounce from the pastel plaster and
+        // a cooler strip of daylight through the recessed rear window.
+        vec3 pendant=p-vec3(-3.88,5.841,-14.36);
+        ambient+=vec3(.35,.312,.322)*(.75+.19*n.y);
+        ambient+=vec3(1.44,1.149,.979)*softLight(pendant,n,1.69);
+        vec3 shadeLight=p-vec3(-5.841,4.313,-17.208);
+        ambient+=vec3(1.61,.841,.392)*softLight(shadeLight,n,.693);
+        vec3 sill=p-vec3(-1.851,5.176,-17.968);
+        ambient+=vec3(.76,.882,1.096)*softLight(sill,n,1.73);
+        ambient+=vec3(1.84,1.27,.85)*softLight(p-vec3(-1.64,4.983,-15.03),n,.92);
+        ambient+=vec3(.87,.86,.98)*softLight(p-vec3(-7.363,5.139,-17.644),n,1.19);
+        // The large, flat rug needs contact below the bed between its
+        // vertices. The thin outer falloff keeps the seam off the boards.
+        if(p.y<3.574 && n.y>.7) {
+            vec2 bed=abs(p.xz+vec2(4.267,16.469))-vec2(1.014,1.099);
+            float d=length(max(bed,vec2(0.)));
+            vec2 tables=vec2(abs(p.x+4.267)-1.463,p.z+17.202);
+            vec2 stool=p.xz+vec2(2.203,14.642);
+            ao*=.38+.62*smoothstep(-.095,.277,d);
+            ao*=1.-.47*pool(vec3(tables,0.),.296)-.42*pool(vec3(stool,0.),.25);
+        }
     }
     ambient+=warmth*.21*pool(p-vec3(-8.86,3.54,-8.6),2.95);
     vec3 artwork=p-vec3(-9.17,3.83,-7.72);
@@ -409,6 +441,10 @@ void main(){
     vec3 r=reflect(-v,n);
     float fresnel=reflectivity+(1.-reflectivity)*edge*.74;
     vec3 spec=windowLight(p,r,rough)*(1.-rough)*fresnel;
+    if(kind==37){
+        float broad=exp(-4.3*abs(r.y-.51))+.73*exp(-9.*abs(r.y+.65));
+        spec+=vec3(.97,.89,.82)*(broad*.49+.2*max(0.,r.y))+.16*shop(p,r);
+    }
     if(kind==28 || kind==2 || kind==29 || kind==32){
         spec+=shop(p,r)*fresnel*(kind==29 ? .33 : .91);
         if(kind==28){

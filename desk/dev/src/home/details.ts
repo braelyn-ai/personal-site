@@ -274,8 +274,14 @@ export async function details() {
         fill(x+45,1699,234,3,'#b92e24')
         fill(x+264,1559,42,19,i ? '#218549':'#e69b32')
     }
-    shape('M1031 1632L1137 1545H1208L1151 1632H1106L1145 1575L1079 1632ZM1180 1632L1233 1545H1364Q1413 1546 1386 1583L1366 1602Q1359 1611 1325 1611L1342 1632H1290L1269 1594H1322L1346 1567H1271L1229 1632Z','#222124')
-    type('AUSTIN RACING',1077,1638,267,19,'#222124','bold 100px Arial',.22)
+    c.save()
+    c.translate(1033,1546)
+    // Laser-etched triangular Austin Racing mark on the titanium GP2.
+    shape('M0 81L98 3H199L94 78L128 38L93 62Z','#353235')
+    shape('M73 87L216 1H238L198 85H173L183 62H136L94 87ZM150 53H187L207 16Z','#2e2a2a')
+    shape('M214 86L253 2H328C380 2 357 55 317 55H301L321 86H301L281 55H247L232 86ZM251 45H314C344 45 354 12 329 12H266Z','#2e2a2a')
+    type('AUSTIN RACING',22,92,288,17,'#322c2c','bold 100px Arial',.22)
+    c.restore()
     fill(1037,1671,330,66,'#dddddb')
     fill(1042,1674,318,20,'#fc7d24')
     type('WARNING',1142,1676,118,16,ink)
@@ -284,18 +290,15 @@ export async function details() {
     fill(1444,1656,511,14,'#edeff9')
     type('YAMAHA',1444,1685,470,55,'#dfdfe2','bold 100px Arial',.28)
 
-    // Mirrored acanthus leaves on the crimson wallpaper.
+    // The short Evolution silencer has a black transfer under its collar.
+    c.fillStyle = '#17171b'
+    c.beginPath()
+    c.roundRect(11,1773,250,248,14)
+    c.fill()
     c.save()
-    c.translate(138,1897)
-    for (const sx of [-1,1]) {
-        c.save()
-        c.scale(sx,1)
-        shape('M0 -123Q36 -83 14 -64L0 -29L6 -81L0 -100Z M0 49C54 6 -4 -28 40 -66C31 -35 58 -54 65 -81C82 -31 35 -17 29 -45C19 -14 42 13 0 49Z','#240c17')
-        shape('M0 94C26 81 7 28 54 -4C88 -28 84 -62 92 -71C93 -35 131 -64 120 -20Q96 17 74 -1C47 -13 26 34 22 55Q48 6 79 28Q93 41 74 52Q55 59 59 38C36 44 31 105 0 117Z','#280d1b')
-        shape('M0 68L11 46L0 99Z M111 4Q109 51 84 80Q137 63 111 4Z M46 122Q53 96 76 90L68 120Z','#240c17')
-        circle(97,-21,6,'#341224')
-        c.restore()
-    }
+    c.translate(10,1774)
+    shape('M102 91L72 55Q50 25 83 11H189L158 35Q153 39 144 39H115Q109 39 113 45L160 103Q166 111 168 100L173 73Q174 66 180 62L211 36L193 145Q191 165 174 169Q164 172 154 163L122 119L68 163Q44 179 41 156L49 111L57 121Q61 127 66 122Z','#ec361b')
+    type('AKRAPOVIČ',22,182,207,48,'#ffde20','900 100px Arial',.37)
     c.restore()
     await ellieArt(c)
     const texture = new CanvasTexture(sheet)

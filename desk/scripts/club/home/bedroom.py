@@ -1,11 +1,13 @@
 """The private room beyond the landing, in metres above the loft floor."""
-from math import asin
+from math import exp
 from mesh import *
 from interior import pad, book, bone
+from plants import trailing
 
-velvet, garnet, scarlet = 0x7d071b, 0x4c0719, 0xb61126
+plaster, cream, wood = 0xe38780, 0xf1dfcd, 0x714939
+velvet, scarlet = 0x914751, 0x9e4551
 cast, jet, ebon, coal = 0x161317, 0x0d0a11, 0x251a20, 0x302831
-gilt, wax = 0xb38a51, 0xffd998
+gilt = 0xb38a51
 
 
 def link(x,y,z,rx,ry,r,paint=cast,kind=STEEL,angle=0,n=16):
@@ -17,245 +19,133 @@ def scroll(path,z,r,side=1,paint=cast):
     curve([(x*side,y,z) for x,y in path],r,paint,STEEL)
 
 
-def drop(p,h,r):
-    lathe(p,-Y,[(0,r*.14),(.32*h,.54*r),(.73*h,r),(.9*h,.68*r),(h,.045*r)],
-          0xa60823,GLAZE,7,True,False)
-    ring(p,Y,.21*r,.003,gilt,CHROME,8,4)
-
-
-def chandelier():
-    # Blackened iron crown with an open centre, candle sleeves, chains
-    # and alternating scrolled brackets. Local y=0 is the lower hoop.
-    lathe((0,3.215-2.28,0),-Y,[(0,.147),(.037,.142),(.067,.074),(.108,.025)],cast,STEEL,24)
+def pendant():
+    # One opal glass drop in an iron cage. The bead at the bottom sits
+    # a little over two metres above the floor.
+    lathe((0,3.075,0),Y,[(0,.023),(.042,.041),(.067,.093),(.103,.109)],cast,STEEL,20)
+    for i in range(10):
+        link(0,3.044-.045*i,0,.017,.031,.0045,angle=(i%2)*pi/2,n=10)
+    lathe((0,2.51,0),Y,[(0,.089),(.029,.092),(.076,.03),(.106,.021)],cast,STEEL,20)
+    glass = [(-.218,.026),(-.182,.087),(-.126,.153),(-.071,.177),(0,.184),
+             (.061,.179),(.121,.148),(.17,.101),(.201,.074)]
+    lathe((0,2.321,0),Y,glass,0xffddb4,LAMP,32)
     for i in range(6):
-        link(0,.808-.051*i,0,.022,.038,.007,cast,angle=pi/2*(i%2),n=10)
-    lathe(origin,Y,[(-.281,.009),(-.223,.047),(-.213,.034),(-.152,.06),(-.14,.051),
-          (-.117,.106),(-.087,.102),(-.041,.071),(.024,.043),(.092,.074),(.192,.031),
-          (.32,.022),(.396,.063),(.431,.05),(.466,.078),(.501,.045),(.559,.019)],cast,STEEL,18)
-    drop((0,-.268,0),.126,.04)
-    for y,r in ((-.173,.052),(-.099,.106),(.459,.077)):
-        ring((0,y,0),Y,r,.007,gilt,CHROME,16,5)
-    lathe(origin,Y,[(-.047,.456),(-.04,.469),(.05,.469),(.058,.455),(.046,.445),
-                    (-.042,.445),(-.047,.456)],cast,STEEL,48,False)
-    for y in (-.039,.052):
-        ring((0,y,0),Y,.467,.009,iron,STEEL,48,5)
-    for i in range(8):
-        with group(None,origin,(i+.17)*tau/8):
-            # Two forged curls, one bearing the candle and one a glass drop.
-            scroll([(.037,.104),(.09,.177),(.167,.178),(.222,.137),(.307,.013),
-                    (.373,-.052),(.461,-.09),(.561,-.077),(.644,-.011),(.682,.062),(.68,.119)],
-                   0,.016)
-            scroll([(.092,-.088),(.227,-.141),(.321,-.155),(.385,-.139),(.419,-.098),
-                    (.406,-.048),(.373,-.033),(.348,-.051),(.344,-.076)],0,.011)
-            scroll([(.442,.017),(.493,.125),(.552,.143),(.606,.111),(.616,.062),(.589,.031),
-                    (.551,.042),(.547,.073)],0,.009)
-            if i%2==0:
-                scroll([(.045,.469),(.099,.38),(.197,.253),(.331,.139),(.456,.062),(.456,.006)],0,.012)
-                scroll([(.108,.374),(.089,.302),(.112,.245),(.162,.221),(.213,.231)],0,.01)
-            lathe((.679,.096,0),Y,[(0,.025),(.032,.086),(.044,.088),(.049,.034),
-                  (.112,.034),(.119,.041)],cast,STEEL,12)
-            tube((.679,.213,0),(.679,.327,0),.024,0xf5c985,LAMP,10)
-            lathe((.679,.323,0),Y,[(0,.012),(.021,.029),(.064,.021),(.103,.001)],wax,LED,10)
-            tube((.308,-.154,0),(.308,-.184,0),.004,cast,STEEL,6)
-            drop((.308,-.182,0),.112,.027)
-            with group(None,origin,pi/8):
-                tube((.457,.028,0),(.457,.123,0),.023,cast,STEEL,7,.001)
-                ring((.469,.005,0),X,.025,.005,gilt,CHROME,10,4)
-                ball((.47,.005,0),(.02,.023,.023),scarlet,GLAZE,7,4)
-                drop((.457,-.042,0),.09,.024)
-                curve([(.456*cos(a),-.061-.119*cos(a*4),-.456*sin(a))
-                       for a in ((j-4)*pi/32 for j in range(9))],.005,cast,STEEL,5)
-
-def gothic_arch(radius,spring,height,z=0,n=12):
-    """Two equal circular arcs meet at the crown of the window."""
-    distance=(height*height+radius*radius)/(2*radius)
-    a=asin(height/distance)
-    side=[(radius-distance*(1-cos(a*i/n)),spring+distance*sin(a*i/n),z) for i in range(n+1)]
-    return [(-x,y,z) for x,y,z in side[:-1]]+side[::-1]
+        with group(None,origin,i*tau/6):
+            curve([(r+.014,2.321+t,0) for t,r in glass],.009,cast,STEEL,6)
+    for y,r,tone in ((2.53,.096,cast),(2.329,.202,cast),(2.311,.199,gilt),(2.104,.061,cast)):
+        ring((0,y,0),Y,r,.006 if tone==gilt else .01,tone,STEEL,32)
+    lathe((0,2.111,0),-Y,[(0,.061),(.035,.044),(.058,.024),(.074,.029),(.132,.004)],cast,STEEL,16)
 
 
-def trefoil(x,y,z,r,paint=cast):
-    for i in range(3):
-        a=i*tau/3
-        ring((x+r*.512*sin(a),y+r*.512*cos(a),z),Z,r*.452,r*.071,paint,STEEL,14,4)
-
-
-def drape(x,z,width,depth,top,bottom,side,paint,full=False):
-    # A sheet in vertical pleats. Hold either edge in a cord and let
-    # more fabric pool at the hem than at the heading.
-    rails=[]
-    for j in range(17):
-        t=j/16
-        gather=0 if full else max(0,1-abs(t-.632)*1.62)**2.32
-        row=[]
-        for i in range(29):
-            u=i/28-.5
-            w=width*(1-.727*gather+.085*t**3)
-            shift=side*gather*.282*width
-            a=tau*(u*5.31+t*.12+.026*cos(i*2.7+j*.32))
-            row.append((x+shift+w*u,top-(top-bottom)*t+.026*cos(a)*t**3,
-                        z+depth*(.72*cos(a)+.21*cos(1.9*a))*(1-gather*.686)+.043*t**5))
-        rails.append(row)
-    strip(rails,paint,FABRIC,True)
-    curve([r[0 if side>0 else -1] for r in rails],.011,garnet if paint==jet else ebon,FABRIC,6)
-    if full: return
-    for j in (10,11):
-        curve([V(p)+Z*.008 for p in rails[j]],.0125,gilt,STEEL,5)
-    p=V(rails[10][10])+Z*.03
-    curve([p,p+V((side*.022,-.145,.037)),p+V((.042*side,-.21,.029))],.006,gilt,STEEL)
-    lathe(p+V((.042*side,-.2,.03)),-Y,[(0,.017),(.03,.033),(.063,.021),(.15,.052)],gilt,STEEL,9)
-
-
-def window_tracery():
-    # Keep narrow slivers of daylight around the drapes. Ruby lancets
-    # and leaded glass sit just behind the silhouette of the headboard.
-    box(0,.37,0,3.8,.74,.05,ebon,TIMBER)
-    for i in (-1,0,1):
-        with group(None,(i*.923,0,0)):
-            path=gothic_arch(.452,1.843,.892)
-            path=[(-.452,.65,0)]+path+[(.452,.65,0)]
-            mesh(path,[tuple(range(len(path)))],0x89132b,LAMP)
-            curve([V(p)+Z*.023 for p in path],.028,cast,STEEL)
-            for s in (-1,1):
-                with group(None,(s*.216,0,.03)):
-                    arc=gothic_arch(.214,1.75,.382)
-                    poly=[(-.214,.68,0)]+arc+[(.214,.68,0)]
-                    mesh(poly,[tuple(range(len(poly)))],0xb91d2b,LAMP)
-                    curve([V(p)+Z*.018 for p in poly],.018,cast,STEEL)
-                    for j in range(4):
-                        curve([(-.207,1.136+j*.175,.022),(0,1.317+j*.175,.022),
-                               (.207,1.136+j*.175,.022)],.007,cast,STEEL,4)
-            ring((0,2.218,.038),Z,.19,.021,cast,STEEL,24)
-            trefoil(0,2.216,.061,.174,gilt)
-            ball((0,2.219,.053),(.054,.054,.02),0xff8c54,BULB,9,4)
-
-
-def headboard():
-    # Scalloped frame and a buttoned wine-red insert.
-    crown=[(-1.11,1.213),(-.993,1.192),(-.811,1.294),(-.685,1.472),
-           (-.529,1.433),(-.363,1.474),(-.195,1.553),(0,1.741)]
-    crown+=[(-x,y) for x,y in reversed(crown[:-1])]
-    def rim(inset,z):
-        return [(x*(1-inset*.69),y-inset,z) for x,y in crown]
-    def field(inset,z,color,finish):
-        pts=rim(inset,z)
-        mesh([(-1.11*(1-inset*.69),.481,z)]+pts+[(1.11*(1-inset*.69),.481,z)],
-             [tuple(range(17))],color,finish)
-    field(0,-.074,jet,STEEL)
-    strip([rim(0,-.074),rim(0,.04)],cast,TIMBER)
-    strip([rim(0,.04),rim(.11,.055)],jet,TIMBER)
-    curve(rim(.01,.055),.031,cast,STEEL,7)
-    curve(rim(.077,.059),.009,gilt,STEEL,5)
-    field(.103,.057,garnet,FABRIC)
-    for j in range(4):
-        for i in range(-5,6):
-            x=(i+(j%2)*.5)*.177
-            y=.793+j*.183
-            if abs(x)+.212*j>1.17: continue
-            pad((x,y,.054),(.228,.239,.088),velvet,.77,False,n=8)
-            ball((x,y-.087,.099),(.015,.015,.009),gilt,STEEL,7,4)
+def gauze():
+    """A single sheer scarf droops between two suspended rails. Let
+    its tails flutter out at the hem and the folds relax under tension."""
+    span = 1.074
     for s in (-1,1):
-        lathe((s*1.092,0,0),Y,[(.071,.065),(.7,.058),(1.126,.057),(1.169,.087),
-              (1.214,.069),(1.278,.037),(1.345,.061),(1.441,.003)],jet,STEEL,10)
-    trefoil(0,1.614,.069,.083,gilt)
+        for z in (-1.145,-.057):
+            x = s*span
+            tube((x,2.631,z),(x,3.17,z),.004,steel,STEEL,7)
+            tube((x,3.112,z),(x,3.166,z),.029,cast,STEEL)
+            ball((x,2.63,z),(.024,.024,.024),cast,STEEL,8,4)
+        tube((s*span,2.63,-1.176),(s*span,2.63,-.026),.012,cast,STEEL,12)
+    # Distance along the cloth, with extra sections as it rounds each rod.
+    rails = [(-1,j/16) for j in range(16,0,-1)]
+    rails += [(0,j/28) for j in range(29)] + [(1,j/16) for j in range(1,17)]
+    cloth = []
+    for side,t in rails:
+        row = []
+        for j in range(33):
+            u = j/32
+            phase = tau*(3.74*u+.105*sin(16*u))
+            z = -1.087+u*.927
+            if side:
+                a = phase+side*.37*t+sin(7*u+side*2)*t
+                fall = 1-(1-t)**4
+                x = side*(span+.04*fall+.069*sin(a)*fall+.073*t*t-.024*sin(7*t))
+                y = 2.67-t*(2.364+.134*side+.053*sin(a+.7))
+                z += fall*(.021*cos(a)-.076*t+.057*t*sin(9*u+side))
+            else:
+                x = span*(2*t-1)
+                sag = (4*t*(1-t))**.81
+                y = 2.67-sag*(.305+.124*u+.093*cos(phase)+.043*sin(23*u+t*4))
+                z += sag*(.037*cos(phase*.47)-.047*cos(5*t))
+            row.append((x,y,z))
+        cloth.append(row)
+    strip(cloth,0x15151c,VOILE,True)
+    # Thread-fine folded edges give definition to the translucent fabric.
+    for j in (0,-1):
+        curve([row[j] for row in cloth],.0037,0x3e3238,FABRIC,4)
+        curve(cloth[j],.004,coal,FABRIC,4)
+
 
 def bedding():
-    box(0,.229,0,2.184,.252,2.291,jet,TIMBER,.024)
-    pad((0,.445,0),(2.106,.324,2.208),garnet,.194,True,n=28)
-    pad((0,.629,.195),(2.118,.209,1.743),jet,.331,True,n=32)
-    with group(None,(0,0,-1.126)):
-        headboard()
+    # Low walnut platform, a single upholstered headboard and rumpled cotton.
+    box(0,.122,0,1.706,.191,1.843,ebon,TIMBER,.021)
+    box(0,.219,0,2.046,.164,2.233,wood,TIMBER,.024)
+    pad((0,.388,0),(1.953,.288,2.144),bone,.224,True,n=30)
+    pad((0,.654,-1.083),(2.017,.979,.149),coal,.19,kind=FABRIC,n=32)
     for s in (-1,1):
-        for j in range(2):
-            with group(None,(s*.494,.891-.082*j,-.757+.224*j),s*.034,-.432+.11*j,.06*s):
-                pad(origin,(.959,.568,.284),velvet if j==0 else coal,.395,True)
-        with group(None,(s*.489,.933,-.308),s*.095,-.18,s*.012):
-            pad(origin,(.482,.469,.246),scarlet,.414,True)
-            ball((0,0,.119),(.031,.031,.013),garnet,FABRIC,8,4)
-        for t in (-1,1):
-            lathe((s*.986,0,t*1.032),Y,[(0,.06),(.081,.039),(.134,.065)],cast,TIMBER,10)
-    with group(None,(0,.883,-.132),tilt=-.213):
-        pad(origin,(.753,.318,.21),jet,.421,True)
-        for x in (-.287,.287):
-            link(x,0,.003,.117,.164,.009,velvet,FABRIC,pi/2)
-        trefoil(0,0,.11,.082,gilt)
-    # A generous turned-down damask quilt, following the mattress at each corner.
-    folds=[]
-    for j in range(32):
-        t=j/31
+        with group(None,(s*.455,.795,-.783),-.042*s,-.468+.07*s,-.017*s):
+            pad(origin,(.898,.57,.239),cream,.481,True,n=26)
+        with group(None,(s*.421,.705,-.55),-.077*s,-.359,.035*s):
+            pad(origin,(.798,.394,.238),0xbe696a if s<0 else 0xbb5757,.43,True,n=24)
+    # The returned edge of the duvet sits just in front of the pillows.
+    # Integrate the fall over all three sides so the corner is continuous.
+    def cover(u,t):
+        x,z = 1.29*u,-.453+1.872*t+.022*sin(5*u+.7)+.029*cos(3*u-11*t)
+        side,end = max(0,abs(x)-.915),max(0,z-.997)
+        ripple = (.014*sin(14*u+9*t)+.012*cos(21*u-6*t)+.006*sin(41*u+17*t)
+                  +.005*sin(23*u+35*t)+.016*sin(6*u-16*t))
+        h = .643-.89*(sqrt(side**2+end**2+.009)-.095)+ripple+.061*max(0,1-abs(t-.046)*14)
+        x -= (side-.166*(1-exp(-side/.166)))*(1 if u>0 else -1)
+        z -= end-.175*(1-exp(-end/.175))
+        return V((x,h,z))
+    quilt = [[cover(i/25-1,j/32) for i in range(51)] for j in range(33)]
+    strip(quilt[::-1],0xecdccc,FABRIC,True)
+    # Close the duvet edge over the fitted sheet.
+    for sign in (-1,1):
+        edge = [row[0 if sign<0 else -1] for row in quilt]
+        strip([edge,[p-X*(.037*sign)+Y*.016 for p in edge]],0xc8afa3,FABRIC,True)
+    strip([quilt[0],[p-Y*.109-Z*.035 for p in quilt[0]]],cream,FABRIC,True)
+    strip([quilt[-1],[p+Y*.018-Z*.044 for p in quilt[-1]]],0xb8a397,FABRIC,True)
+    # One loose, faded black knitted throw, folded lengthwise at the foot.
+    throw = []
+    for j in range(10):
         row=[]
-        for i in range(55):
-            u=(i-27)/27
-            x=1.493*u
-            over=max(0,abs(x)-1.059)
-            z=.176+t*1.449+.023*sin(4*u-t*2)
-            drop=max(0,z-1.095)
-            h=(.79-.716*over**1.05-.788*drop+.011*sin(11*u+7*t)+.014*sin(39*u+3*t)+
-               .047*max(0.,1-abs(t-.07)*15)+.0065*(sin(23*u+20*t)+sin(21*u-19*t)))
-            row.append((x-.553*over**1.1*(1 if u>0 else -1),max(.076,h),z-.736*drop))
-        folds.append(row)
-    strip(folds,velvet,FABRIC,True)
-    for j in (0,2,3,26,29,30,31):
-        curve([V(p)+V((0,.006,.003)) for p in folds[j]],
-              .005 if j in (3,29) else .012,gilt if j in (3,29) else jet,FABRIC,5)
-    for k in (-2,1,-4,3):
-        curve([V(row[k])+V((.004 if k<0 else -.004,.007,0)) for row in folds],.009,jet,FABRIC,6)
-    for p in folds[-1][::2]:
-        if abs(p[0])<1.084:
-            lathe(p,-Y,[(0,.009),(.032,.014),(.044,.008),(.089,.021)],jet,FABRIC,6)
+        for i in range(51):
+            u,t = i/25-1,j/9
+            p = cover(u,.472+t*.246+.038*u+.019*cos(4*u))
+            p.x += u**9*(.037+.046*sin(t*4+.81))
+            p.y += .04+.008*sin(u*15+t*21)+.011*cos(t*15+u)
+            row.append(p)
+        throw.append(row)
+    strip(throw[::-1],0x332d35,FABRIC,True)
+    for row in (throw[0],throw[-1]):
+        curve(row,.008,coal,FABRIC,5)
 
 
-def cabinet(sign):
-    box(0,.096,0,.554,.123,.458,jet,TIMBER,.017)
-    box(0,.316,0,.523,.433,.426,ebon,TIMBER,.016)
-    box(0,.548,0,.599,.074,.486,jet,TIMBER,.013)
-    for j in range(2):
-        box(0,.265+.154*j,.214,.479,.142,.046,coal,TIMBER,.006)
-        ring((0,.235+.154*j,.249),Z,.032,.006,gilt,CHROME,12,4)
-        ball((0,.267+.154*j,.246),(.021,.017,.021),gilt,CHROME,9,4)
-    for i in range(2):
-        book(-sign*.111,.586+i*.039,.098,.161,.038,.193,(garnet,jet)[i],sign*.21*i)
-    lathe((sign*.075,.584,-.052),Y,[(0,.129),(.042,.122),(.071,.064),(.166,.048),
-          (.241,.089),(.272,.051),(.31,.022),(.46,.018)],jet,STEEL,14)
-    lathe((sign*.075,.963,-.052),Y,[(0,.181),(.284,.121)],0xbc1327,LAMP,18,False,False)
-    for y,r in ((.965,.181),(1.247,.121)):
-        ring((sign*.075,y,-.052),Y,r,.009,cast,STEEL)
-    for i in range(18):
-        x,z=sign*.075+.181*cos(i*tau/18),-.052+.181*sin(i*tau/18)
-        tube((x,.963,z),(x,.906+(i%2)*.026,z),.004,cast,STEEL,5)
+def bedside(s):
+    # A teacup, paperbacks, warm bedside light and a trailing plant.
+    for i in (-1,1):
+        for j in (-1,1):
+            tube((i*.233,0,j*.191),(i*.215,.227,j*.178),.017,cast,STEEL)
+    box(0,.331,0,.573,.27,.468,wood,TIMBER,.013)
+    box(0,.329,.238,.524,.211,.024,0x8f6049,TIMBER,.008)
+    tube((0,.337,.245),(0,.337,.271),.021,gilt,CHROME,10)
+    box(0,.482,0,.607,.036,.511,wood,TIMBER,.009)
+    if s<0:
+        book(.138,.501,.049,.169,.034,.211,ebon,.119)
+        book(.133,.535,.059,.163,.027,.221,0xab554c,-.069)
+        lathe((-.111,.501,-.006),Y,[(0,.096),(.025,.101),(.049,.058),(.161,.035),
+              (.207,.044),(.231,.078)],0x876b52,STEEL)
+        lathe((-.111,.703,-.006),Y,[(0,.163),(.034,.17),(.091,.155),(.13,.116),
+              (.149,.069),(.151,.003)],0xffd5a5,LAMP,26)
+    else:
+        trailing((.132,.5,-.102),.318,.114,0xe5d1b4)
+        lathe((-.096,.5,.082),Y,[(0,.042),(.091,.051),(.092,.044),(.069,.042)],cream,GLAZE,18)
+        link(-.142,.551,.083,.029,.031,.006,cream,GLAZE)
+        tube((-.096,.572,.082),(-.096,.576,.082),.044,0x653a21,GLAZE,20)
 
-
-def tester():
-    # A tall iron bed frame with one pair of tied curtains and a scalloped
-    # valance at the foot. The central opening keeps the bedding visible.
-    for s in (-1,1):
-        for z in (-1.108,1.069):
-            lathe((1.165*s,0,z),Y,[(0,.063),(.118,.06),(.154,.044),(.25,.056),(.324,.03),
-                  (2.326,.024),(2.385,.062),(2.45,.056),(2.486,.033),(2.58,.051),(2.713,.003)],cast,STEEL,10)
-            for y in (.16,.34,2.345,2.464):
-                ring((1.165*s,y,z),Y,.043,.009,gilt,CHROME,12,4)
-            tube((0,2.39,z),(s*1.165,2.39,z),.024,cast,STEEL)
-        tube((1.165*s,2.39,-1.108),(1.165*s,2.39,1.069),.026,cast,STEEL)
-        drape(s*1.077,1.111,.647,.072,2.438,.06,s,jet)
-        drape(s*1.052,-1.039,.591,.085,2.438,.339,s,velvet)
-        with group(None,(1.191*s,0,.81),s*pi/2):
-            drape(0,0,.519,.058,2.421,.066,-s,velvet)
-        path=[(1.151*s,2.188),(1.016*s,2.215),(.929*s,2.352),(.874*s,2.465),
-              (.767*s,2.494),(.686*s,2.445),(.682*s,2.38)]
-        scroll(path,1.114,.012)
-    rows=[]
-    for j in range(6):
-        t=j/5
-        rows.append([(1.232*u,2.428-t*(.11+.171*sin(pi*u)**2)+.016*cos(u*63),
-                      1.091+.031*sin(62*u)+.059*t) for u in ((i-32)/32 for i in range(65))])
-    strip(rows,velvet,FABRIC,True)
-    curve(rows[-1],.012,jet,FABRIC,6)
-    for side in (-1,1):
-        x=side*1.231
-        for delta in (-.063,.055):
-            scroll([(x,2.411),(.961*side,2.477+delta),(.626*side,2.514+delta),
-                    (.382*side,2.557+delta),(0,2.554)],1.073,.012,paint=cast)
-    trefoil(0,2.562,1.08,.109,cast)
 
 def cosmetics():
     # A lit tabletop, with a brush pot, open eye palette, compact,
@@ -316,11 +206,6 @@ def vanity():
             lathe((s*.517,-.63,0),Y,[(0,.059),(.055,.041),(.093,.052),(.168,.026),(.494,.022),
                   (.575,.051),(.648,.039),(.729,.028),(.786,.044),(.849,.002)],jet,STEEL,10)
             tube((s*.401,0,0),(s*.556,0,0),.032,gilt,CHROME,10)
-            scroll([(.14,.551),(.213,.602),(.334,.604),(.475,.503),(.513,.389),
-                    (.495,.297),(.451,.289),(.421,.328),(.45,.351)],0,.019,s)
-            scroll([(.039,.541),(.11,.681),(.224,.713),(.265,.654),(.235,.631),(.21,.661)],0,.017,s)
-            scroll([(.411,-.167),(.469,-.291),(.513,-.392),(.484,-.484),(.389,-.49),
-                    (.356,-.431),(.394,-.398),(.422,-.426)],0,.019,s)
         boundary=[(.391*cos(tau*i/44),.496*sin(tau*i/44),0) for i in range(44)]
         # A separate surface allows one small off-axis reflection pass.
         with group('LookingGlass'):
@@ -333,8 +218,6 @@ def vanity():
             x,y=.416*cos(a),.538*sin(a)
             tube((x,y,.046),(x,y,.081),.029,cast,STEEL,9)
             ball((x,y,.092),(.033,.033,.032),0xffdaae,BULB,9,5)
-        trefoil(0,.649,0,.112,cast)
-        drop((0,.749,.018),.134,.028)
     with group(None,(.084,0,.698),.25):
         lathe((0,.336,0),Y,[(0,.244),(.026,.259),(.065,.25)],cast,TIMBER,24)
         pad((0,.448,0),(.553,.151,.553),scarlet,.636,True,n=24)
@@ -350,24 +233,16 @@ def bathroom():
     for s,edge in ((-1,-2.31),(1,.951)):
         x=(s*.624+edge)/2
         w=abs(edge)-.624
-        box(x,1.595,0,w,3.19,.175,garnet,STUCCO)
-        if w>.4:
-            wallpaper(x,.09,w,4)
-        box(x,.66,.095,w,1.32,.048,ebon,TIMBER)
-        for h in (.081,1.282,3.125):
-            box(x,h,.118,w,.083,.061,cast,TIMBER,.008)
-        for i in range(1,6):
-            if w<.4: continue
-            box(x+(i-3)*w/5,.67,.133,.036,1.14,.033,jet,TIMBER)
+        box(x,1.595,0,w,3.19,.175,plaster,STUCCO)
+        box(x,.063,.099,w,.126,.041,cream,TIMBER,.007)
         box(.611*s,1.048,.08,.096,2.095,.138,jet,TIMBER,.008)
-        box(.677*s,1.047,.096,.031,2.101,.092,gilt,STEEL)
-    box(0,2.638,0,1.254,1.111,.174,garnet,STUCCO)
+    box(0,2.638,0,1.254,1.111,.174,plaster,STUCCO)
     box(0,2.109,.082,1.306,.101,.142,jet,TIMBER,.008)
-    fan=[(.599*cos(a),2.14+.69*sin(a),.101) for a in (pi*i/22 for i in range(23))]
-    mesh(fan,[tuple(range(len(fan)))],0x742031,LAMP)
-    curve(fan,.048,cast,TIMBER)
+    fan=[(.599*cos(a),2.14+.563*sin(a),.101) for a in (pi*i/22 for i in range(23))]
+    mesh(fan,[tuple(range(len(fan)))],0xfed7ac,LAMP)
+    curve(fan,.036,cast,TIMBER)
     for i in range(1,6):
-        tube((0,2.14,.13),fan[round(i*22/6)],.018,cast,STEEL,6)
+        tube((0,2.14,.11),fan[round(i*22/6)],.012,cast,STEEL,6)
     with group(None,(.615,0,-.076),-1.238):
         box(-.608,1.044,0,1.216,2.08,.067,ebon,TIMBER,.008)
         for x in (-.909,-.304):
@@ -377,7 +252,6 @@ def bathroom():
         box(-1.133,1.027,.058,.068,.254,.028,gilt,STEEL,.007)
         ball((-1.133,1.049,.101),(.051,.059,.042),gilt,CHROME,9,5)
     box(.867,1.597,-1.022,.153,3.194,2.044,ebon,TIMBER)
-    box(0,3.126,.135,1.318,.086,.084,cast,TIMBER,.008)
     box(-.74,1.579,-2.036,3.11,3.18,.091,0x353036,STUCCO)
     for j in range(10):
         for i in range(11):
@@ -409,40 +283,50 @@ def bathroom():
     pad((-1.621,.472,-1.51),(.595,.1,.678),cast,.637,kind=GLAZE)
 
 
-def wallpaper(x,z,w,count):
-    for j in range(4):
-        for i in range(count):
-            placard((x+((i+.5)/count-.5)*w,1.341+.476*j,z),
-                    w/count,.475,(10,1769,256,256),kind=DETAIL)
+def print_above_bed():
+    # A small woodcut in a wide paper mount.
+    box(0,0,0,1.016,.711,.039,jet,TIMBER,.008)
+    box(0,0,.022,.968,.665,.006,bone)
+    box(0,0,.026,.841,.538,.006,0xd4a28b)
+    tube((.207,.093,.028),(.207,.093,.034),.124,0xbc422b,MATTE,28)
+    for i,tone in enumerate((0x8c4c49,0x542a37,0x261e28)):
+        ridge = []
+        for j in range(52):
+            x = .42*(2*j/51-1)
+            y = .011-i*.092+.046*sin(8*x+3*i)+.013*sin(23*x+i)+.009*cos(114*x)+.028*cos(11*x+4*i)
+            ridge.append([(x,-.266,.036+.004*i),(x,y,.036+.004*i)])
+        strip(ridge,tone,MATTE)
 
 
 def chamber():
-    # Painted wainscot, ceiling coves and ebonised boards.
-    box(-5.09,3.197,-15.58,8.514,.034,5.113,ebon,STUCCO)
+    box(-5.09,3.197,-15.58,8.514,.034,5.113,cream,STUCCO)
     for i in range(41):
-        box(-9.28+i*.208,-.008,-15.58,.206,.041,5.096,tint(ebon,.76+(i*7%5)*.084),TIMBER)
+        box(-9.28+i*.208,-.008,-15.58,.206,.041,5.096,tint(wood,.85+(i*7%5)*.055),TIMBER)
     for s in (-1,1):
         with group(None,(-5.103+s*4.211,0,-15.613),-s*pi/2):
-            box(0,1.589,0,5.096,3.178,.048,garnet,STUCCO)
-            wallpaper(0,.028,5.06,12)
-            box(0,.554,.044,5.093,1.091,.066,jet,TIMBER)
-            for i in range(-5,6):
-                box(i*.452,.5,.081,.398,.821,.027,ebon,TIMBER,.01)
-            for y,w in ((.098,.097),(1.065,.047),(3.121,.122),(3.044,.045)):
-                box(0,y,.077,5.114,w,.092,cast,TIMBER,.008)
-            box(0,1.106,.094,5.112,.014,.043,gilt,STEEL)
-    # Subdued red and black carpet with a stepped border.
-    with group(None,(-4.267,0,-15.474)):
-        box(0,.025,0,4.075,.023,4.094,jet,FABRIC,.008)
-        for s in (-1,1):
-            for dx,w,hue in ((1.978,.04,velvet),(1.91,.013,gilt),(1.713,.053,garnet)):
-                box(dx*s,.037,0,w,.003,2*dx,hue,FABRIC)
-                box(0,.037,dx*s,2*dx,.003,w,hue,FABRIC)
-            for i in range(-10,11):
-                for x,z in ((i*.171,1.822*s),(1.822*s,i*.171)):
-                    with group(None,(x,.038,z),pi/4):
-                        box(0,0,0,.082,.003,.082,velvet,FABRIC)
-                        box(0,.003,0,.023,.003,.023,gilt,FABRIC)
+            box(0,1.589,0,5.096,3.178,.048,plaster,STUCCO)
+            box(0,.062,.047,5.096,.125,.061,cream,TIMBER,.005)
+    # The original factory window is recessed behind a deep painted sill.
+    box(-4.312,1.59,-17.983,3.787,3.18,.18,plaster,STUCCO)
+    box(-1.081,1.59,-17.983,.399,3.18,.18,plaster,STUCCO)
+    box(-1.851,.489,-17.983,1.155,.978,.18,plaster,STUCCO)
+    box(-1.851,2.878,-17.983,1.155,.611,.18,plaster,STUCCO)
+    box(-1.856,.977,-17.939,1.265,.046,.414,cream,TIMBER,.009)
+    box(-3.519,.062,-17.863,5.209,.125,.058,cream,TIMBER,.005)
+    for s in (-1,1):
+        box(-1.851+s*.558,1.786,-17.955,.059,1.61,.192,jet,TIMBER,.004)
+    for i in range(15):
+        with group(None,(-1.851,2.568-i*.052,-17.847),tilt=-.381):
+            box(0,0,0,1.225,.014,.089,0xc3a087,TIMBER,.004)
+    with group(None,(-4.267,1.762,-17.874)):
+        print_above_bed()
+    # Flat woven oat rug with two ink stripes at the foot.
+    box(-4.267,.024,-15.661,3.397,.022,2.983,0xbda597,FABRIC,.008)
+    for z in (-14.296,-14.351):
+        box(-4.267,.036,z,3.397,.002,.023,coal,FABRIC)
+    for i in range(64):
+        x=-5.92+i*.0523
+        tube((x,.025,-14.178),(x+.013*cos(7*i),.02,-14.119+.009*sin(2*i)),.006,bone,FABRIC,4)
 
 
 def bedroom():
@@ -450,16 +334,11 @@ def bedroom():
         chamber()
         with group(None,(-7.029,0,-15.987)): bathroom()
         with group(None,(-1.564,0,-14.954),-1.263): vanity()
-        with group(None,(-4.27,0,-17.973)): window_tracery()
-        drape(-5.747,-17.76,.714,.108,3.096,.089,-1,velvet,True)
-        drape(-1.979,-17.76,2.149,.108,3.096,.089,1,velvet,True)
-        for s in (-1,1):
-            drape(-4.253+s*1.432,-17.511,.715,.129,3.064,.093,s,jet)
-        with group(None,(-4.267,.046,-15.956)):
+        with group(None,(-4.267,.036,-16.469)):
             bedding()
-            tester()
+            gauze()
             for s in (-1,1):
-                with group(None,(1.517*s,0,-.749)):
-                    cabinet(s)
-        with group(None,(-4.27,2.28,-14.345)):
-            chandelier()
+                with group(None,(1.463*s,-.023,-.733)):
+                    bedside(s)
+        with group(None,(-3.88,0,-14.36)):
+            pendant()

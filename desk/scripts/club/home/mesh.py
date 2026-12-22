@@ -20,6 +20,7 @@ VISOR, GLASS, SKY, PRINT, DETAIL = 23, 24, 25, 26, 27
 PEARL, LENS, HALOGEN, TREAD = 28, 29, 30, 31
 CARBON, HIDE = 32, 33
 SKIN, HAIR, RIB = 34, 35, 36
+SATIN, VOILE = 37, 38
 ink, tyre, iron, graphite, steel, alloy, bright = 0x141619, 0x232327, 0x333333, 0x454448, 0x717275, 0xb9b8b2, 0xe7e2db
 ash, oak, walnut, brass, leather, clay = 0xca945d, 0xaf7342, 0x7d4426, 0xc8924f, 0xaf592e, 0xbd522f
 milk, paper, amber, red, blue = 0xf3e7d4, 0xfff8eb, 0xffca70, 0xb32e1b, 0x0052aa
@@ -47,7 +48,7 @@ def group(name=None, p=origin, yaw=0, tilt=0, roll=0):
 
 def mesh(points, faces, color, kind=MATTE, smooth=False, uv=None, normals=None):
     label, transform = frames[-1]
-    material = {GLASS: 'Glass', SKY: 'Exterior', PRINT: 'Print', DETAIL: 'Detail'}.get(kind, 'Solid')
+    material = {GLASS: 'Glass', VOILE: 'Glass', SKY: 'Exterior', PRINT: 'Print', DETAIL: 'Detail'}.get(kind, 'Solid')
     verts, polys, props = batch[label, material]
     base = len(verts)
     for p in points:

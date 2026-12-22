@@ -100,6 +100,21 @@ function serpent(c: CanvasRenderingContext2D) {
     mark('M144 92C143 76 174 61 184 97L181 109C180 78 161 70 144 92',grey)
     mark('M204 138Q205 160 233 166C269 175 274 210 242 222C282 221 289 178 237 165Q212 157 204 138',grey)
     mark('M159 81C147 75 129 78 114 83',grey,.75)
+    // The thin end doubles back above the elbow. Keep the inside of
+    // the bend pale where the larger scales turn away.
+    mark('M130 182C175 177 193 142 201 107Q203 99 207 111C223 150 178 165 205 186Q220 198 238 174C214 217 182 192 188 164C171 179 143 185 130 182',
+        wash(174,158,209,176,mist,'#333','#757575','#acacac'))
+    mark('M202 116C213 145 171 176 209 194M184 164Q185 183 199 194M155 188Q177 182 186 172',grey,.87)
+    mark('M141 136C135 128 117 126 107 141Q123 135 137 145Z',wash(111,134,126,150,black,mist))
+    mark('M70 97Q86 82 110 86Q80 89 79 105L61 110Q47 107 42 100Q55 105 70 97',
+        wash(71,86,87,108,'#979797','#515151',skin))
+    for(let i=0;i<8;i++){
+        c.save()
+        c.translate(24+7.7*i,86-5*Math.cos(i*.5))
+        c.rotate(-.23+i*.028)
+        mark('M-3 -23Q-6 -9 6 3M-6 -14L-1 -5','#989898',.83)
+        c.restore()
+    }
 }
 
 function currents(c: CanvasRenderingContext2D) {
@@ -137,6 +152,21 @@ function currents(c: CanvasRenderingContext2D) {
     mark('M248 141Q291 145 292 122M252 156Q305 184 328 130M315 166Q319 185 339 192M323 85Q385 89 369 151M412 153Q407 129 439 136',mist,.82)
     mark('M395 186Q437 169 470 195Q429 158 395 186M364 73Q418 58 436 91Q405 63 364 73',grey)
     mark('M188 245Q235 208 314 242Q335 258 370 227M268 46Q308 91 333 86',grey,.75)
+    // Short, broken contours where the large dark ribbons roll over
+    // the edge of the arm. Follow their sweep into the wrist.
+    mark('M210 130C228 164 260 155 297 178C318 192 326 207 340 217C304 208 299 188 270 183Q219 174 210 130',
+        wash(261,149,247,180,'#252525','#535353','#bfbfbf'))
+    mark('M213 144Q222 173 274 176Q302 185 321 204M238 156Q249 163 282 173',mist,.98)
+    mark('M253 193C285 184 310 223 335 221Q316 244 287 215L305 221Q282 196 253 193',
+        wash(268,208,305,185,mist,'#454545','#373737'))
+    mark('M244 195Q268 179 290 207M256 199Q281 199 291 220M283 184Q314 201 309 210M294 182Q320 191 331 210',grey,.95)
+    mark('M225 77C251 45 293 89 337 84Q312 91 291 85Q271 70 248 68Q229 67 225 77',
+        wash(253,64,276,88,grey,black,mist))
+    mark('M248 62Q262 56 295 75M299 72Q303 79 323 83M237 73Q261 55 299 87M384 87Q399 80 411 67',grey,1.1)
+    mark('M287 120Q311 146 274 149Q302 145 287 120M363 98Q388 131 363 142Q380 124 363 98M387 165Q355 181 329 171Q362 177 387 165',grey)
+    mark('M413 88Q452 37 478 76Q441 59 413 88M433 86C476 61 468 95 493 75Q471 104 448 87Q441 81 433 86',
+        wash(434,60,449,95,mist,'#333',grey))
+    mark('M198 112Q207 101 220 107M225 130Q238 120 261 132M327 172Q370 187 408 166M378 90Q381 100 394 86M407 117Q423 114 442 128M417 176Q440 169 454 182',grey,.82)
 }
 
 function lotus(c: CanvasRenderingContext2D,x: number,y: number,r: number,turn: number) {
@@ -192,6 +222,9 @@ function petals(c: CanvasRenderingContext2D) {
         c.restore()
     }
     leaf(204,157,-.31,.86)
+    leaf(193,124,-1,.87)
+    leaf(167,196,.95,.81)
+    leaf(372,209,.95,.77)
     leaf(233,148,-1,.74)
     leaf(218,139,2.1,1.05)
     leaf(241,210,.35,1.09)
@@ -246,14 +279,15 @@ function fans(c: CanvasRenderingContext2D) {
     const { mark, wash } = tools(c)
     // Stagger the short rows just inside the upper arm. One bar
     // threads through the shoulder piece and ends in a round point.
-    mark('M78 123Q141 138 172 104L204 148L171 171L94 156Z','#ebebeb')
+    mark('M78 118Q132 110 163 98L194 140L165 175L93 169Z',
+        wash(87,140,183,117,'#b1b1b1','#e1e1e1','#d8d8d8',skin))
     for(let row=0;row<5;row++){
         for(let i=0;i<3;i++) {
-            if(row===4 && i===2 || row===0 && i===0) continue
+            if(row===4 && i===2) continue
             c.save()
-            c.translate(113+row*15.4+4*i,130+21*i+(row%2)*10-3*row)
-            c.rotate(-.29+Math.sin(row*.7+i)*.15)
-            c.scale(.89-.036*row,1)
+            c.translate(98+row*17+5*i,128+21*i+(row%2)*10-3*row)
+            c.rotate(-.29+Math.sin(row*.7+i)*.11)
+            c.scale(1.09-.04*row,1.06)
             mark('M-3 -17Q1 -10 8 -14L18 0L7 14Q1 10 -3 17Q2 4 -3 -17',grey,.85)
             mark('M-6 -4L-1 -16L4 -11L-3 -4ZM-6 4L-1 16L4 11L-3 4Z',black)
             for(let k=-5;k<=5;k++){
@@ -279,6 +313,8 @@ function fans(c: CanvasRenderingContext2D) {
     mark('M179 105Q214 83 199 130Q191 99 169 119Q197 94 204 84Q219 61 172 41Q205 46 213 75Q216 88 179 105M179 184Q174 197 194 207Q198 230 219 221Q203 217 201 201Q188 202 179 184',grey)
     mark('M146 193Q171 183 197 207Q215 221 239 217M167 202Q172 233 215 236M153 98Q198 67 172 56M189 102Q219 115 207 159M132 108Q172 115 199 88',grey,1)
     mark('M149 188L184 171L180 180L202 160Q201 182 212 192Q190 181 174 190Q183 182 175 180Z',grey)
+    mark('M83 125L100 105L106 101L124 114L124 110L103 93L91 117Z M143 186L173 162L163 184L179 177L172 188L159 190L164 177Z','#3c3c3c')
+    mark('M55 196L81 208L103 196M74 202L55 220Q37 227 24 231M90 120L97 98L110 103M131 104L147 109L155 100L171 101',grey,1.05)
 }
 
 function botanical(c: CanvasRenderingContext2D) {
@@ -333,14 +369,35 @@ export function sleeves(atlas: CanvasRenderingContext2D) {
         }
         const data = c.getImageData(0,0,tile.width,tile.height)
         const p = data.data
+        // Blend the handful of lines passing over the inside seam.
+        // The first and last two texture pixels double as mip gutters.
+        const stride=tile.width*4
+        for(let j=0;j<20;j++){
+            const y=(j+4)*stride
+            const z=(tile.height-5-j)*stride
+            const mix=.5*(1-j/20)**2
+            for(let u=0;u<stride;u+=4){
+                const delta=(p[z+u]-p[y+u])*mix
+                p[y+u]+=delta
+                p[z+u]-=delta
+            }
+        }
+        p.copyWithin(0,(tile.height-8)*stride,(tile.height-4)*stride)
+        p.copyWithin((tile.height-4)*stride,4*stride,8*stride)
+        // A little ink spreads under the skin along dark edges. Store
+        // the neighbour average in alpha before tinting the grey art.
+        for(let i=stride*2;i<p.length-stride*2;i+=4) {
+            p[i+3]=(p[i-8]+p[i+8]+p[i-2*stride]+p[i+2*stride])*.25
+        }
         for(let i=0;i<p.length;i+=4) {
-            const amount = 1-p[i]/255
+            const amount = 1-(.79*p[i]+.21*p[i+3])/255
             const gain = Math.min(1,amount*(left ? .89 : .995))
             const dot = (random()+random()-1)*(5+gain*17+gain*(1-gain)*152)
             const f = gain*(1-gain)
             p[i] = 233-184*gain-40*f+dot
             p[i+1] = 181-129*gain-13*f+dot
             p[i+2] = 150-96*gain+18*f+dot
+            p[i+3] = 255
         }
         c.putImageData(data,0,0)
         atlas.drawImage(tile,left?771:279,1758,480,260)

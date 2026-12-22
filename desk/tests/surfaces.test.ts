@@ -167,7 +167,8 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
         'SuperDuke_Detail','MT10_Detail','ShoeiBlue_Detail',
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
         'ColdStore_Solid','Cheese_Solid','Cheese_Detail','Cheese_Glass','FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass',
-        'BedroomDoor_Solid','Loft_Glass','Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
+        'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass',
+        'Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
         const node = house.nodes.find(n => n.name === name)
         const primitive = house.meshes[node.mesh].primitives[0]
         expect(house.materials[primitive.material].name).toBe(name.split('_')[1])

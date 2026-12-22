@@ -2,6 +2,7 @@
 from math import ceil
 from mesh import *
 from helmets import helmet
+from exhaust import gp2, evolution
 
 orange, flame = 0xff5100, 0xfd3004
 yamaha, cobalt = 0x112f93, 0x122666
@@ -116,8 +117,27 @@ def wheel(front, ktm):
                 ring((s*w*.934,0,0),X,radius,.0018,0x353639,RUBBER,32,4)
         tube((0,.195,0),(0,.168,0),.005,tyre,RUBBER,7)
         tube((0,.167,0),(0,.157,0),.0057,steel,STEEL,7)
-        for i in range(5 if ktm else 6):
-            with group(None,tilt=i*tau/(5 if ktm else 6)+.16):
+        if ktm and not front:
+            # The Super Duke has a single-sided swingarm. The disc, speed
+            # ring and chain sit inboard of the exposed orange wheel.
+            for i in range(5):
+                with group(None,tilt=i*tau/5+.16):
+                    beam((-.037,.033,0),(-.019,.136,.003),.034,.036,paint,PAINT)
+                    for s in (-1,1):
+                        beam((-.022,.115,.003),(.003,.198,.045*s),.024,.019,paint,PAINT)
+                    tube((-.061,.036,0),(-.056,.036,0),.005,0x762708,STEEL,9)
+            lathe(origin,X,[(-.059,.037),(-.053,.052),(-.026,.061),(.013,.052),(.056,.05)],paint,PAINT,24)
+            lathe(origin,-X,[(.052,.035),(.059,.035),(.061,.03),(.062,.025)],steel,STEEL,22)
+            tube((-.059,0,0),(-.078,0,0),.032,graphite,STEEL,12)
+            ring((-.078,0,0),X,.025,.002,alloy,CHROME,20,4)
+            tube((-.079,0,0),(-.08,0,0),.021,ink,STEEL,16)
+            rotor(.062,.12,1)
+            ring((.067,0,0),X,.072,.005,steel,STEEL,28,5)
+            box(.064,-.096,.04,.043,.071,.076,graphite,STEEL,.013)
+            return
+        count = 5 if ktm else 6
+        for i in range(count):
+            with group(None,tilt=i*tau/count+.16):
                 beam((0,.028,0),(0,.111,.025),w*.96,.026,paint,PAINT)
                 for s in (-1,1):
                     beam((s*w*.179,.093,.019),(s*w*.45,.195,.015+s*.044),.015,.017,paint,PAINT)
@@ -259,54 +279,12 @@ def engine(ktm):
         for t in (2,4,5):
             ring(points[t],V(points[t+1])-V(points[t-1]),r,.0019,titanium,CHROME,10,4)
         tube(points[-2],points[-1],r*1.08,steel,CHROME,10)
-    box(0,.204,-.026,.251,.123,.331,titanium,STEEL,.03)
     if ktm:
-        lathe((-.033,.188,.083),Z,[(-.29,.061),(-.241,.074),(.044,.075),(.083,.052)],steel,CHROME,16)
-        curve([(-.157,.205,-.181),(-.185,.186,-.017),(-.175,.205,.226),(-.141,.249,.294),
-               (-.135,.338,.316),(-.122,.389,.317),(-.084,.433,.289)],.025,0xb9a692,CHROME,12)
-        for s in (-1,1):
-            box(s*.138,.187,-.019,.043,.058,.191,steel,STEEL,.014)
+        evolution()
     else:
+        box(0,.204,-.026,.251,.123,.331,titanium,STEEL,.03)
+        gp2()
         cowl([(-.208,.103,.155,.205),(.117,.165,.143,.254),(.238,.166,.158,.246),(.298,.146,.197,.235)],0x111830)
-    # Segmented upturned exhaust, TIG seams and the titanium end cap.
-    link=[(-.069,.191,-.037),(-.147,.213,-.159),(-.2,.226,-.302),
-          (-.216,.268,-.417),(-.216,.327,-.533)]
-    curve(link,.035,titanium,CHROME,11)
-    start=V((-.216,.269,-.415))
-    axis=V((-.049,.568,-.822) if ktm else (-.049,.461,-.886)).normalized()
-    length=.387 if ktm else .309
-    ends=[(length-.061,.071),(length-.016,.057),(length,.048)] if ktm else [(length-.062,.071)]
-    lathe(start,axis,[(0,.04),(.032,.046),(.059,.069),(.079,.071),*ends],
-          0x55545a if ktm else 0xb9b6ad,STEEL,22,caps=ktm)
-    for t,r in ((.026,.047),(.067,.071),(.084,.071),(length-.081,.071),(length-.066,.072)):
-        ring(start+axis*t,axis,r,.003,graphite if t==.084 else steel,CHROME,14,4)
-    tip=start+axis*length
-    if ktm:
-        lathe(tip,axis,[(-.034,.061),(-.021,.063),(.012,.049),(.029,.044),(.029,.035),(.009,.035)],carbon,PAINT,16,False)
-        tube(tip,tip+axis*.009,.036,0x0b0c0e,RUBBER,16)
-        ring(tip+axis*.029,axis,.041,.002,steel,CHROME,18)
-    else:
-        # Short slash-cut Austin Racing can with a rolled black rim.
-        n=axis.cross(-X).normalized()
-        out=n.cross(axis)
-        def wall(t,a,r):
-            return start+axis*t+(out*cos(a)+n*sin(a))*r
-        strip([[wall(t+nose*cos(a*.5)**2,a,.071+delta) for a in [tau*i/24 for i in range(25)]]
-               for t,nose,delta in ((length-.064,0,.001),(length-.049,0,.001),(length-.027,.061,-.008),
-                                     (length-.028,.062,-.017),(length-.085,0,-.021))],ink,STEEL,True)
-        tube(tip-.082*axis,tip-.075*axis,.054,0x060609,RUBBER,20)
-        cells=[(i/8,j/6) for j in range(7) for i in range(9)]
-        mesh([wall(.222-u*.124,.33-v*.63,.0725) for u,v in cells],
-             quads(7,9),0xffffff,DETAIL,True,[(1029+372*u,1544+116*v) for u,v in cells])
-        for sign in (-1,1):
-            direction=out*.77+n*.64*sign
-            p=start+direction*.051
-            beam(p-axis*.033-direction*.026,p-axis*.033,.004,.004,iron,STEEL)
-            curve([p+axis*(i*.00071-.034)+X*(.004*cos(i*pi/3))+Y*(.004*sin(i*pi/3))
-                   for i in range(115)],.00125,steel,CHROME,4)
-            for t in (.074,.246):
-                tube(wall(t,sign*.59,.07),wall(t,sign*.59,.074),.003,steel,CHROME,6)
-    beam((-.237,.372,-.557),(-.157,.553,-.495),.025,.025,alloy)
     # Side cover hardware, coolant returns, upper frame junctions.
     for s in (-1,1):
         for y,z,r in ((.372,-.062,.121),(.42,.095,.075)):
