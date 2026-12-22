@@ -54,7 +54,7 @@ function trackPointer(element: HTMLElement, end: (up?: PointerEvent) => void, dr
 const icon = (path: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
     stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`
 
-export function mountControls(state: AppState, walk: Walk, terminal: Terminal, close: () => void) {
+export function mountControls(state: AppState, walk: Walk, terminal: Terminal, close: () => void, capture: () => void) {
     const mobile = isMobileDevice()
     const root = document.createElement('nav')
     root.className = 'walk'
@@ -62,7 +62,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     root.hidden = true
     root.innerHTML = `
       <div class="stick" aria-hidden="true"><i></i></div>
-      <button class="stand" aria-label="Stand up" hidden>${icon('M6 11l6-6 6 6M12 5v14')}stand</button>
+      <button class="stand" aria-label="Stand up" aria-keyshortcuts="Space" hidden>${mobile
+        ? icon('M6 11l6-6 6 6M12 5v14')+'stand' : '<kbd>space</kbd> to stand'}</button>
       <span class="instructions"></span>
       <div class="controls">
         <button class="home" aria-label="Return to desk">${icon('M4 10h10a6 6 0 0 1 0 12h-2M9 5l-5 5 5 5')}desk</button>
@@ -93,7 +94,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     }
     const stick = root.querySelector<HTMLElement>('.stick')!
     const stand = root.querySelector<HTMLButtonElement>('.stand')!
-    stand.onclick = () => { walk.stand() }
+    stand.onclick = () => { if (walk.stand()) capture() }
     const thumb = stick.querySelector('i')!
     walk.motion.addEventListener('change', e => { state.softLights = e.matches })
     function reset() {
@@ -154,9 +155,10 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         rotateHint.textContent = state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' : 'drag to turn'
         controls.hidden = focus || mode === 'trip'
         stand.hidden = mode !== 'desk' || !state.clubReady
-        instructions.hidden = !state.clubReady || (mode !== 'desk' && mode !== 'explore') || walk.downstairs
-        instructions.textContent = walk.atDesk ? mobile ? 'swipe to look' : 'drag to look · space to stand' :
-            mobile ? 'left stick to walk' : 'wasd to walk'
+        instructions.hidden = !state.clubReady || (mode !== 'desk' && mode !== 'explore') ||
+            walk.downstairs || (!mobile && walk.atDesk)
+        instructions.textContent = walk.atDesk ? 'swipe to look' :
+            mobile ? 'left stick to walk' : 'wasd to walk · esc to release mouse'
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady || mode === 'desk'
         if (stick.hidden || root.hidden) holder.cancel()
         home.hidden = walk.atDesk
@@ -166,7 +168,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
 // One gesture owns the view. A second thumb can use the stick simultaneously.
 // Keep actual taps as native clicks to allow new tabs and the iOS keyboard.
 export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState, terminal: Terminal,
-    tap: (x: number, y: number) => void, hover: (x: number, y: number) => void, close: () => void) {
+    tap: (x: number, y: number) => void, hover: (x: number, y: number) => void, close: () => void,
+    aiming: () => boolean) {
     let startX = 0, startY = 0, x = 0, y = 0
     let moved = false, tapped = false
     let pending = false
@@ -186,7 +189,7 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
         } else if (state.vehicle) state.vehicle.turn(dx * 3 / Math.min(innerWidth, innerHeight))
         else if (state.isFocusingOnScreen) terminal.scroll(-dy)
         else walk.look(dx, dy, e.pointerType === 'touch')
-        if (walk.enabled || prop || state.vehicle) canvas.style.cursor = 'grabbing'
+        if (prop || state.vehicle) canvas.style.cursor = 'grabbing'
     }
     const drag = trackPointer(canvas, up => {
         // A fast flick may reach pointerup before the last move is delivered.
@@ -202,6 +205,10 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
         if (dy > Math.min(85, rect.height * .28) && dy > Math.abs(up.clientX - startX) * 1.6) close()
     }, () => moved)
     canvas.onpointerdown = e => {
+        if (e.pointerType === 'mouse' && aiming()) {
+            tapped = false
+            return
+        }
         if (!drag.begin(e)) return
         startX = x = e.clientX
         startY = y = e.clientY
@@ -210,11 +217,11 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
     canvas.onpointermove = e => {
         if (drag.active) {
             if (drag.owns(e)) move(e)
-        } else if (e.pointerType === 'mouse') {
+        } else if (e.pointerType === 'mouse' && !aiming()) {
             mx = e.clientX
             my = e.clientY
             if (!pending) requestAnimationFrame(() => {
-                if (!drag.active) hover(mx, my)
+                if (!drag.active && !aiming()) hover(mx, my)
                 pending = false
             })
             pending = true

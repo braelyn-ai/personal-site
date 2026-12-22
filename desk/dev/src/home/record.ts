@@ -1,6 +1,7 @@
 import type { AudioListener, Camera } from 'three'
 import { MathUtils, Vector3 } from 'three'
-import vinylUrl from '../club/assets/daybreak.mp3?url'
+import vinylUrl from '../club/assets/spiralled.mp3?url'
+import backupUrl from '../club/assets/daybreak.mp3?url'
 import { across, depth, entrance } from './plan'
 import { sleeve } from './sleeve'
 
@@ -24,25 +25,68 @@ export function record(listener: AudioListener, camera: Camera) {
     const meter = ctx.createAnalyser()
     meter.fftSize = 128
     filter.connect(pan).connect(gain).connect(meter).connect(listener.getInput())
+    // The full four-minute record is louder than the other sources.
+    // Leave headroom for true peaks and the stereo swing near the cabinet.
+    const trim = ctx.createGain()
+    trim.gain.value = .6166
+    trim.connect(filter)
     const values = new Uint8Array(meter.frequencyBinCount)
     const cabinet = new Vector3(entrance.x-3.18*entrance.units,-20,entrance.z+8.64*entrance.units)
     const offset = new Vector3()
+    // Stream from disk first. This saves about 90 MB of decoded stereo
+    // audio on phones. Some browsers require a fresh gesture for a new
+    // media element, so keep an AudioContext route for those browsers.
+    let disc: HTMLAudioElement | undefined
+    let pickup: MediaElementAudioSourceNode | undefined
+    let buffered = false, backup = false
     let buffer: AudioBuffer | undefined, pending = false, retry = 0
     let needle: AudioBufferSourceNode | undefined, started = 0, groove = 0
     let file: HTMLAudioElement | undefined
     let input: MediaElementAudioSourceNode | undefined
     let paused = false, streaming = false, range = 0, playing = false
 
-    async function prepare() {
+    function unloadDisc() {
+        if (!disc) return
+        disc.onerror = null
+        disc.pause()
+        pickup?.disconnect()
+        pickup = undefined
+        disc.removeAttribute('src')
+        disc.load()
+        disc = undefined
+        if (!file) playing = false
+    }
+
+    function prepare() {
+        if (buffered) return void decode()
+        if (disc) return
+        const media = disc = new Audio()
+        media.loop = true
+        media.preload = 'auto'
+        media.onerror = () => {
+            if (disc !== media) return
+            buffered = backup = true
+            unloadDisc()
+            void decode()
+        }
+        pickup = ctx.createMediaElementSource(media)
+        pickup.connect(trim)
+        media.src = vinylUrl
+    }
+
+    async function decode() {
         if (buffer || pending || performance.now() < retry) return
         pending = true
         try {
-            const response = await fetch(vinylUrl)
+            const response = await fetch(backup ? backupUrl : vinylUrl)
             if (!response.ok) throw new Error('HTTP '+response.status)
             buffer = await ctx.decodeAudioData(await response.arrayBuffer())
         } catch (error) {
-            retry = performance.now() + 12000
-            console.warn('Vinyl unavailable',error)
+            if (!backup) backup = true
+            else {
+                retry = performance.now() + 12000
+                console.warn('Vinyl unavailable',error)
+            }
         } finally {
             pending = false
         }
@@ -50,24 +94,30 @@ export function record(listener: AudioListener, camera: Camera) {
 
     function cue() {
         const run = !!range && !paused && !streaming && !document.hidden
-        if (file) {
+        const current = file ?? disc
+        if (current) {
             if (run && !playing) {
-                const current = file
                 void current.play().catch(error => {
-                    if (current !== file || !playing || error.name === 'AbortError') return
-                    stopFile()
+                    if (current !== (file ?? disc) || !playing || error.name === 'AbortError') return
+                    if (file) stopFile()
+                    else {
+                        groove = current.currentTime
+                        buffered = true
+                        unloadDisc()
+                        void decode()
+                    }
                     cue()
                 })
             }
-            if (!run && playing) file.pause()
+            if (!run && playing) current.pause()
             playing = run
         } else if (run && !needle && buffer) {
             needle = ctx.createBufferSource()
             needle.buffer = buffer
             needle.loop = true
-            needle.connect(filter)
+            needle.connect(backup ? filter : trim)
             started = ctx.currentTime
-            needle.start(started,groove)
+            needle.start(started,groove % buffer.duration)
             playing = true
         } else if (!run && needle) {
             groove = (groove+ctx.currentTime-started)%needle.buffer!.duration
@@ -117,7 +167,7 @@ export function record(listener: AudioListener, camera: Camera) {
     })
     let lastGain = -1, lastFilter = -1, lastPan = 2
     function update(x: number,z: number,level: number) {
-        if (x < -34 && z > 52 && z < 94) void prepare()
+        if (level || (x < -34 && z > 52 && z < 94)) prepare()
         if (!level && !range) return
         range = level
         if (!level) panel.close()
@@ -146,7 +196,13 @@ export function record(listener: AudioListener, camera: Camera) {
     }
     return {
         update,
+        get panelOpen() { return panel.visible },
         get spinning() { return playing || streaming },
+        get title() {
+            if (streaming) return 'Moon Palace · TeeBee & Noisia'
+            if (file) return 'local file'
+            return backup ? 'Daybreak' : 'Spiralled · Mohican Sun'
+        },
         get bass() {
             if (!playing) return 0
             meter.getByteFrequencyData(values)

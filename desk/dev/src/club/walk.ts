@@ -80,6 +80,7 @@ export class Walk {
     }
 
     get inPassage() { return this.position.x < -44.8 }
+    get changingSeat() { return !!this.transfer }
     get upstairs() { return this.upper }
     get downstairs() { return this.inPassage || this.position.y >= 25 }
     get onFloor() { return !this.inPassage && this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }

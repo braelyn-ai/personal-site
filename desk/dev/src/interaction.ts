@@ -9,6 +9,7 @@ import { trackEvent } from './utils/trackEvent'
 import { markFound } from './easterEggs'
 import { ensureBackroomsLoaded } from './objects/Backrooms'
 import { gestures, mountControls } from './club/controls'
+import { mouseLook } from './club/mouseLook'
 import { keyboardActions } from './club/keyboardActions'
 import { passageTarget } from './club/path'
 import { inspecting, clearFocus, type Walk } from './club/walk'
@@ -91,6 +92,7 @@ export function setupInteractions(
         clearFocus(state)
         terminal.setFocused(false)
         notepad.setHovered(-1)
+        if (navigator.userActivation?.isActive) mouse.capture()
     }
 
     function openDoorLink(link: THREE.Object3D) {
@@ -158,6 +160,30 @@ export function setupInteractions(
         if (hit && hit.distance < (hit.object.userData.url ? 32 : hit.object.userData.stairs ? 57 : 45)) return hit
     }
 
+    // Both touch and desktop use the same reach, occlusion and priority rules.
+    // A non-interactive point on the floor can still trigger a dance on tap.
+    function target() {
+        const side = passageTarget(raycaster.ray.origin,raycaster.ray.direction)
+        if (side && walk.enabled && !walk.touring) return () => walk.through(side)
+        if (walk.inPassage) return home.hit(raycaster)?.run
+        const link = clubObject()
+        if (link) {
+            if (link.object.userData.url) return () => { window.open(link.object.userData.url, '_blank', 'noopener') }
+            if (link.object.userData.stairs) return () => walk.descend(Math.sign(link.point.x))
+            if (link.object.userData.podium) return () => walk.toPodium()
+            return () => { state.isFocusingOnBooth = true }
+        }
+        const hit = hitDesk()
+        if (hit) return () => activate(hit)
+    }
+
+    function centerTarget() {
+        pointer.set(0,0)
+        camera.updateMatrixWorld()
+        raycaster.setFromCamera(pointer,camera)
+        return target()
+    }
+
     function hover(x: number, y: number) {
         if (state.pixelationAnimationStartTime) return
         aim(x, y)
@@ -174,12 +200,8 @@ export function setupInteractions(
             const row = paperRow()
             notepad.setHovered(row)
             active = row >= 0
-        } else if (walk.enabled && !walk.touring && passageTarget(raycaster.ray.origin,raycaster.ray.direction)) {
-            active = true
-        } else if (walk.inPassage) {
-            active = !!home.hit(raycaster)
         } else {
-            active = !!clubObject() || !!hitDesk()
+            active = !!target()
         }
         document.body.style.cursor = active ? "url('/click.png'), pointer" : "url('/pointer.png'), auto"
     }
@@ -202,26 +224,15 @@ export function setupInteractions(
             return
         }
 
-        const side = passageTarget(raycaster.ray.origin,raycaster.ray.direction)
-        if (side && walk.enabled && !walk.touring) {
-            walk.through(side)
-            return
-        }
-        if (walk.inPassage) {
-            home.hit(raycaster)?.run()
+        if (!inspecting(state)) {
+            const action = target()
+            if (action) action()
+            else walk.raiseHands()
             return
         }
         const link = clubObject()
         if (link) {
-            if (link.object.userData.url) {
-                window.open(link.object.userData.url, '_blank', 'noopener')
-            } else if (link.object.userData.stairs) {
-                walk.descend(Math.sign(link.point.x))
-            } else if (link.object.userData.podium) {
-                walk.toPodium()
-            } else if (!state.isFocusingOnBooth) {
-                state.isFocusingOnBooth = true
-            } else if (link.point.y < -16.9 || Math.abs(link.point.x) > 10.4) {
+            if (link.point.y < -16.9 || Math.abs(link.point.x) > 10.4) {
                 close()
             } else if (link.point.x > 3) {
                 state.filterEngaged = !state.filterEngaged
@@ -232,7 +243,6 @@ export function setupInteractions(
         }
 
         const hit = hitDesk()
-        if (!hit && walk.raiseHands()) return
         if (hit === 'button' && state.isFocusingOnButton) {
             if (!state.isEmergencyStopped) void emergency()
             return
@@ -243,11 +253,7 @@ export function setupInteractions(
         }
         if (hit === 'ipod' && state.isFocusingOnIpod || hit === 'bike' && state.isFocusingOnBike ||
             hit === 'car' && state.isFocusingOnCar) return
-        if (inspecting(state)) {
-            close()
-            return
-        }
-        activate(hit)
+        close()
     }
 
     function activate(hit: ReturnType<typeof hitDesk>) {
@@ -371,11 +377,13 @@ export function setupInteractions(
         }
     }
 
-    gestures(canvas, walk, state, terminal, tap, hover, close)
+    const mouse = mouseLook(canvas, walk, state, centerTarget, close)
+    gestures(canvas, walk, state, terminal, tap, hover, close, mouse.walking)
     const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
-    const updateControls = mountControls(state, walk, terminal, close)
+    const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
     return () => {
         updateActions()
         updateControls()
+        mouse.update()
     }
 }

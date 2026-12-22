@@ -7,7 +7,7 @@ import wall from './assets/wall.webp'
 
 const prints = [
     { title: 'URBEX', photo: urbex, caption: 'PACIFIC STEEL CASTING', path: '/urbex/' },
-    { title: 'MUSIC', photo: berlin, caption: 'THE MAKING OF BRAELYN.AI', path: '/posts/the-making-of-braelyn-ai.html' },
+    { title: 'WHY THIS', photo: berlin, caption: 'THE MAKING OF BRAELYN.AI', path: '/posts/the-making-of-braelyn-ai.html' },
     { title: 'RIDES', photo: rides, caption: 'TOKYO  /  IZU  /  FUJI', path: '/rides/' },
     { title: 'WALL', photo: wall, caption: 'NOTES ON THE WALL', path: '/wall/' },
 ]

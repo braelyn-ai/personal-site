@@ -5,7 +5,7 @@ varying float energy;
 #ifdef VISITOR
 varying vec3 rest;
 attribute float _shade;
-varying float contact;
+varying float contact,arm;
 uniform float beat,dance,driving;
 #endif
 mat3x4 joint(int i,int actor) {
@@ -20,6 +20,10 @@ void main() {
     vec3 vertex=position, direction=normal;
 #ifdef VISITOR
     rest=position;
+    // Both arms share the body's skin colour. Select by joint so ink
+    // can wrap round the shoulder without bleeding onto the torso.
+    vec2 upper=step(vec2(6.),skinIndex.xy)-step(vec2(9.),skinIndex.xy)+step(vec2(12.),skinIndex.xy);
+    arm=dot(upper,skinWeight.xy);
     contact=_shade;
     // Let the fingertips close on the off-beat. The base of each finger,
     // the thumb and the rings stay on the unmodified hand.

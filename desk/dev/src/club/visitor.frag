@@ -1,5 +1,5 @@
 varying vec3 world,face,paint,rest;
-varying float contact;
+varying float contact,arm;
 uniform sampler2D ink;
 uniform sampler2D sunlight;
 uniform mat4 toSun;
@@ -19,16 +19,23 @@ void main(){
     vec2 weave=vec2(rest.x+.463*rest.z,rest.y-.677*rest.z);
     float grain=texture2D(ink,fract(weave*.112)).b-.5;
     c*=1.+grain*(skin>.5?.176:.47);
-    if(skin>.5 && abs(rest.x)>1.5 && rest.y>5.8 && rest.y<9.){
+    bool rightArm=rest.x<0.;
+    if(skin>.5 && arm>.35 && rest.y>5.8 && rest.y<(rightArm?11.4:9.)){
         float h=rest.y-6.52;
         vec2 centre=vec2(2.,.38)-vec2(.057,.124)*max(0.,h);
+        // Continue round the bend of the elbow and follow the taper of
+        // the deltoid. Coordinates stay attached when the wrist rolls.
+        if(rightArm && rest.y>8.6){
+            float t=rest.y-8.6;
+            centre=vec2(1.881-.113*t,.122-.011*t)-vec2(.055,.087)*smoothstep(1.,2.3,t);
+        }
         vec2 radial=vec2(abs(rest.x),rest.z)-centre;
         float a=atan(radial.y,radial.x);
-        vec2 uv=vec2(.5*(fract(a/6.283185+.25)+step(0.,rest.x)),(rest.y-5.8)/3.2);
+        vec2 uv=vec2(.5*(fract(a/6.283185+.25)+step(0.,rest.x)),(rest.y-5.8)/(rightArm?5.8:3.2));
         vec2 marks=texture2D(ink,uv).rg;
         // The curled thumb overlaps the heel of the palm in this projection.
         // Confine the branches below the wrist to the outer thumb surface.
-        if(rest.x<0. && h<0.) {
+        if(rightArm && h<0.) {
             float thumb=smoothstep(.15,.255,radial.y+min(h*1.03,0.)*.6);
             marks.r*=mix(thumb,1.,smoothstep(-.12,0.,h));
         }

@@ -127,7 +127,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         run: () => state.vinyl?.moonPalace(),
     }
     const player = {
-        label: 'play or pause vinyl',
+        get label() { return 'play or pause vinyl · '+(state.vinyl?.title ?? 'Spiralled · Mohican Sun') },
         run: () => state.vinyl?.toggle(),
     }
     const identity = new T.Quaternion()

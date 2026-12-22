@@ -1,4 +1,4 @@
-// Optional touch regression, run with bun run test:browser. Use the actual
+// Optional browser regression, run with bun run test:browser. Use the actual
 // meshes and shader pipeline. Keep this check independent of a paid sandbox.
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -117,6 +117,49 @@ async function checkSwipes(page, isChromium) {
     console.log('Recovered from interrupted drags and returned to the desk on the first tap.')
 }
 
+async function desktop(browser, url) {
+    const page = await browser.newPage({ viewport: { width: 1024, height: 540 }, reducedMotion: 'reduce' })
+    page.setDefaultTimeout(60_000)
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    await page.route('**/slurp', r => r.fulfill({ json: {} }))
+    await page.route('**/api/blog/posts.json', r => r.fulfill({ json: [] }))
+    await page.route('**/api/lastfm/now-playing', r => r.fulfill({ json: {} }))
+    // Test the fallback for contexts that explicitly decline capture.
+    await page.addInitScript(() => {
+        HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'))
+    })
+    await page.goto(url)
+    await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
+    await page.keyboard.press('Enter')
+    const stand = page.locator('.stand')
+    const dot = page.locator('.reticle')
+    const hint = dot.locator('span')
+    const canvas = page.locator('body > canvas').first()
+    await stand.waitFor()
+    assert.equal(await stand.textContent(), 'space to stand')
+    assert.ok(!await dot.isVisible())
+    await page.mouse.move(770, 246)
+    await page.keyboard.press('Space')
+    await dot.waitFor()
+    assert.equal(await canvas.evaluate(c => getComputedStyle(c).cursor), 'none')
+    // Turn left without dragging and aim down the mezzanine stairs.
+    await page.mouse.move(254, 245)
+    await hint.waitFor()
+    assert.equal(await hint.textContent(), 'e - interact')
+    await page.keyboard.press('e')
+    await page.locator('.keyboard-actions').getByText('DJ booth').waitFor({ state: 'attached' })
+    await page.keyboard.press('Escape')
+    await page.locator('.resume-look').waitFor()
+    await page.keyboard.press('Escape')
+    await stand.waitFor()
+    assert.ok(!await dot.isVisible())
+    assert.match(await canvas.evaluate(c => getComputedStyle(c).cursor), /pointer\.png/)
+    assert.deepEqual(errors, [])
+    await page.close()
+    console.log('Passed desktop Space, mouse look, E on the stairs, and cursor restoration.')
+}
+
 const server = await createServer({
     server: { host: '127.0.0.1', port: 0, open: false, hmr: false },
     define: { 'import.meta.env.VITE_API_URL': JSON.stringify('http://127.0.0.1:8000') },
@@ -128,6 +171,17 @@ try {
     browser = process.argv.includes('--webkit')
         ? await webkit.launch({ headless: !headed })
         : await chromium.launch({ headless: !headed, args: ['--enable-unsafe-swiftshader'] })
+    if (process.argv.includes('--desktop')) {
+        await desktop(browser, new URL('/dev', server.resolvedUrls.local[0]).href)
+    } else {
+        await touch(browser)
+    }
+} finally {
+    await browser?.close()
+    await server.close()
+}
+
+async function touch(browser) {
     const page = await browser.newPage({
         viewport: { width: 390, height: 844 },
         deviceScaleFactor: 3, isMobile: true, hasTouch: true, reducedMotion: 'reduce',
@@ -296,7 +350,5 @@ try {
     await decks.getByText('notebook').waitFor({ state: 'attached' })
     assert.deepEqual(errors, [])
     console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium, warehouse and return to desk.')
-} finally {
-    await browser?.close()
-    await server.close()
+    await page.close()
 }

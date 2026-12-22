@@ -164,8 +164,10 @@ export async function graphics() {
     type('MOON PALACE',33,526,570,69,paper)
     c.restore()
     circle(1460,912,109,persimmon)
-    type('DAYBREAK',1376,859,165,29,midnight)
-    type('33 ⅓',1433,951,59,19,paper)
+    type('MOHICAN SUN',1401,840,115,13,midnight)
+    type('SPIRALLED',1376,862,165,29,midnight)
+    type('INTEGRAL   /   043',1395,942,130,13,paper)
+    type('33 ⅓',1433,965,59,16,midnight)
     // Bauhaus triptych in the listening corner.
     for (let i=0;i<3;i++) {
         c.save()

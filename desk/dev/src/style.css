@@ -348,3 +348,72 @@ body > canvas, .walk {
   clip-path: none;
   pointer-events: auto;
 }
+
+/* Mouse look and keyboard hints share the seated desk's purple accent. */
+canvas.aiming { cursor: none; }
+.mouse-look .walk .controls { visibility: hidden; }
+.resume-look {
+  position: fixed;
+  pointer-events: none;
+  bottom: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  color: #ebdcff;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  font: 13px/1.2 'Courier New', monospace;
+}
+body:has(.resume-look:not([hidden])) .walk .instructions { visibility: hidden; }
+html:not(.is-mobile) .walk .stand {
+  display: inline-flex;
+  flex-direction: row;
+  width: auto;
+  height: auto;
+  border: none;
+  border-radius: 0;
+  gap: 7px;
+  opacity: 1;
+  background: none;
+  cursor: url('/click.png'), pointer;
+}
+html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
+.walk kbd, .reticle kbd {
+  font: inherit;
+  color: #ebdcff;
+  background: rgb(23 12 33 / 68%);
+  border: 1px solid #d5abfcaa;
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.walk .stand:is(:hover, :focus-visible) kbd {
+  background: #e6c6ff;
+  text-shadow: none;
+  color: #201527;
+}
+.reticle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 1px 1px #11041bb3, 0 1px 4px #000b;
+}
+.reticle:has(span:not([hidden])) {
+  box-shadow: 0 0 0 2px #c784ff, 0 0 5px 3px #340445c4;
+}
+.reticle span {
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 13px/1.2 'Courier New', monospace;
+  color: white;
+  text-shadow: 0 1px 2px #000, 0 1px 5px #000, 0 0 8px #000c;
+}

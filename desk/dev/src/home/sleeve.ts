@@ -111,5 +111,5 @@ export function sleeve(duck: (on: boolean) => void, load: (file: File) => void) 
             })
         }).catch(fallback)
     }
-    return { open, close, pause: () => player?.pauseVideo?.() }
+    return { open, close, get visible() { return !!box }, pause: () => player?.pauseVideo?.() }
 }
