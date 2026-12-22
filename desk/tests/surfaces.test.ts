@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
-import { Quaternion, Texture, Vector2, Vector3 } from 'three'
+import { Group, Matrix4, Object3D, Quaternion, Texture, Vector2, Vector3 } from 'three'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
+import { seatEllie } from '../dev/src/home/ellie'
 
 const sheet = new Texture()
 fitSheet(sheet)
@@ -168,6 +169,8 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
         'ColdStore_Solid','Cheese_Solid','Cheese_Detail','Cheese_Glass','FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass',
         'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass',
+        'Ellie_Solid','Ellie_Detail','EllieInk_Detail','EllieHead_Solid','EllieLids_Solid','EllieEyes_Solid',
+        'EllieLeftIndex_Solid','EllieLeftMiddle_Solid','EllieRightIndex_Solid','EllieRightMiddle_Solid',
         'Platter_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print']) {
         const node = house.nodes.find(n => n.name === name)
         const primitive = house.meshes[node.mesh].primitives[0]
@@ -186,13 +189,87 @@ test('local derivatives contain actual Meshopt glTF data and require no Draco de
     }
 })
 
-test('mobile props stay within their texture budget and retain renderable geometry', async () => {
+async function meshReader() {
     const { NodeIO } = await import('@gltf-transform/core')
     const { ALL_EXTENSIONS } = await import('@gltf-transform/extensions')
     const { MeshoptDecoder } = await import('meshoptimizer')
     await MeshoptDecoder.ready
-    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS)
+    return new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+}
+
+async function workshop() {
+    const io = await meshReader()
+    const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)
+    const bytes = await Bun.file(file).arrayBuffer()
+    return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
+}
+
+test('both sleeves wrap closed without a crease or a strip of the other tattoo', async () => {
+    const ink = (await workshop()).find(n => n.getName() === 'EllieInk_Detail')!
+    const [arms] = ink.getMesh()!.listPrimitives()
+    const uv = arms.getAttribute('TEXCOORD_0')!
+    const positions = arms.getAttribute('POSITION')!, normals = arms.getAttribute('NORMAL')!
+    const shade = arms.getAttribute('COLOR_0')!
+    // The inside edge has two UVs for the same vertex. Compare both
+    // copies after the complete mesh compression and export pipeline.
+    const top = new Map<number, number>(), bottom = new Map<number, number>()
+    const transform = new Matrix4().fromArray(ink.getWorldMatrix())
+    const point = new Vector3()
+    for (let i = 0; i < uv.getCount(); i++) {
+        const [u,v] = uv.getElement(i,[]).map(t => Math.round(t*2048))
+        point.fromArray(positions.getElement(i,[])).applyMatrix4(transform)
+        const start = point.z < -3.14 ? 280 : 772
+        expect(u >= start && u <= start+478 && v >= 1760 && v <= 2016).toBeTrue()
+        if (v === 1760) top.set(u,i)
+        if (v === 2016) bottom.set(u,i)
+    }
+    for (const u of [280,758,772,1250]) expect(top.has(u)).toBeTrue()
+    expect(bottom.size).toBe(top.size)
+    for (const [u,i] of top) {
+        const j = bottom.get(u)!
+        expect(j).toBeDefined()
+        for (const attribute of [positions,normals,shade]) {
+            expect(attribute.getElement(i,[])).toEqual(attribute.getElement(j,[]))
+        }
+    }
+})
+
+test('all four typing fingers touch the key tops without going through the keyboard', async () => {
+    const scene = new Group()
+    const parts = (await workshop()).filter(node => node.getName().startsWith('Ellie'))
+    const fingers = []
+    for (const node of parts) {
+        const part = new Object3D()
+        part.name = node.getName()
+        new Matrix4().fromArray(node.getWorldMatrix()).decompose(part.position,part.quaternion,part.scale)
+        scene.add(part)
+        if (!/(Index|Middle)_Solid$/.test(part.name)) continue
+        const pos = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!
+        const points = Array.from({ length: pos.getCount() },(_,i) => new Vector3().fromArray(pos.getElement(i,[])))
+        fingers.push({ part, points, lowest: Infinity })
+    }
+    expect(fingers).toHaveLength(4)
+    const update = seatEllie(scene,new Matrix4())
+    const away = new Vector3(), tip = new Vector3()
+    // Measure against the inclined key plane from laptop() in ellie.py.
+    const origin = new Vector3(-5.286,.696,-3.14)
+    const normal = new Vector3(-Math.sin(.071),Math.cos(.071),0)
+    for (let i = 0; i < 120; i++) {
+        update(away,1/60,false)
+        scene.updateMatrixWorld(true)
+        for (const finger of fingers) {
+            for (const p of finger.points) {
+                tip.copy(p).applyMatrix4(finger.part.matrixWorld).sub(origin)
+                finger.lowest = Math.min(finger.lowest,tip.dot(normal)-.011)
+            }
+        }
+    }
+    for (const { lowest } of fingers) expect(Math.abs(lowest)).toBeLessThan(.00025)
+})
+
+test('mobile props stay within their texture budget and retain renderable geometry', async () => {
+    const io = await meshReader()
     const dir = new URL('../dev/src/club/assets/', import.meta.url)
     const paths = [...new Bun.Glob('mobile/**/*.glb').scanSync({ cwd: dir.pathname })]
     expect(paths).toContain('mobile/metal_desk/scene.glb')

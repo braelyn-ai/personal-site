@@ -34,9 +34,9 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - Watch people leaning on the balcony rails and pillars. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway or tap it to cross both sliding doors. Walk back through **Club** to return. You can interrupt either route with a swipe or a movement key.
 - Tap the RX-7 body to open or close both headlights. Tap its windshield or an open side window to sit behind the wheel, then drag to look around. Tap again to get out. Tap either post to raise or lower the lift. Inspect the Yamaha and KTM by tapping each bike or helmet. Drag to turn and tap again to step back.
-- Walk under the raised shutter to reach the kitchen. Tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the iron chandelier, makeup vanity and bathroom.
+- Walk under the raised shutter to reach the kitchen. Tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the pastel red walls, pendant, sheer black drapes, makeup vanity and bathroom.
 - Follow the drum and bass to the record player. Tap the platter to pause or continue [“Spiralled” by Mohican Sun](https://integralrecords.bandcamp.com/track/spiralled). “Daybreak” is the fallback record. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser.
-- Approach the couch and Ellie looks up from her MacBook. Select her or the laptop to open [ellie.wtf](https://ellie.wtf).
+- Walk up to the couch and Ellie glances up once, then goes back to typing. Walk around to see the different tattoos on her arms. Select her or the MacBook to open [ellie.wtf](https://ellie.wtf).
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ booth.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
 - Tap the booth to lean over the Xone:96 and watch the DJ mix. Tap again to leave. The oscilloscope on the desk selects the next light show for 30 seconds. The Berlin prints on the gallery and the shutter say **WHY THIS**. Both open [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html).
@@ -60,9 +60,10 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | Blue pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
+| `scripts/club/home/bedroom.py`, `exhaust.py` | Upstairs furniture, drapes and lighting, the Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
 | `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
 | `dev/src/home/plan.ts`, `mechanisms.ts`, `mirror.ts` | Routes, sliding doors, record player, lift, headlights, vehicle views, fridge, bedroom lock and vanity reflection |
-| `dev/src/home/ellie.ts`, `ellieArt.ts` | Gaze, typing, tattoo sleeves and the MacBook |
+| `scripts/club/home/ellie.py`, `dev/src/home/ellie.ts`, `ellieArt.ts`, `ellieInk.ts` | Ellie’s model, gaze, typing, MacBook and wrapped tattoo artwork |
 | `dev/src/home/record.ts`, `sleeve.ts` | Stereo vinyl, player controls and local file playback |
 | `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
 | `dev/src/club/controls.ts`, `mouseLook.ts`, `dev/src/interaction.ts` | Touch controls, mouse capture, centre-dot targeting and CRT distortion correction |

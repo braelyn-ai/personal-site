@@ -4,6 +4,26 @@ import { sleeves } from './ellieInk'
 
 export async function ellieArt(c: CanvasRenderingContext2D) {
     sleeves(c)
+    // Two rows of three strips, matching the MacBook keycaps in ellie.py.
+    c.save()
+    c.textAlign='center'
+    c.textBaseline='middle'
+    c.fillStyle='#cecfd5'
+    const keys=[
+        ['fn','ctrl','opt','cmd','','cmd','opt','←','↕','→'],
+        ['shift',...'ZXCVBNM,./','shift'],
+        ['caps',..."ASDFGHJKL;'",'return'],
+        ['tab',...'QWERTYUIOP[]','\\'],
+        ['~',...'1234567890-=','delete'],
+        ['esc',...Array.from({ length: 12 },(_,i)=>'F'+(i+1)),'◯'],
+    ]
+    for (const [j,row] of keys.entries()) {
+        for (const [i,key] of row.entries()) {
+            c.font=key.length>1 ? '500 10px sans-serif' : '500 13px sans-serif'
+            c.fillText(key,25+36*(i+14*Math.floor(j/3)),275+36*(j%3),26)
+        }
+    }
+    c.restore()
     c.save()
     c.translate(1930,1866)
     c.fillStyle='#100c12'

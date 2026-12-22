@@ -3,7 +3,6 @@ import { across, depth, entrance } from './plan'
 
 const facing = -Math.PI/2
 const neck = new T.Vector3(-5.021,1.194,-3.14)
-const typing = [-1,1]
 const clamp = T.MathUtils.clamp
 const damp = T.MathUtils.damp
 
@@ -32,13 +31,16 @@ export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
     lids.attach(scene.getObjectByName('EllieLids_Solid')!)
     eyes.attach(scene.getObjectByName('EllieEyes_Solid')!)
     const rest = head.matrix.clone()
-    const wrists = typing.map(s => {
+    // Both knuckles in each hand lie on one axis. Their tips take turns
+    // reaching the key tops, with a slightly longer stroke for the middle.
+    const fingers = ['RightIndex','LeftMiddle','RightMiddle','LeftIndex'].map(name => {
+        const s = name.startsWith('Right') ? -1 : 1
         const joint = new T.Group()
-        joint.position.set(-5.269,.722,-3.14+s*.106)
+        joint.position.set(-5.269,.734,-3.14+s*.106)
         joint.rotation.set(0,facing-s*.53,0,'YXZ')
         scene.add(joint)
-        joint.attach(scene.getObjectByName(s<0?'TypeRight_Solid':'TypeLeft_Solid')!)
-        return joint
+        joint.attach(scene.getObjectByName('Ellie'+name+'_Solid')!)
+        return { joint, travel: name.endsWith('Middle') ? .053 : .048 }
     })
     const screen = .662
     let time = 0, away = 0, ready = true, glance = Infinity
@@ -84,9 +86,12 @@ export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
         if(blinkIn<0) blinkIn = 3.84+1.6*Math.sin(time*.687)
         lids.scale.y = quiet ? 1 : 1-.963*Math.max(0,1-Math.abs(blinkIn-.071)/.083)
         const type = quiet ? 0 : (1-focus)*T.MathUtils.smoothstep(Math.sin(2.07*time),-.78,-.36)
-        for(let i=0;i<wrists.length;i++){
-            const phase = i*Math.PI+time*19+.78*Math.sin(time*4.22)
-            wrists[i].rotation.x = type*(.021-.129*(.5+.5*Math.cos(phase)))
+        const beat = time*9.6+.58*Math.sin(time*4.22)
+        for(let i=0;i<fingers.length;i++){
+            const { joint, travel } = fingers[i]
+            const phase = beat-i*Math.PI/2+.24*Math.sin(time*3.1+i*3.5)
+            const press = Math.max(0,Math.cos(phase))**3
+            joint.rotation.x = type*((travel+.028)*press-.028)
         }
     }
     head.rotation.x = pitch

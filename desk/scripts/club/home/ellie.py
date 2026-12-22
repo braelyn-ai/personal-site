@@ -2,7 +2,7 @@
 from math import exp
 from mesh import *
 
-skin, rose, nail = 0xe9b596, 0xcb806c, 0xf1c2ae
+skin, rose, nail = 0xe9b596, 0xcb806c, 0xe6a392
 coffee, umber, russet, cocoa = 0x311c1c, 0x492824, 0x603329, 0x432124
 tee, denim, stitch, onyx = 0x302a2b, 0x212835, 0x918879, 0x121117
 silver, midnight, hide = 0xd5ccbe, 0x192c48, 0x1a161b
@@ -210,6 +210,10 @@ def torso():
         ring((0,-.029,.01),Z,.003,.0008,bright,CHROME,10,4)
 
 
+def wrist(s):
+    return (s*.133,.7445,.411),-.53*s,.107
+
+
 def arm(s):
     # Right arm is a blackwork sleeve. The geometric and botanical
     # patterns go on the left, above a black watch.
@@ -217,15 +221,15 @@ def arm(s):
               (.165*s,1.031,.153,.049,.051),(.175*s,.983,.157,.048,.052),
               (.193*s,.907,.161,.047,.048),(.204*s,.851,.177,.04,.043),
               (.209*s,.818,.196,.037,.039),(.209*s,.797,.223,.038,.041),
-              (.201*s,.785,.259,.042,.043),(.19*s,.774,.301,.038,.038),
-              (.174*s,.759,.345,.033,.032),(.151*s,.745,.385,.028,.025),
-              (.134*s,.736,.409,.026,.022)]
+              (.201*s,.785,.259,.042,.043),(.19*s,.775,.301,.038,.038),
+              (.174*s,.763,.345,.033,.032),(.151*s,.753,.385,.028,.025),
+              (.134*s,.745,.409,.026,.022)]
     # Carry the surface right over the wrist so the tattoo on the back of
     # her hand doesn't slide when the knuckles bend over the keyboard.
-    hand_pose=pose((s*.133,.735,.411),-.53*s,tilt=.136)
-    for x,y,z,w,d in [(.002,0,.019,.036,.021),(.001,-.003,.039,.041,.018),
-                      (-.001,-.004,.055,.041,.015),(-.003,-.005,.064,.037,.011),
-                      (-.003,-.005,.069,.032,.006)]:
+    hand_pose=pose(*wrist(s))
+    for x,y,z,w,d in [(.002,0,.019,.034,.02),(.001,-.002,.039,.039,.017),
+                      (-.001,-.002,.054,.04,.0145),(-.002,-.004,.063,.036,.01),
+                      (-.003,-.005,.069,.031,.006)]:
         profiles.append((*hand_pose @ V((s*x,y,z)),w,d))
     n=32
     rows=path(profiles,-X*s,n,3)[4:]
@@ -249,39 +253,92 @@ def arm(s):
     with group('EllieInk'):
         mesh([p for row in rows for p in row],quads(len(rows),n+1),0xffffff,DETAIL,True,
              [(start+u[j],1760+256*(i/n if s>0 else 1-i/n))
-              for j in range(len(rows)) for i in range(n+1)],normals)
+              for j in range(len(rows)) for i in range(n+1)],normals,weld=True)
     mesh(rows[-1],[tuple(range(n))],skin,SKIN)
     hem=sweep([(.106*s,1.071,.167,.039,.054),(.13*s,1.069,.17,.061,.072),
                (.154*s,1.052,.161,.057,.068),(.164*s,1.025,.156,.054,.061)],
               tee,RIB,-X*s,24)
     curve(hem[-1],.003,onyx,FABRIC,5)
-    axis=V((-.51*s,-.306,.81)).normalized()
     if s>0:
-        tube((.154,.746,.379),(.142,.739,.399),.032,onyx,RUBBER,18)
-        with group(None,(.149,.77,.395),.593,tilt=-.34):
-            box(0,0,0,.043,.012,.038,ink,STEEL,.006)
-            box(0,.006,0,.036,.003,.032,0x151d27,GLAZE,.001)
-            tube((.023,0,0),(.025,0,0),.004,steel,CHROME,7)
+        watch()
     else:
+        axis=V((.51,-.242,.81)).normalized()
         for i,color in enumerate((silver,onyx)):
-            ring((-.153+.009*i,.747-.005*i,.38+.014*i),axis,.032,.0037,color,CHROME if i==0 else RUBBER,15,5)
+            ring((-.153+.009*i,.755-.004*i,.38+.014*i),axis,.032,.0033,color,CHROME if i==0 else RUBBER,26,7)
     hand(s)
 
 
+def watch():
+    # Local Z runs down the forearm. The silicone band is oval in
+    # section and sits below the back of the rounded black case.
+    with group(None,(.149,.752,.389),-.564,.25):
+        band=[]
+        for z,r in [(-.011,-.003),(-.011,-.0006),(-.010,0),(.010,0),(.011,-.0006),(.011,-.003)]:
+            band.append([((.0305+r)*cos(a),(.027+r)*sin(a),z) for a in (i*tau/32 for i in range(33))])
+        strip(band,onyx,RUBBER,True)
+
+        def bezel(y,r):
+            row=[]
+            for j in range(4):
+                x=.013 if j in (0,3) else -.013
+                z=-.0105 if j<2 else .0105
+                for i in range(5):
+                    a=(j+i*.25)*pi/2
+                    row.append((x+r*cos(a),y,z-r*sin(a)))
+            return row+[row[0]]
+
+        shape([bezel(.022,.005),bezel(.024,.008),bezel(.031,.008),
+               bezel(.033,.007)],0x21242a,STEEL)
+        shape([bezel(.033,.007),bezel(.0339,.0065),
+               bezel(.0345,.005)],0x11151c,GLAZE)
+        tube((.008,.028,.018),(.008,.028,.021),.0032,graphite,CHROME,14)
+        box(-.006,.028,.0185,.01,.0025,.0011,steel,STEEL,.0005)
+
+
+def fingernail(rows):
+    # Wrap the nail around the same surface as the last joint. The cuticle
+    # rounds into the skin and the pale free edge follows the fingertip.
+    plate=[]
+    for j,width in enumerate((.58,.91,1,1,.97,.86,.61)):
+        row=rows[j]
+        center=sum(row[:-1],V())/16
+        arc=[]
+        for i in range(-2,3):
+            u=4+i*width
+            p=row[int(u)].lerp(row[int(u)+1],u-int(u))
+            arc.append(p+(p-center).normalized()*.00046)
+        plate.append(arc)
+    strip(plate[:-1],nail,SKIN,True)
+    strip(plate[-2:],0xffdfc5,SKIN,True)
+
+
 def hand(s):
-    with group(None,(s*.133,.735,.411),-.53*s,tilt=.136):
-        sweep([(-s*.024,-.004,.023,.014,.014),(-s*.043,-.01,.04,.012,.013),
-               (-s*.051,-.01,.062,.01,.009),(-s*.054,-.02,.08,.005,.006)],skin,SKIN,n=9)
-        for i in range(4):
-            x=s*(i-1.6)*.019
-            length=(.06,.067,.061,.044)[i]
-            with group(('TypeLeft' if s>0 else 'TypeRight') if i<2 else None,(x,-.004,.059),x*4):
-                sweep([(0,0,0,.011,.011),(0,.004,.021,.01,.009),
-                       (0,0,length*.7,.009,.009),(0,-.011,length,.008,.008),
-                       (0,-.015,length+.005,.004,.004)],skin,SKIN,n=9)
-                ball((0,-.002,length-.005),(.006,.004,.007),nail,PAINT,7,4)
+    with group(None,*wrist(s)):
+        thumb=sweep([(-s*.018,-.003,.022,.015,.013),(-s*.032,-.006,.032,.014,.013),
+                     (-s*.043,-.008,.046,.011,.01),(-s*.048,-.011,.058,.01,.0095),
+                     (-s*.051,-.012,.063,.0095,.009),(-s*.052,-.014,.068,.009,.008),
+                     (-s*.053,-.017,.074,.008,.007),(-s*.054,-.02,.079,.007,.005),
+                     (-s*.054,-.021,.081,.003,.002)],skin,SKIN,V((.72,s*.69,0)),16)
+        fingernail(thumb[8:15])
+        # Taper from the knuckle to a rounded finger pad. The index and
+        # middle fingers have separate pivots for alternating keystrokes.
+        for i,(x,length,width,drop) in enumerate((
+                (-.029,.062,1,.014),(-.01,.066,1.03,.014),(.009,.058,.96,.015),(.026,.043,.82,.014))):
+            side='Left' if s>0 else 'Right'
+            joint='Ellie'+side+('Index','Middle')[i] if i<2 else None
+            with group(joint,(x*s,-.004,.056),x*s*3.4):
+                bend=length-.013
+                profile=[(0,0,-.007,.0108,.010),(0,.001,.005,.0101,.01),
+                         (0,.004,bend*.37,.0085,.0085),(0,.004,bend*.54,.0092,.0088),
+                         (0,.002,bend*.72,.0084,.008),(0,-.0015,bend*.87,.0078,.0076),
+                         (0,-drop+.008,length-.013,.008,.0078),(0,-drop+.005,length-.008,.0078,.0075),
+                         (0,-drop+.002,length-.002,.0076,.007),(0,-drop,length+.002,.0066,.0057),
+                         (0,-drop-.001,length+.0045,.004,.0038),(0,-drop-.001,length+.0055,.0018,.0018)]
+                finger=sweep([(x,y,z,w*width,d*width) for x,y,z,w,d in profile],skin,SKIN,n=16)
+                fingernail(finger[12:19])
                 if i==1 and s>0:
-                    ring((0,.003,.018),Z,.011,.002,silver,CHROME,10,5)
+                    ring((0,.003,.017),Z,.0103,.00165,silver,CHROME,18,6)
+
 
 def laptop():
     # A midnight 15-inch MacBook on the lap. The keyboard faces Ellie
@@ -289,12 +346,22 @@ def laptop():
     with group(None,(0,.696,.476),tilt=.071):
         box(0,0,0,.356,.014,.235,midnight,STEEL,.006)
         box(0,.006,.034,.317,.005,.126,onyx,RUBBER,.002)
-        for j in range(6):
-            for i in range(14):
-                if j==0 and 4<=i<=9: continue
-                box((i-6.5)*.0219,.009,-.018+j*.0205,.019,.004,.017,0x151720,MATTE,.001)
-                box((i-6.5)*.0219,.0112,-.018+j*.0205,.003,.0004,.002,0xb7bac2)
-        box(0,.009,-.018,.129,.004,.017,0x151720,MATTE,.001)
+        # Fifteen units across, including the staggered modifier keys.
+        # The legends share a spare strip of the detail sheet with the ink.
+        layout=[(1,1,1,1.25,5.5,1.25,1,1,1,1), (2.25,)+(1,)*10+(2.75,),
+                (1.75,)+(1,)*11+(2.25,), (1.5,)+(1,)*12+(1.5,),
+                (1,)*13+(2,), (1.5,)+(1,)*12+(1.5,)]
+        for j,row in enumerate(layout):
+            start=7.5
+            z=-.018+j*.0205
+            for i,w in enumerate(row):
+                x=(start-w/2)*.02055
+                start-=w
+                box(x,.009,z,.02055*w-.002,.004,.0185,0x1d2129,MATTE,.0009)
+                if j==0 and i==4:
+                    continue
+                region=(10+36*(i+14*(j//3)),260+36*(j%3),30,30)
+                placard((x,.01124,z),.015,.015,region,pi,-pi/2,kind=DETAIL)
         box(0,.007,-.072,.141,.001,.076,0x0c1421,STEEL)
         box(0,.0075,-.072,.139,.001,.074,0x263850,STEEL)
         tube((-.152,.008,.112),(.152,.008,.112),.008,0x151921,STEEL,10)

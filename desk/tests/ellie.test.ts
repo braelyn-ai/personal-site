@@ -11,7 +11,7 @@ function visitor(x: number, z = -3.14, y = 1.625) {
 
 function scene() {
     const room = new Group()
-    for (const name of ['Ellie','EllieHead','EllieLids','EllieEyes','TypeLeft','TypeRight']) {
+    for (const name of ['Ellie','EllieHead','EllieLids','EllieEyes','EllieLeftIndex','EllieLeftMiddle','EllieRightIndex','EllieRightMiddle']) {
         const part = new Mesh(new BoxGeometry(.1,.1,.1))
         part.name = name+'_Solid'
         part.position.set(-5.021,name==='Ellie' ? .92 : 1.28,-3.14)
@@ -24,7 +24,7 @@ test('Ellie glances to either side, leaving the longest locks at rest', () => {
     const room = scene(), hair = new Matrix4()
     const update = seatEllie(room,hair)
     const head = room.getObjectByName('Gaze')!
-    const finger = room.getObjectByName('TypeLeft_Solid')!.parent!
+    const finger = room.getObjectByName('EllieLeftIndex_Solid')!.parent!
     const pivot = head.position.clone()
     const tip = new Vector3(.088,-.176,.126)
     const rest = tip.clone().applyMatrix4(head.matrix)
@@ -45,7 +45,7 @@ test('one greeting per approach, then back to typing even if the visitor stays',
     for (const quiet of [false,true]) {
         const room = scene(), update = seatEllie(room,new Matrix4())
         const head = room.getObjectByName('Gaze')!
-        const fingers = room.getObjectByName('TypeLeft_Solid')!.parent!
+        const fingers = room.getObjectByName('EllieLeftIndex_Solid')!.parent!
         function visit(eye: Vector3,seconds: number) {
             let movement = 0
             for(let i=0;i<seconds*50;i++) {

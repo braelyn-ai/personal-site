@@ -196,7 +196,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'FridgeDoor') door.attach(child)
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.inner.attach(child)
-            const action = name.startsWith('Ellie') || name === 'TypeLeft' || name === 'TypeRight' ? website :
+            const action = name.startsWith('Ellie') ? website :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :

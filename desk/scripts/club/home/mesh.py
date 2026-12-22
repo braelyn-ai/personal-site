@@ -46,11 +46,17 @@ def group(name=None, p=origin, yaw=0, tilt=0, roll=0):
         frames.pop()
 
 
-def mesh(points, faces, color, kind=MATTE, smooth=False, uv=None, normals=None):
+def mesh(points, faces, color, kind=MATTE, smooth=False, uv=None, normals=None, weld=False):
     label, transform = frames[-1]
     material = {GLASS: 'Glass', VOILE: 'Glass', SKY: 'Exterior', PRINT: 'Print', DETAIL: 'Detail'}.get(kind, 'Solid')
     verts, polys, props = batch[label, material]
     base = len(verts)
+    if weld:
+        # Share positions across a UV seam. UVs and normals below still
+        # refer to the original corners on each side.
+        unique = {}
+        indices = [unique.setdefault(tuple(p),len(unique)) for p in points]
+        points = unique.keys()
     for p in points:
         x, y, z = transform @ V(p)
         verts.append((x, -z, y))
@@ -58,7 +64,7 @@ def mesh(points, faces, color, kind=MATTE, smooth=False, uv=None, normals=None):
         m = transform.to_3x3()
         normals = [(x, -z, y) for x, y, z in (m @ V(n) for n in normals)]
     for i, face in enumerate(faces):
-        polys.append(tuple(base + v for v in face))
+        polys.append(tuple(base + (indices[v] if weld else v) for v in face))
         props.append((color[i] if isinstance(color, list) else color, kind,
                       smooth[i] if isinstance(smooth, list) else smooth,
                       [uv[v] for v in face] if uv else None,
@@ -271,10 +277,18 @@ def finish_scene(bake, destination):
                 if trace:
                     key = (vi, 0 if smooth else max(range(3), key=lambda k: abs(n[k]))+1)
                     if key not in ao:
-                        p = geom.vertices[vi].co.lerp(face.center, .08) + n*.004 + height
+                        # The two sides of the tattoo seam share a normal
+                        # and position. Trace the same rays from both sides.
+                        vertex = geom.vertices[vi].co
+                        if label == 'EllieInk':
+                            outward = V(custom[index])
+                            p = vertex + outward*.004 + height
+                        else:
+                            outward = n
+                            p = vertex.lerp(face.center, .08) + outward*.004 + height
                         blocked, weight = 0., 0.
                         for d in directions:
-                            cosine = n.dot(d)
+                            cosine = outward.dot(d)
                             if cosine <= .04:
                                 continue
                             weight += cosine
