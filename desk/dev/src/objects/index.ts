@@ -44,5 +44,13 @@ export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state:
         loadEverythingBagel(loader, scene, state),
         loadNapkin(loader, scene, state),
         loadIpodClassic(loader, scene, state),
-    ])
+    ]).then(results => {
+        // Bring the bagel and napkin in from the corner together. Keep
+        // the miniature figures clear of the notepad and the right edge.
+        for (const prop of [state.bagelPivot,state.napkinPivot]) {
+            if (prop) prop.position.set(4.98,prop.position.y,1.48)
+        }
+        if (state.octocatPivot) state.octocatPivot.position.x = 5.17
+        return results
+    })
 }

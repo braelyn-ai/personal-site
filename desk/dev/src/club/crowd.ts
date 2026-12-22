@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import type { Walk } from './walk'
+import { gallery } from './guests'
 import { choreographer, crowdLayout, joints } from './choreography'
 import { periodOf } from './rhythm'
 import { eyeHeight } from './path'
@@ -126,14 +127,14 @@ export async function fillFloor(
     visitor.setColorAt(0,new THREE.Color(self,people[self].tint,1))
     visitor.count = 1
     passage.add(visitor,contact)
-    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge').length)
+    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge'||'activity' in p).length)
     const batches = [...outfits.flat(),headphones,keys,shade,footfalls]
     const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion()
     const position = new THREE.Vector3(), scale = new THREE.Vector3()
     const sphere = new THREE.Sphere(new THREE.Vector3(),9.2)
     const frustum = new THREE.Frustum()
-    const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,-7,110))
-    const corner = new THREE.Box3(new THREE.Vector3(-47,-27,149),new THREE.Vector3(-27,-9,167))
+    const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,7,118))
+    const corner = new THREE.Box3(new THREE.Vector3(-47,-27,121),new THREE.Vector3(47,-9,167))
     const shifts = people.map(() => ({ offset:new THREE.Vector2(), side:new THREE.Vector2() }))
     const lastStep = new THREE.Vector2(), travel = new THREE.Vector2()
     const tint = new THREE.Color()
@@ -190,7 +191,7 @@ export async function fillFloor(
         position.set(x,eyeHeight(x,z,walk.upstairs)-13,z)
         // The visitor can turn their head without swivelling their knees
         // through the chair arms. Blend on the short arc across +/- pi.
-        position.z += seat*.89
+        position.z += seat*1.14
         const face = turn + seat*Math.atan2(Math.sin(Math.PI-turn),Math.cos(Math.PI-turn))
         matrix.makeRotationY(face).setPosition(position)
         visitor.setMatrixAt(0,matrix)
@@ -221,7 +222,7 @@ export async function fillFloor(
         travel.normalize()
         lastStep.set(px,pz)
         const inClub = frustum.intersectsBox(floor) && throughDoors(floor)
-        const inCorner = camera.position.z > 112 && frustum.intersectsBox(corner)
+        const inCorner = camera.position.z > 104 && frustum.intersectsBox(corner)
         if (!inClub && !inCorner) {
             for (const mesh of batches) mesh.visible = false
             return
@@ -241,13 +242,15 @@ export async function fillFloor(
             const dancer = people[i]
             const { x,z,size,breadth,yaw,role } = dancer
             if (role === 'visitor') continue
-            if (role === 'corner' ? !inCorner : !inClub) continue
+            if (role === 'corner' || role === 'washroom' ? !inCorner : !inClub) continue
             let clearance = 1
             const edge = role==='edge'
             const dancing = role==='floor' || edge
-            const mask = casting && dancing ? shadows.affects(x,z) : 0
             const dj = role === 'dj'
-            sphere.center.set(x,-19,z)
+            const ground = role==='gallery' ? gallery.floor : dj ? -23.66 : -27
+            const mask = casting && (dancing || role==='pillar' || role==='gallery') ?
+                shadows.affects(x,z,ground+7) : 0
+            sphere.center.set(x,ground+7,z)
             const visible = frustum.intersectsSphere(sphere)
             if (!visible && !mask) continue
             const dx = x-px, dz = z-pz
@@ -279,7 +282,7 @@ export async function fillFloor(
                 if (Math.hypot(dx+shift.x,dz+shift.y)<1.9) continue
                 clearance = THREE.MathUtils.smoothstep(distance,3.4,6.8)
             }
-            position.set(x+shift.x,dj ? -23.66 : -27,z+shift.y)
+            position.set(x+shift.x,ground,z+shift.y)
             const mesh = outfits[dancer.outfit][dj || distance < detail ? 0 : 1]
             if (!posed.has(i)) {
                 palette.pose(i,dancer,beat,clearance)
@@ -300,10 +303,10 @@ export async function fillFloor(
                 keys.setColorAt(keys.count,tint)
                 keys.setMatrixAt(keys.count++,matrix)
             }
-            if (edge) {
+            if (edge || 'activity' in dancer) {
                 for (let foot=0;foot<2;foot++) {
                     footPosition(i,foot,matrix)
-                    boot.y = -27+.048
+                    boot.y = ground+.048
                     footfalls.setMatrixAt(footfalls.count++,sole.copy(matrix).setPosition(boot))
                 }
             } else if (!dj) {

@@ -246,8 +246,8 @@ try {
     // flight. With reduced motion the landing is reached in a single cut.
     await stand.tap()
     await stick.waitFor()
-    await drag(216, 25)
-    await drag(216, 25)
+    await drag(212, 2)
+    await drag(212, 2)
     await decks.getByText('stairs').waitFor({ state: 'attached' })
     await tap(195, 412)
     await decks.getByText('DJ booth').waitFor({ state: 'attached' })
@@ -277,8 +277,8 @@ try {
     // Cross both thresholds by tapping the two physical doorways.
     await stand.tap()
     await stick.waitFor()
-    await drag(216, 25)
-    await drag(216, 25)
+    await drag(212, 2)
+    await drag(212, 2)
     await decks.getByText('stairs').waitFor({ state: 'attached' })
     await tap(195,412)
     await decks.getByText('DJ booth').waitFor({ state: 'attached' })

@@ -25,9 +25,7 @@ export function loadKPile(loader: GLTFLoader, scene: THREE.Scene, state: AppStat
         const scale = targetWidth / maxDim
         pivot.scale.set(scale, scale, scale)
 
-        // Position in left front corner of desk
-        // Desk is 14 units wide (x: -7 to +7), so left front corner is around x=-6, z=6
-        pivot.position.set(-5, ((size.y * scale) / 2) + 0.5, 1.9)
+        pivot.position.set(-4.78, ((size.y * scale) / 2) + 0.5, 1.8)
 
         model.traverse(child => {
             if (child instanceof THREE.Mesh) {

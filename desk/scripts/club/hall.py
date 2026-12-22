@@ -256,8 +256,13 @@ for sign in (-1, 1):
         box(x-sign*1.67, -16.5, z, .25, 8.7, 1, black)
         for dz in (-.26, .26):
             box(x-sign*1.85, -16.5, z+dz, .2, 8.5, .16, 0xff5736, 'Ruby')
+        # Carry the upper loom along the window side, behind anyone
+        # watching the floor. Keep the top rail clear for their elbows.
         for y in (4, 5.1):
-            wire((x, y, z), (x, y, z+22), rng(2.5, 4.8), .08)
+            anchor = (sign*39.4, y, z)
+            tube((x+1.5*sign,y,z), anchor, .122, steel)
+            tube((sign*39.4,y-.19,z),(sign*39.4,y+.19,z),.178,zinc)
+            wire(anchor, (sign*39.4, y, z+24), rng(2.5, 4.8), .08)
         for dx in (5, 7):
             tube((x+sign*dx, -10.6, z-6), (x+sign*dx, -10.6, z+18), .52, oxide)
         box(sign*41, -11.5, z+8, 8, .26, .31, 0xffc678, 'Amber')

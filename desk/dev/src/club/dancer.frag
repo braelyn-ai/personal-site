@@ -10,16 +10,20 @@ void main(){
         // The masonry shields this corner from all four moving heads.
         // A red fan light comes through the grille and the nearest strip
         // picks out the key, the bridge of a nose and the wet tile.
-        vec3 strip=normalize(vec3(.79,.57,-.06));
+        float back=smoothstep(150.,161.,world.z);
+        float mirror=1.-smoothstep(127.,140.,world.z);
+        vec3 trough=vec3(sign(world.x)*8.,-9.83,121.61);
+        vec3 ceiling=vec3(clamp(round(world.x/16.),-1.,1.)*16.,-6.46,157.);
+        vec3 strip=normalize(mix(mix(ceiling,trough,mirror)-world,vec3(9.,6.,-.6),back));
         float bounce=max(0.,dot(strip,n));
-        float fan=max(0.,dot(n,normalize(vec3(-.14,.42,1.))));
+        float fan=max(0.,dot(n,normalize(vec3(-.14,.42,1.))))*(.18+.82*back);
         vec3 green=vec3(.39,.73,.75), ember=vec3(1.,.04,.013);
-        vec3 ambient=green*(.024+.16*bounce)+ember*.38*fan;
+        vec3 ambient=green*(.024+.16*bounce+(.057+.23*bounce)*(1.-back))+ember*.38*fan;
         vec3 c=paint*ambient+edge*(green*.079*bounce+ember*.22*fan);
         float metal=smoothstep(.15,.43,paint.b);
         c+=green*pow(max(0.,dot(normalize(eye+strip),n)),25.)*(.018+1.23*metal);
         c+=metal*green*(.2+.49*edge);
-        gl_FragColor=vec4(c*smoothstep(-27.6,-17.,world.y),1.);
+        gl_FragColor=vec4(c*mix(.22*(1.-back),1.,smoothstep(-27.6,-17.,world.y)),1.);
         return;
     }
     vec3 light=lightAt(world,n);
@@ -49,7 +53,14 @@ void main(){
         float lit=max(0.,dot(n,normalize(lamp)));
         c+=vec3(1.,.43,.18)*pool*((.19+.65*lit)*paint+(.04+.25*lit)*edge);
     }
-    if(world.z>99.){
+    if(world.y>-9.){
+        // A thin blue edge against the clerestory. Leave the underside
+        // of a forearm dark where it folds over the rail.
+        vec3 window=normalize(vec3(world.x*.035,.35,-.84));
+        float wash=max(0.,dot(n,window));
+        c+=cold*(paint*(.093+.49*wash)+edge*(.031+.24*wash));
+    }
+    if(world.z>99. && world.y<-9.){
         // The small work lamps on the decks catch the mixer, hands and
         // bottom of the headphones, even between sweeps of the rig.
         vec3 lamp=vec3(sign(world.x)*7.9,-13.31,101.)-world;

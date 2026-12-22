@@ -19,7 +19,7 @@ function probes(bytes, w, h, d) {
   field.needsUpdate = true
   return field
 }
-export function lighting(scene, camera, state, mobile, hall, type) {
+export function lighting(scene, camera, state, mobile, hall, type, walk) {
   // The desk retains a static wall wash. All moving light now originates
   // from the four physical fixtures on the two trusses.
   state.raveLights = state.raveLights.filter(({ light, type }, i) => {
@@ -116,10 +116,13 @@ export function lighting(scene, camera, state, mobile, hall, type) {
     const text = state.isFocusingOnScreen || state.isFocusingOnNotepad ||
       state.isFocusingOnIpod || state.isFocusingOnBooth
     const daylight = T.MathUtils.smoothstep(-camera.position.x, 57, 78)
-    crt.uniforms.reading.value = text ? 1 : .93 * daylight
+    // The figures and keys lie close to the vignette in the chair.
+    // Ease the shading and scan lines back while the visitor is seated.
+    const seated = state.isIntro || state.trip || state.isEmergencyStopped ? 0 : walk.seat
+    crt.uniforms.reading.value = text ? 1 : Math.max(.93 * daylight,.63 * seated)
     crt.uniforms.daylight.value = daylight
     bloom.strength = text ? .105 : .68 - .53 * daylight
-    const detail = text || daylight > .3
+    const detail = text || daylight > .3 || seated > .6
     if (detail !== pass.reading) {
       pass.reading = detail
       pass.setPixelSize(pass.pixelSize)

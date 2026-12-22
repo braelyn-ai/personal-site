@@ -1,4 +1,5 @@
 import { MathUtils, Vector2, type Vector3 } from 'three'
+import { occupied } from './guests'
 import { entrance, onGallery, warehouseFloor, warehouseWalk } from '../home/plan'
 
 // Floor plan in Blender world coordinates (X, Z). Inset each edge so a
@@ -6,7 +7,7 @@ import { entrance, onGallery, warehouseFloor, warehouseWalk } from '../home/plan
 export function walkable(x: number, z: number, homeReady = true, upper = false) {
     if (x < -44.8) return warehouseWalk(x, z, homeReady, upper)
     const side = Math.abs(x)
-    if (z < -2 || z > 165.5 || side > 44.8) return false
+    if (z < -2 || z > 165.5 || side > 44.8 || occupied(x,z)) return false
     // Both side aisles continue behind the stacks. Pass either end of
     // the privacy screen, keeping out of the basins, pipes and cubicles.
     if (z > 95) {
@@ -140,16 +141,17 @@ export function nearChair(x: number, z: number) {
 }
 
 export function deskView(aspect: number) {
-    const portrait = 1 - MathUtils.smoothstep(aspect, .48, 1.17)
-    // The desktop tools span the narrow side of a phone screen. Frame
-    // them from a fixed point on the seat, independent of look direction.
-    const x = chair.x - .45 * portrait
-    const z = chair.z + .08 + .68 * portrait
+    // Keep the keyboard and paper in reach at the front of the desk.
+    // A tall viewport needs a wider vertical lens to fit both edges.
+    // Only the viewport changes this view, never the angle of a glance.
+    const portrait = 1 - MathUtils.smoothstep(aspect,.48,1.56)
+    const width = 1.184-.084*portrait
+    const fov = MathUtils.clamp(MathUtils.radToDeg(2*Math.atan(width/aspect)),75,143)
     return {
-        x, y: 2.02, z,
-        yaw: Math.atan2(-x-.62-.18*portrait, z),
-        pitch: -.252+.021*portrait,
-        fov: 75 + 50 * portrait,
+        x: chair.x, y: 3.04, z: chair.z-.46+.56*portrait,
+        yaw: -.087,
+        pitch: -.403-.037*portrait,
+        fov,
         walkingFov: 75 + 11 * portrait,
     }
 }

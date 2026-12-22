@@ -1,12 +1,14 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3, Vector4 } from 'three'
 import type { Walk } from './walk'
 import { stepDistance } from './path'
+import { gallery, guests, type Guest } from './guests'
+import { driver, entrance } from '../home/plan'
 
 const V = Vector3
 const { sin, cos, PI } = Math
 const { smoothstep } = MathUtils
 
-export interface Dancer {
+export type Dancer = {
     x: number
     z: number
     yaw: number
@@ -17,8 +19,7 @@ export interface Dancer {
     energy: number
     style: number
     tint: number
-    role: 'floor' | 'edge' | 'dj' | 'visitor' | 'corner'
-}
+} & ({ role: 'floor' | 'edge' | 'dj' | 'visitor' | 'corner' } | Guest)
 
 export function crowdLayout(): Dancer[] {
     let seed = 1989
@@ -56,6 +57,7 @@ export function crowdLayout(): Dancer[] {
         x,z,yaw,style,outfit, role:'edge', size:.925+random()*.046, breadth:.91+random()*.085,
         phase:random()*16, energy:1.45+random()*.14, tint:random(),
     })
+    for (const person of guests) people.push({...person})
     people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
     people.push({ x:-37.2, z:160.6, yaw:-2.61, size:1.045, breadth:1, style:0, phase:7, tint:.54, energy:.18, outfit:2, role:'corner' })
     people.push({ x: 0, z: 104.25, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
@@ -187,9 +189,99 @@ export function choreographer(count: number) {
         joint(at+5,wrist,goal,q.premultiply(swing))
     }
 
+    // These guests are planted. Movement comes from a shift of weight,
+    // a glance or a gesture while the contact points stay in the room.
+    function guestPose(p: Dancer & Guest, beat: number) {
+        const { activity: action, phase, lead } = p
+        const overhead = p.role==='gallery', resting = p.role==='pillar' || action==='rest'
+        const basin = action==='rinse' || action==='hair'
+        const roll = sin(beat*(.165+.017*cos(phase))+phase)
+        const breath = cos(.69*beat+phase)
+        const nod = cos(PI*beat+phase*.18)
+        const chat = smoothstep(sin(.53*beat+phase),-.6,.77)
+        const aside = smoothstep(sin(.28*beat+phase),.5,.96)
+        const idle = .09*roll+.027*breath
+        const lean = overhead ? .608+.049*sin(phase)+.014*breath : resting ? -.235+.004*breath :
+            basin ? (action==='hair' ? .19 : .38)+.025*roll : .051+.034*breath
+        const tilt = overhead ? .16 : resting ? -.081 : .075
+        // Different jacket hems need a little more room than bare elbows.
+        const padding = [.51,.297,.33,.559,.329,.279,.309,.557][p.outfit]
+        const contact = (gallery.height+gallery.radius)/p.size+padding
+        if (overhead) {
+            // Derive the hip position from the pipe, not the other way
+            // around. A tall and a short guest can share the same rail.
+            pivot.set(idle,contact+1.98-.99*cos(tilt)-2.68*cos(lean),
+                gallery.setback-1.23-.99*sin(tilt)-2.68*sin(lean))
+        } else pivot.set(.19*lead+idle,6.91+.037*breath,resting ? (p.outfit===3 ? -.153 : -.324) : basin ? -.08 : 0)
+        joint(0,pelvis,pivot,q.setFromEuler(euler.set(tilt,0,0)))
+        rotate(1,0,waist,lean,overhead ? 0 : (resting ? .012 : .055)*lead*roll,overhead ? 0 : .035*roll)
+        const look = overhead ? lead*(.17+.89*aside) : resting ? lead*(.54-.37*aside) :
+            action==='wait' ? .17*roll-.82*aside : basin ? idle : .28*aside*lead
+        const down = overhead ? .47-.28*aside : action==='rinse' ? .61-.32*aside :
+            action==='hair' ? -.08 : resting ? .075 : action==='wait' ? .26 : .018
+        rotate(2,1,neck,down+.06*roll+nod*(basin ? .016 : .059),look+idle,.062*breath+.055*lead)
+
+        for (let side=0;side<2;side++) {
+            const { s,hip,knee,ankle,shoulder,elbow,wrist } = limbs[side]
+            const at = 3+6*side, main = s===lead
+            start.copy(hip).applyMatrix4(matrices[0])
+            const toe = resting ? (main ? 1.77 : .21) : basin ? (main ? -.38 : .104) : main ? -.49 : .52
+            goal.set(s*(main ? 1.14 : .994),.85,toe)
+            reachGoal(at,hip,knee,ankle,.31*s,0,1)
+            joint(at+2,ankle,goal,q.setFromEuler(euler.set(0,s*(main ? .21 : .112),0)))
+
+            start.copy(shoulder).applyMatrix4(matrices[1])
+            if (overhead) {
+                // Both elbows on the top rail. Solve the lateral splay
+                // for a constant upper-arm length, then turn the wrists.
+                const support = action==='listen' && main ? contact-(p.outfit===7 ? .32 : .163) : contact
+                const dx = Math.sqrt(Math.max(.04,shoulder.distanceToSquared(elbow)-(support-start.y)**2-(gallery.setback-start.z)**2))
+                hinge.set(start.x+s*dx,support,gallery.setback)
+                if (action==='listen' && main) {
+                    goal.set(-.57*s,.83,.21+.06*roll)
+                    aim.set(-.23*s,.91,-.32)
+                } else if (action==='watch' || (main && action==='hang')) {
+                    goal.set(-.91*s,.06,.58+.104*roll)
+                    aim.set(-.42*s,-.57,.82+.12*breath)
+                } else {
+                    goal.set(-s*(.22+.13*roll),-.4+.15*breath,1)
+                    aim.set(-.14*s,-.88,.5+.13*nod)
+                }
+                goal.setLength(elbow.distanceTo(wrist)).add(hinge)
+                finishHand(at,side,s*.64,aim.x,aim.y,aim.z)
+                continue
+            }
+            if (action==='fold' || action==='wait') {
+                const level = action==='fold' ? 8.53 : 7.94
+                goal.set(-s*1.08+idle,level+(main ? .38 : -.32)+.066*breath,1.33+(main ? 0 : .11))
+                aim.set(-s,.24,-.35)
+            } else if (action==='rinse') {
+                const rub = beat*3.13+phase
+                goal.set(s*(.55+.093*sin(rub)),7.93+sin(rub+s*1.7)*.116,3.54+.24*s*cos(rub))
+                aim.set(-.41*s,-.31+.14*breath,1)
+            } else if ((action==='hair'||action==='ear') && main) {
+                goal.set(1.13*s,12.06+.39*chat,action==='hair' ? .94+.23*roll : -.48)
+                aim.set(-.2*s,.92,action==='hair' ? -.28-.38*chat : .057)
+            } else if (action==='hair') {
+                goal.set(s*1.81,7.99,2.38)
+                aim.set(-.16*s,-.24,.98)
+            } else if (action==='talk' || action==='listen' && main) {
+                const gesture = action==='talk' ? (main ? .53+.46*chat : .1+.52*aside) : .11+.23*aside
+                goal.set(s*(1.64-.24*chat),7.51+gesture*2.83,1.27+1.09*gesture)
+                aim.set(-.5*s,-.71+1.48*gesture,.83)
+            } else {
+                goal.set(s*(main ? 1.86 : 1.96)+idle,6.61+.074*breath,main ? .75 : .13)
+                aim.set(-.18*s,-1,.16+.044*nod)
+            }
+            reachGoal(at+3,shoulder,elbow,wrist,.79*s,-1,-.38)
+            finishHand(at,side,s*(action==='rinse' ? 1.23 : .47),aim.x,aim.y,aim.z)
+        }
+    }
+
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0,
         gait?: Walk['gait'], seat = 0, driving = false) {
         row = index
+        if ('activity' in dancer) return guestPose(dancer,beats)
         const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
         const edge = role === 'edge', floor = edge || role==='floor'
@@ -256,7 +348,7 @@ export function choreographer(count: number) {
             const roll = floor ? (.105+.08*shuffle)*push*sin(shoulder+.75)+.07*lead*pocket :
                 .103*push*sin(step+.75)*(1-idle)-.052*shift
             const twist = floor ? .16*lead*sin(shoulder-.37)+.15*sin(long+.9*phase) : 0
-            rotate(1,0,waist,player ? .01+lean*.19*dance+.062*speed+.013*breath+.102*seat : lean,
+            rotate(1,0,waist,player ? .01+lean*.19*dance+.062*speed+.013*breath+(driving ? .026 : .102)*seat : lean,
                 -turn*.74*(1-idle)+.15*armSwing+twist,roll)
             const glance = floor ? .63*(smoothstep(sin(.37*long+phase),.51,.94))*lead : 0
             const nodPhase = floor ? 2*shoulder-.32 : 2*step-.59
@@ -307,7 +399,7 @@ export function choreographer(count: number) {
                 // This seat is higher than the knee. Let the heels hang
                 // below the cushion instead of forcing the shins through it.
                 if (seat) dest.lerp(aim.set(s*1.36,2.36,2.91+s*.36),seat)
-                if (driving) dest.set(s*.922,5.881,5.276+s*.003)
+                if (driving) dest.set(s*.922,5.881,5.452+s*.003)
                 goal.lerp(dest,idle)
             }
             reachGoal(at,hip,restKnee,ankle,driving ? .316*s : .19*s+.21*turn*(1-idle)-.06*seat*s+(edge ? s*.3*foot : 0),driving ? 1 : 0,1)
@@ -356,11 +448,16 @@ export function choreographer(count: number) {
                 if (driving) {
                     // Car coordinates in the rig's +Z forward frame. Left
                     // hand over the wheel, right hand on the gear lever.
-                    if (s > 0) goal.set(0.8312,9.5396,1.5634)
-                    else goal.set(-3.064,8.332,2.05)
+                    // Fixed wrist targets in the cabin, independent of the seat rails.
+                    if (s > 0) goal.set(.4729,.86245,-.159575)
+                    else goal.set(-.014,.7115,-.09875)
+                    goal.x -= driver.x
+                    goal.y -= driver.baseY
+                    goal.z -= driver.baseZ
+                    goal.multiplyScalar(entrance.units)
                     reachGoal(at+3,shoulder,elbow,wrist,s>0 ? -0.1245 : -.381,-1,s>0 ? -0.7471 : -.732)
-                    if (s > 0) finishHand(at,side,-0.5178,0.2979,0.0812,1,true)
-                    else finishHand(at,side,-.234,-.538,-.353,1,true)
+                    if (s > 0) finishHand(at,side,-.60745,.3685,.15995,1,true)
+                    else finishHand(at,side,-.19576,-.50534,-.2558,1,true)
                     continue
                 }
                 // Follow the visitor's shoulders and leave room for the

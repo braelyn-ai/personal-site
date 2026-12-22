@@ -3,7 +3,9 @@ import { secondsPerBeat } from '../club/rhythm'
 
 const { smootherstep: ease } = MathUtils
 
-export const buildup = 32 * secondsPerBeat
+// One bar sooner, on the same downbeat in the phrase.
+export const onsetBeats = 28
+export const buildup = onsetBeats * secondsPerBeat
 export const tripDuration = buildup + 24 + 16 * secondsPerBeat
 
 // Faster downstroke, a very brief seal over the camera cut and a slower
@@ -18,7 +20,7 @@ export function exposure(seconds: number, reduced: boolean, untilKick = 0, perio
         return { time: .58, amount, portal: .38*amount, onset: 0, done: seconds>=5.4,
             live: 0, shot: 0, count: 0, lid: 0 }
     }
-    const ramp = 32*period
+    const ramp = onsetBeats*period
     const hold = 8*period
     const elapsed = Math.max(0, seconds - ramp)
     const floor = elapsed - 16*period - untilKick

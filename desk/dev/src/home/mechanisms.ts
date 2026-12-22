@@ -33,7 +33,7 @@ export function cabinView(lift: number) {
         x+units*(bay.z-driver.x*sn+driver.eyeZ*cs), 0,
         z-units*(bay.x+driver.x*cs+driver.eyeZ*sn))
     const center = new T.Vector3()
-    let pan = .25, pitch = -.455
+    let pan = .21, pitch = -.341
     const view = {
         kind: 'cabin' as const, eye, center,
         turn(dx: number, dy = 0) {
@@ -58,12 +58,10 @@ export function cabinView(lift: number) {
 export function mechanisms(state: AppState, listener: T.AudioListener) {
     const carriage = new T.Group()
     carriage.position.y = .91
-    const lids = [-.706,-.412].map(pitch => {
-        const pivot = new T.Group()
-        pivot.position.set(bay.x+1.704*Math.sin(bay.yaw),.701,bay.z+1.704*Math.cos(bay.yaw))
-        pivot.rotation.set(0,bay.yaw,0,'YXZ')
-        return { pivot, pitch }
-    })
+    // Both pop-ups share one transverse hinge, even when reversing mid-lift.
+    const hinge = new T.Group()
+    hinge.position.set(bay.x+1.704*Math.sin(bay.yaw),.701,bay.z+1.704*Math.cos(bay.yaw))
+    hinge.rotation.set(0,bay.yaw,0,'YXZ')
     const lever = new T.Group()
     lever.position.set(-7.872,4.631,-12.673)
     const platter = new T.Group()
@@ -71,7 +69,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const door = new T.Group()
     door.position.set(fridgeHinge.x,0,fridgeHinge.z)
 
-    let lift = carriage.position.y, wink = 0, lock = 0, opened = false, swing = 0
+    let lift = carriage.position.y, raised = true, lock = 0, opened = false, swing = 0
     const targets: T.Mesh[] = []
     const actions = new Map<T.Object3D,Action>()
     let contextTime = 0
@@ -101,7 +99,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const headlights = {
         label: 'cycle RX-7 pop-up headlights',
         run() {
-            wink = (wink+1)%3
+            raised = !raised
             click(337,.12)
         },
     }
@@ -179,8 +177,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (!(child instanceof T.Mesh)) continue
             const name = child.name.split('_')[0]
             if (name === 'LiftArms' || name === 'FC') carriage.add(child)
-            if (name === 'LeftEye') lids[0].pivot.attach(child)
-            if (name === 'RightEye') lids[1].pivot.attach(child)
+            if (name === 'LeftEye' || name === 'RightEye') hinge.attach(child)
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
             if (name === 'FridgeDoor') door.attach(child)
@@ -198,10 +195,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 targets.push(child)
             }
         }
-        for (const { pivot, pitch } of lids) {
-            pivot.rotation.x = pitch
-            carriage.add(pivot)
-        }
+        hinge.rotation.x = -.706
+        carriage.add(hinge)
         scene.add(carriage,lever,platter,door)
     }
 
@@ -261,10 +256,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             moving ||= h.previous !== turn.y
             h.previous = turn.y
         }
-        for (const { pivot, pitch } of lids) {
-            const target = wink === 0 ? pitch : wink === 1 ? -.706 : 0
-            pivot.rotation.x = ease(pivot.rotation.x,target,1.93)
-        }
+        hinge.rotation.x = ease(hinge.rotation.x,raised ? -.706 : 0,1.93)
         lock = Math.max(0,lock-dt)
         lever.rotation.z = state.softLights ? 0 : .228*Math.sin(lock*Math.PI/.47)**2
         if (state.vinyl?.spinning && !state.softLights) {

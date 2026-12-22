@@ -90,9 +90,9 @@ def islands(obj):
                 # The driver sits lower and farther aft on the runners.
                 # Sink the middle of the pad into the bolsters.
                 for p in pts:
-                    p.z -= .054
+                    p.z -= .172+.048*max(0.,p.y-.483)
                     p.x -= .031
-                    p.y -= .025+.04*max(0.,1-((p.z+.238)/.213)**2)*max(0.,1-((p.y-.391)/.132)**2)
+                    p.y -= .025+.04*max(0.,1-((p.z+.356)/.213)**2)*max(0.,1-((p.y-.391)/.132)**2)
             if span.x>1.32 or (c.z<0 and c.z>-.78 and abs(c.x)>.12):
                 color, kind = (0x353439,FABRIC) if span.x < .63 else (ink,RUBBER)
             else: continue

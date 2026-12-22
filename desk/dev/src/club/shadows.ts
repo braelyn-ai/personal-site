@@ -41,11 +41,11 @@ export function crowdShadows(heads: Heads) {
         }
         return true
     }
-    function affects(x: number, z: number) {
+    function affects(x: number, z: number, y = -19) {
         let mask = 0
         for (let i=0; i<heads.length; i++) {
             const { aim, source } = heads[i]
-            ray.set(x-source.x,-19-source.y,z-source.z)
+            ray.set(x-source.x,y-source.y,z-source.z)
             const d = ray.dot(aim)
             if (ray.lengthSq()-d*d < (10+d*source.w)**2) mask |= 1<<i
         }

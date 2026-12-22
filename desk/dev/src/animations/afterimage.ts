@@ -21,7 +21,9 @@ export class AfterimagePass extends Pass {
     private snapshot: T.WebGLRenderTarget
     private writeLight: T.WebGLRenderTarget
     private lastLight: T.WebGLRenderTarget
-    private lastCount = -1
+    private exposureTime = -1
+    private exposureShot = -1
+    private shot = 0
     private lastView = new T.Quaternion()
     private relativeView = new T.Quaternion()
     private lastTime = 0
@@ -132,7 +134,7 @@ export class AfterimagePass extends Pass {
         this.snapshot.setSize(w,h)
         this.writeLight.setSize(w,h)
         this.lastLight.setSize(w,h)
-        this.lastCount = -1
+        this.exposureTime = -1
         this.uniforms.pixel.value.set(1/w,1/h)
         this.uniforms.density.value = T.MathUtils.clamp(Math.sqrt(w*h/690000)*(this.mobile?1.32:1),.68,1.5)
     }
@@ -149,7 +151,8 @@ export class AfterimagePass extends Pass {
         const delta = now-this.lastTime
         const angle = this.relativeView.copy(this.lastView).invert().multiply(eye.quaternion)
         const scale = 1/Math.tan(eye.fov*Math.PI/360)
-        const sameShot = frame.live === uniforms.live.value
+        const sameShot = frame.shot === this.shot
+        this.shot = frame.shot
         if (!still && sameShot && this.lastTime && delta>0 && delta<180) {
             uniforms.shutter.value.set(-angle.y/eye.aspect,angle.x).multiplyScalar(118*scale/delta).clampLength(0,.14)
         } else uniforms.shutter.value.set(0,0)
@@ -207,23 +210,33 @@ export class AfterimagePass extends Pass {
 
     render(renderer: T.WebGLRenderer, write: T.WebGLRenderTarget, read: T.WebGLRenderTarget) {
         this.uniforms.room.value = read.texture
-        const { live, count, trail, previous, room, amount } = this.uniforms
+        const { live, count, trail, previous, room, amount, memory, still, time } = this.uniforms
+        memory.value = this.snapshot.texture
         if (amount.value > 0 && live.value < 1) {
             renderer.setRenderTarget(this.snapshot)
             renderer.render(this.stage,this.lens)
         }
-        if (live.value > 0) {
-            const step = count.value-this.lastCount
-            trail.value = this.lastCount >= 0 && step > 0 ? Math.min(.87, Math.exp(-step*4.2)) : 0
+        // The live glimpses and the CRT never share a frame. Reuse the
+        // same two targets and discard their contents at each eyelid cut.
+        if (amount.value > 0 && !still.value) {
+            const clock = live.value ? count.value*this.period : time.value
+            const step = clock-this.exposureTime
+            const continuous = this.shot===this.exposureShot && this.exposureTime>=0 && step>0 && step<.27
+            const decay = live.value ? 4.2/this.period : 7
+            trail.value = continuous ? Math.min(.93, Math.exp(-step*decay)) : 0
             previous.value = this.lastLight.texture
+            const source = room.value
+            if (!live.value) room.value = this.snapshot.texture
             renderer.setRenderTarget(this.writeLight)
             this.diffusion.render(renderer)
-            room.value = this.writeLight.texture
-            this.lastCount = count.value
+            room.value = live.value ? this.writeLight.texture : source
+            if (!live.value) memory.value = this.writeLight.texture
+            this.exposureTime = clock
+            this.exposureShot = this.shot
             const temp = this.writeLight
             this.writeLight = this.lastLight
             this.lastLight = temp
-        } else this.lastCount = -1
+        } else this.exposureTime = -1
         renderer.setRenderTarget(this.renderToScreen ? null : write)
         this.quad.render(renderer)
     }
@@ -236,6 +249,6 @@ export class AfterimagePass extends Pass {
         this.snapshot.dispose()
         this.writeLight.dispose()
         this.lastLight.dispose()
-        this.lastCount = -1
+        this.exposureTime = -1
     }
 }

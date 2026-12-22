@@ -70,17 +70,21 @@ void main(){
     // a crisp core on each point while its trail lengthens near the rim.
     vec3 blur=vec3(0.);
     float clouds=veil(p,t);
-    vec2 sweep=(p*.053+vec2(-p.y,p.x)*.036)*(.51+clouds+.96*lid);
+    vec2 sweep=(p*.106+vec2(-p.y,p.x)*.062*sin(t*.95))*(.58+clouds+.96*lid);
     for(int i=0;i<8;i++) {
         float a=float(i)*2.399963;
         float age=float(i)/7.;
-        vec2 radiusPx=pixel*vec2(cos(a),sin(a))*(1.+8.*age);
+        vec2 radiusPx=pixel*vec2(cos(a),sin(a))*(1.+(15.-7.*still)*age);
         blur+=texture2D(memory,vUv+radiusPx-age*sweep*(1.-still)).rgb;
     }
-    echo=echo+blur*.11;
-    echo*=.84+.104*pulse;
+    echo=(echo+blur*(.11+.045*portal*(1.-still)))*(.74+.10*still+.104*pulse);
     vec3 vapor=mix(vec3(.13,.25,.56),vec3(.69,.21,.089),smoothstep(10.,15.2,t));
-    echo+=vapor*(.009+.046*clouds*clouds+.054*lid)*portal;
+    // Two crossing banks of vapour diffuse the colour of the passing
+    // rings. This stays outside the history buffer so it cannot build up.
+    float mist=veil(p.yx*1.83-.48,-t*.54);
+    float haze=.009+.046*clouds*clouds+.054*lid;
+    haze+=(1.-still)*(.012+.123*clouds*mist+.089*radius);
+    echo+=vapor*haze*portal+blur*.035*clouds*portal*(1.-still);
     vec3 c=plate*(1.-portal)+echo*amount;
     gl_FragColor=vec4(c,1.);
 }

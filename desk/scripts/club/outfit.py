@@ -1,5 +1,5 @@
 """First-person kit. Panels, hardware, linings and shoes share the dance rig."""
-from math import cos, sin, pi
+from math import cos, exp, sin, pi
 from hands import wire, loop, silver, patina
 from kicks import platforms
 
@@ -52,12 +52,19 @@ def dress(piece, rings, oval, box, blend, skin):
              (9.555,1.25,.84,.019),(9.77,1.328,.927,.058),(9.833,1.335,.943,.066),
              (9.88,1.344,.936,.066),(9.978,1.363,.953,.074),(10.12,1.391,.967,.07),
              (10.29,1.405,.946,.06),(10.432,1.391,.876,.041),(10.541,1.38,.83,.021)]
+    # Give the front of the wrap a little more room across the bust.
+    # Taper the extra depth to zero at the sides and along the rib band.
+    def ease(x,y):
+        return .132*exp(-((abs(x)-.57)/.569)**2 - ((y-10.106)/.534)**2)
+
     def top(a,layer,r=0):
         y,w,d,z=folds[layer]
         slack = .009*sin(6*a+y*4)+.007*cos(a*8-y)
         tilt = sin(a)*(.106-.123*(y-9.16))+.03*cos(2*a+.41)*max(0,10.38-y)
-        return ((w+slack+r)*sin(a),y+tilt,z+(d+r+slack)*cos(a))
-    count=44
+        x = (w+slack+r)*sin(a)
+        depth = z+(d+r+slack)*cos(a) + ease(x,y+tilt)*max(0,cos(a))
+        return (x,y+tilt,depth)
+    count=56
     pts=[top(k*pi*2/count,j) for j in range(len(folds)) for k in range(count)]
     quads=[]
     for j in range(len(folds)-1):
@@ -72,12 +79,12 @@ def dress(piece, rings, oval, box, blend, skin):
             y=9.082+s*.347*sin(a)-.093*(1-cos(a))
             return ((1.046+.264*max(0,y-8.74))*sin(a),y,.011+(.721+.08*max(0,y-8.85))*cos(a))
         wire(piece,loop(64,cord),.034,tape,core)
-        wire(piece,[(s*.928,10.43,.691),(s*.811,10.713,.689),(s*.72,10.92,.652),
+        wire(piece,[(s*.928,10.43,.735),(s*.811,10.713,.716),(s*.72,10.92,.66),
                     (s*.534,11.244,.547),(s*.465,11.38,.451),
                     (s*.362,11.545,.401),(s*.51,11.54,.21),(s*.606,11.503,-.074),
                     (s*.732,11.338,-.535),(s*.863,10.846,-.626),(s*.981,10.38,-.634)],
              .029,tape,back)
-        wire(piece,[(s*.51,11.46,.375),(s*.39,11.15,.66),(s*.13,10.71,.858)],.028,tape,back)
+        wire(piece,[(s*.51,11.46,.375),(s*.39,11.15,.66),(s*.13,10.71,.878)],.028,tape,back)
 
     # Collar and interlocking curb links, with a studded central tab.
     rings([(11.464,0,-.04,.649,.54),(11.532,0,-.04,.595,.534),
@@ -89,12 +96,12 @@ def dress(piece, rings, oval, box, blend, skin):
             radius=.636+(-1)**i*.047*sin(t)
             return (radius*sin(u),11.638+.086*sin(t),-.04+radius*.93*cos(u))
         wire(piece,loop(12,at),.024,silver,back,5)
-    rings([(10.52,0,.916,.164,.055),(10.84,0,.843,.204,.063),
+    rings([(10.52,0,.948,.164,.055),(10.84,0,.853,.204,.063),
            (11.21,0,.677,.235,.066),(11.53,0,.485,.279,.068)],binding,back,12)
-    for y,z in [(10.69,.955),(10.90,.902),(11.11,.8),(11.32,.697)]:
+    for y,z in [(10.69,.977),(10.90,.911),(11.11,.8),(11.32,.697)]:
         for s in (-1,1):
             oval(.102*s,y,z,.035,.038,.031,silver,back)
-    wire(piece,loop(20,lambda a:(.113*cos(a),10.544+.118*sin(a),.982-.053*sin(a))),.022,silver,back)
+    wire(piece,loop(20,lambda a:(.113*cos(a),10.544+.118*sin(a),1.013-.053*sin(a))),.022,silver,back)
 
     # Low-slung belt and adjustable straps down to the cut-out thigh panels.
     rings([(6.534,0,-.012,1.38,.77),(6.843,0,-.03,1.54,.9),

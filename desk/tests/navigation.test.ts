@@ -29,6 +29,25 @@ test('desktop keeps a 75° lens, seated above the chair and aimed at the desktop
     expect(Math.abs(camera.y+Math.tan(camera.pitch)*camera.z/Math.cos(camera.yaw))).toBeLessThan(1)
 })
 
+test('seated framing keeps the desk controls inside the curved screen from phone to ultrawide', () => {
+    const controls = [[-5.4,1.69,.6],[-4.78,.52,1.8],[-4.39,2.59,-.43],[3,.14,1.6],
+        [4.98,.2,1.48],[5.17,.5,.4],[1.5,.05,1.55],[0,1.06,-2]]
+    for (const aspect of [.39,.462,.65,.82,1,1.27,1.5,1.78,2.4]) {
+        const { x, y, z, yaw, pitch, fov } = deskView(aspect)
+        const lens = new PerspectiveCamera(fov,aspect,.03,300)
+        lens.position.set(x,y,z)
+        lens.rotation.set(pitch,-yaw,0,'YXZ')
+        lens.updateMatrixWorld()
+        expect(y).toBeWithin(2.98,3.2)
+        expect(z).toBeWithin(5.5,6.12)
+        for (const control of controls) {
+            const point = new Vector3(...control).project(lens)
+            expect(Math.max(Math.abs(point.x),Math.abs(point.y))).toBeLessThan(.93)
+            expect(point.z).toBeWithin(-1,1)
+        }
+    }
+})
+
 test('entry crosses the threshold after the swing and stops at the desk at every aspect', () => {
     for (const aspect of [.39, .46, .65, .8, 1, 1.18, 2.4]) {
         const { x, z, fov } = deskView(aspect)

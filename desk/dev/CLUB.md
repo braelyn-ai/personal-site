@@ -26,17 +26,18 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 - Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and shortens the hidden sequence to a gentle dissolve.
 - Drag or swipe in the direction you want to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
+- Approaching the chair seats you facing the desk. Look up to 80° either way. Tap **stand** in place of the left stick or press Space to get up.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
 - Look down anywhere to see your outfit, boots, tattoos and jewellery. Stop in the centre aisle within roughly thirteen feet of the DJ or on the rear platform to dance. Tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
 - To hear the direct stereo feed, stand in the centre about five feet from the DJ or on the rear platform. The sound opens back into the room when you step away.
-- Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
+- Watch people leaning on the balcony rails and pillars. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway or tap it to cross both sliding doors. Walk back through **Club** to return. You can interrupt either route with a swipe or a movement key.
-- Tap the RX-7 to cycle its pop-up lights. Tap either post to raise or lower the two-post lift. Get close to the Yamaha and KTM and tap either helmet. Drag to turn it and tap again to step back. Walk under the raised shutter to reach the kitchen. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows.
+- Tap the RX-7 body to open or close both headlights. Tap its windshield or an open side window to sit behind the wheel, then drag to look around. Tap again to get out. Tap either post to raise or lower the two-post lift. Get close to the Yamaha and KTM and tap either helmet. Drag to turn it and tap again to step back. Walk under the raised shutter to reach the kitchen. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows.
 - Follow the drum and bass to the record player. Tap the platter to pause or continue “Daybreak”. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser.
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
 - Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
-- The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
+- The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Light trails and haze follow the tunnel and figure, with a fresh exposure at each cut. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
 ## Edit the room
@@ -51,6 +52,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
+| `dev/src/club/guests.ts` | Positions, gestures and clearance around the pillars, railings and washroom |
 | `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
 | `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | Blue pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
@@ -65,7 +67,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | `dev/src/sound.ts`, `dev/src/club/records.ts`, `rhythm.ts`, `acoustics.ts` | Full-track playback, tempo, delay, room acoustics, direct feeds at the front and rear and bass behind the stage |
 | `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, shafts, bloom, CRT and reading mode |
 
-The desk camera sits at `(1, 4, 8)` looking at the origin with a 75° vertical field of view on desktop. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
+The seated camera sits at `(0.5, 3.04, 5.54)` with a 75° vertical field of view on a widescreen desktop. On narrow screens the lens widens to keep the desk controls visible. Looking only rotates the camera. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
 
 The warehouse uses metres. Its door maps to `(-74, -27, 79)` in club coordinates. The room extends along negative X with eight scene units per metre. The two leaves of each sliding door close before the other pair opens. The club and workshop share the short corridor, so you can turn back while the new model downloads.
 

@@ -7,7 +7,7 @@ export const across = (z: number) => (entrance.z - z) / entrance.units
 export const depth = (x: number) => (x - entrance.x) / entrance.units
 export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
 // Driver and lens in the RX-7's local frame, before the lift is raised.
-export const driver = { x: .369, eyeY: 1.097, eyeZ: -.311, baseY: -.33, baseZ: -.355 }
+export const driver = { x: .369, eyeY: 1.121, eyeZ: -.447, baseY: -.33, baseZ: -.473 }
 export const fridgeHinge = { x: -.989, z: -17.214 }
 export const motorcycles = [
     { mesh: 'MT10', name: 'Yamaha MT-10', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },

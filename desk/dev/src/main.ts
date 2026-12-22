@@ -76,7 +76,7 @@ function start(renderer: THREE.WebGLRenderer) {
     const hall = createHall(state, camera, walk)
     scene.add(hall.corridor)
     const type = colorType(renderer)
-    const studio = lighting(scene, camera, state, IS_MOBILE, hall.uniforms, type)
+    const studio = lighting(scene, camera, state, IS_MOBILE, hall.uniforms, type, walk)
     const home = warehouse(state, renderer, camera, studio.day, IS_MOBILE)
     scene.add(home.building)
 

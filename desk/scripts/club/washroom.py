@@ -130,6 +130,13 @@ def build_washroom(geometry, box, tube, curve):
         arc = [(x,-18.06+.92*sin(i*pi/12),122.33-.92*cos(i*pi/12)) for i in range(13)]
         roll(arc,.182,0xb6b8bf)
         rod((x,-18.01,123.25),(x,-18.42,123.25),.219)
+        if x < 0:
+            # A narrow stream between the palms of the guest at the end tap.
+            rod((x,-18.42,123.25),(x,-21.5,123.42),.047,0x88afba,7)
+            for j in range(7):
+                a = j*2*pi/7
+                rod((x+.08*cos(a),-21.42,123.42+.08*sin(a)),
+                    (x+.27*cos(a),-21.31,123.42+.27*sin(a)),.028,0xbbd8d6,5)
         rod((x+.16,-18.61,121.41),(x+.78,-18.61,121.41),.159)
         slab(x+.81,-18.61,121.59,.18,.23,.82)
         rod((x,-21.58,123.49),(x,-21.44,123.49),.49,0x444849,18)

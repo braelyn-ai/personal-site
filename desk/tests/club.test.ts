@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
 import { Matrix4, Vector3 } from 'three'
+import { gallery } from '../dev/src/club/guests'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
 import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/choreography'
@@ -33,6 +34,34 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     const transform = (i: number) => x*data[i]+y*data[i+1]+z*data[i+2]+data[i+3]
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
+
+test('fixed guests stay planted and lean on the actual rail or pillar', () => {
+    const guests = crowdLayout().filter(person=>'activity' in person)
+    expect(guests.filter(p=>p.role==='gallery')).toHaveLength(9)
+    expect(guests.filter(p=>p.role==='pillar')).toHaveLength(4)
+    expect(guests.filter(p=>p.role==='washroom')).toHaveLength(6)
+    const { pose, data } = choreographer(1)
+    for (const p of guests) {
+        if (p.role!=='gallery') expect(walkable(p.x,p.z)).toBeFalse()
+        for (let beat=0;beat<48;beat+=.375) {
+            pose(0,p,beat)
+            for (const [s,tag] of [[-1,'L'],[1,'R']] as const) {
+                const foot = point(data,0,'boot'+tag,s*1.04,.85,0)
+                expect(foot.y).toBeCloseTo(.85,4)
+                if (p.role==='gallery') {
+                    const elbow = point(data,0,'forearm'+tag,s*1.88,8.61,.12)
+                    expect(elbow.z).toBeCloseTo(gallery.setback,4)
+                    expect(elbow.y*p.size-gallery.height-gallery.radius).toBeWithin(.14,.59)
+                    expect(point(data,0,'head',0,12.7,.45).z).toBeGreaterThan(2.04)
+                }
+            }
+            if (p.role==='pillar') {
+                const back = point(data,0,'spine',0,10.8,-1)
+                expect(back.z).toBeWithin(-2.24,-1.69)
+            }
+        }
+    }
+})
 
 test('front rows move harder and keep some quiet dancers between them', () => {
     const floor = crowdLayout().filter(p => p.role==='floor')
@@ -197,6 +226,7 @@ test('the driver holds the wheel and shifter without the dance or walking pose l
         pose(0,visitor,beat,1,0,0,undefined,1,true)
         const left = local('handR',2,6.52,.38)
         const right = local('handL',-2,6.52,.38)
+        expect(wheel.z-local('spine',0,10.4,1.37).z).toBeGreaterThan(.28)
         expect(left.distanceTo(wheel)).toBeWithin(.15,.19)
         expect(left.y).toBeGreaterThan(wheel.y+.08)
         expect(left.x).toBeGreaterThan(wheel.x+.07)
@@ -205,7 +235,7 @@ test('the driver holds the wheel and shifter without the dance or walking pose l
         for(const s of [-1,1]) {
             const ankle = local(s>0?'bootR':'bootL',s*1.04,.85,0)
             expect(ankle.y).toBeWithin(.398,.413)
-            expect(ankle.z).toBeWithin(.29,.32)
+            expect(ankle.z).toBeWithin(.195,.22)
         }
     }
 })
@@ -366,10 +396,11 @@ test('the dance follows the playing record from its first beat', () => {
     expect(beatClock(undefined,3600+secondsPerBeat)).toBe(1)
     const second = { ...record, dataset: { record: 'sphinx' }, currentTime: sphinx.lead+64*sphinx.period }
     expect(beatClock(second as HTMLAudioElement, 0)).toBeCloseTo(64)
-    expect(exposure(51*sphinx.period,false,0,sphinx.period).live).toBe(1)
+    expect(exposure(47*sphinx.period,false,0,sphinx.period).live).toBe(1)
 })
 
 test('the sequence starts and ends on the unmodified room and honours reduced motion', () => {
+    expect(buildup).toBe(28*secondsPerBeat)
     expect(exposure(0,false).amount).toBe(0)
     for (let t=0; t<=buildup; t+=.25) {
         expect(exposure(t,false).portal).toBe(0)
@@ -402,7 +433,7 @@ test('eyelids cover all camera cuts and the visual clock advances across both re
     for (const p of [secondsPerBeat,sphinx.period]) {
         for (const delay of [0,.126,.98*p]) {
             const frame = (t: number) => exposure(t,false,delay,p)
-            for(const beat of [48,56,68,76]) {
+            for(const beat of [44,52,64,72]) {
                 const cut = beat*p+delay
                 expect(frame(cut-.47).lid).toBe(0)
                 expect(frame(cut-.019).lid).toBe(1)

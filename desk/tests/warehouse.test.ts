@@ -194,6 +194,34 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     }
 })
 
+test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
+    const home = mechanisms({ softLights:false } as AppState,
+        { context:{ currentTime:0, state:'suspended' } } as AudioListener)
+    const scene = new Group()
+    const lamps = ['LeftEye_Solid','RightEye_Solid'].map(name => {
+        const lamp = new Mesh(new BoxGeometry())
+        lamp.name = name
+        scene.add(lamp)
+        return lamp
+    })
+    home.mount(scene)
+    const p = at(0,-3)
+    const [pop] = home.nearby(new Vector3(p.x,-14,p.y))
+    const [left,right] = lamps
+    expect(left.parent).toBe(right.parent)
+    const hinge = left.parent!
+    expect(hinge.rotation.x).toBeCloseTo(-.706)
+    pop.run()
+    home.step(.16)
+    expect(hinge.rotation.x).toBeWithin(-.48,-.25)
+    pop.run()
+    home.step(.61)
+    expect(hinge.rotation.x).toBeCloseTo(-.706)
+    pop.run()
+    home.step(.61)
+    expect(hinge.rotation.x).toBe(0)
+})
+
 test('looking around the RX-7 keeps the lens fixed to the seat as the lift travels', () => {
     const state = { softLights: false } as AppState
     const home = mechanisms(state,{ context: { currentTime: 0, state: 'suspended' } } as AudioListener)

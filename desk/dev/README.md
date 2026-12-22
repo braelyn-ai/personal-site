@@ -16,7 +16,7 @@ The scene target uses half floats when supported and falls back to 8-bit colour.
 
 The four moving heads use the position, direction and shutter of each physical lens for both surface light and scattering. Each four-bar phrase changes the geometry of the beams. A 72 × 72 RGBA texture holds one shadow depth per head in each pixel. The browser projects simplified volumes along the same bones that pose the dancers. Test shadows from the stairs and the podium, and check a beam crossing someone’s hands from the floor.
 
-The hidden passage samples the desk on first use. For 32 beats the image goes blue and resolves into larger pixels. Walking and looking slow to 34% of their usual rate. Inside the CRT, the controls steer the tunnel and orbit while the gallery position stays put. The pass reuses the dancer rig to draw the solo and its echoes.
+The hidden passage samples the desk on first use. For 28 beats the image goes blue and resolves into larger pixels. Walking and looking slow to 34% of their usual rate. Inside the CRT, the controls steer the tunnel and orbit while the gallery position stays put. The pass reuses the dancer rig to draw the solo and its echoes.
 
 The visual clock advances through two eight-beat glimpses of the real room, first on the floor and then on the podium. Each has its own walkable starting point. The eyelids mask the cut after bloom. Only render the room when it contributes to the frame, and clear the light trails between shots. Check the view, music filter and terminal after a full run and after skipping from either floor.
 
