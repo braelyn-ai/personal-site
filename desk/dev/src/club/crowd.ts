@@ -144,11 +144,17 @@ export async function fillFloor(
     let lastPose = -1
     const posed = new Set<number>()
 
-    function footPosition(actor: number, foot: number, body: THREE.Matrix4) {
+    // Sample the same bone matrices the vertex shader uses, so contact
+    // shadows follow a moving boot or hand without a second skinning pass.
+    function jointPoint(out: THREE.Vector3, actor: number, bone: number, body: THREE.Matrix4, x: number, y: number, z: number) {
         const bones = palette.data
-        const start = (actor*joints.length+soles[foot])*12
-        const point = (k: number) => bones[k]*(foot ? 1.04 : -1.04)+bones[k+1]*.85+bones[k+2]*.49+bones[k+3]
-        return boot.set(point(start),point(start+4),point(start+8)).applyMatrix4(body)
+        const start = (actor*joints.length+bone)*12
+        const point = (k: number) => bones[k]*x+bones[k+1]*y+bones[k+2]*z+bones[k+3]
+        return out.set(point(start),point(start+4),point(start+8)).applyMatrix4(body)
+    }
+
+    function footPosition(actor: number, foot: number, body: THREE.Matrix4) {
+        return jointPoint(boot,actor,soles[foot],body,foot ? 1.04 : -1.04,.85,.49)
     }
 
     function firstPerson(beat: number) {
@@ -297,6 +303,8 @@ export async function fillFloor(
             mesh.setColorAt(mesh.count,tint.setRGB(i,dancer.tint,dancer.energy))
             mesh.setMatrixAt(mesh.count++,matrix)
             if (role === 'dj') {
+                jointPoint(uniforms.palms.value[0],i,8,matrix,-1.79,5.73,.46)
+                jointPoint(uniforms.palms.value[1],i,14,matrix,1.79,5.73,.46)
                 headphones.setColorAt(0,tint)
                 headphones.setMatrixAt(headphones.count++,matrix)
             } else if (role === 'corner') {

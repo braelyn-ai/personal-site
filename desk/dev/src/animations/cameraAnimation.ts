@@ -14,7 +14,9 @@ const station = (eye: THREE.Vector3, center: THREE.Vector3, width: number, heigh
 // above the page establishes its up direction without a roll discontinuity.
 export const screen = station(new V(-3.76, 2.76, 1.48), new V(-4.39, 2.59, -.43), 2.32, 1.85)
 const notebook = station(new V(2.89, 2.63, 1.97), new V(2.98, .23, 1.64), 1.97, 2.69)
-const booth = station(new V(0, -4.5, 94.2), new V(0, -15.7, 100.3), 24, 13.4)
+const booth = station(new V(0, -4.5, 94.2), new V(0, -15.26, 101.17), 24.7, 15.26)
+// Look along the length of the two decks on a tall screen.
+const endOfBooth = station(new V(15, -.6, 96.3), new V(-.22, -15.08, 100.38), 11.84, 26.4)
 const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)
 const ipod = station(new V(1.5, 1.2, 1.63), new V(1.5, .08, 1.55), .61, 1.04)
 const bike = station(new V(-6, 2.12, 1.5), new V(-5.4, 1.68, .6), 1.38, 1.15)
@@ -85,7 +87,8 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         target = state.vehicle.center
         fov = camera.aspect < 1 ? 102 : 85
     } else {
-        const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
+        const focus = state.isFocusingOnBooth ? (camera.aspect<.93 ? endOfBooth : booth) :
+            state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
             state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet ?? state.vehicle
         if (focus) {

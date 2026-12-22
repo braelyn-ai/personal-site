@@ -13,13 +13,13 @@ import { clubRig, stillBeat } from './rig'
 import { crowdShadows } from './shadows'
 import beams from './beams.glsl?raw'
 import { dust } from './dust'
-import { deckLabels } from './decks'
+import { mixerPrint } from './decks'
 import { addPosters } from './posters'
 import { flyposting, signature } from './flyposting'
 import { sightlines } from './sightlines'
 import { passage } from '../home/plan'
 
-const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn']
+const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn', 'Console']
 const street = ['Facade','Street','Apartment','Tower','Beacon','Tarmac','Sky']
 const washroom = ['Enamel','Inox','Partition','Bottle','Fixture']
 
@@ -52,9 +52,10 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const shadows = crowdShadows(rig.heads)
     let last = 0
     let crowd: (() => void) | undefined
-    const labels = deckLabels(room, state)
     const uniforms = {
         grain: { value: noise() },
+        panel: { value: mixerPrint() },
+        palms: { value: [new THREE.Vector3(),new THREE.Vector3()] },
         signature: { value: signature() },
         blockers: { value: shadows.texture },
         sunlight: { value: null as THREE.DepthTexture | null },
@@ -159,7 +160,6 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
             const visible = x > -49.1 && frustum.intersectsBox(bounds) && throughDoors.visible(bounds)
             for (const mesh of objects) mesh.visible = visible
         }
-        labels()
         const fixed = motion.matches
         uniforms.time.value = fixed ? 0 : time % 3600
         const spectrum = state.analyser?.getFrequencyData()
@@ -169,13 +169,14 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         const elapsed = last && time > last ? Math.min(.13, time - last) : 0
         last = time
         rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? stillBeat : state.beat)
+        for (const palm of uniforms.palms.value) palm.set(0,0,0)
         crowd?.()
         if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
         else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)
         else uniforms.cue.value.set(.42, .036, .01)
         if (!state.pixelationAnimationStartTime && state.musicFilter) {
             const distance = state.technoMusic?.position.distanceTo(camera.position) ?? 100
-            const cutoff = state.filterEngaged ? 540 : 2500 + 11100 * (1 - THREE.MathUtils.smoothstep(distance, 8, 92))
+            const cutoff = 2500 + 11100 * (1 - THREE.MathUtils.smoothstep(distance, 8, 92))
             const cutoffHz = state.musicFilter.frequency
             cutoffHz.value += (cutoff - cutoffHz.value) * .18
         }

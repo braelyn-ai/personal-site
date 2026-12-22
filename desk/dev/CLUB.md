@@ -25,18 +25,21 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 ## Explore
 
 - Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and shortens the hidden sequence to a gentle dissolve.
-- Drag or swipe in the direction you want to look. Use WASD to walk, left and right arrows to turn, and up and down arrows to walk forward and back. On touchscreens, move with the left stick while looking with the other thumb.
-- Approaching the chair seats you facing the desk. Look up to 80° either way. Tap **stand** in place of the left stick or press Space to get up.
+- Approaching the chair seats you facing the desk. You can turn up to 80° either way. Use the purple cursor to click objects and drag to turn. Press Space to stand.
+- On foot, move the mouse to look. Aim the dot and press E or click when **e - interact** appears. Escape releases the mouse. Click to resume. Use WASD to walk, left and right arrows to turn, and up and down arrows to move forward and back.
+- On touchscreens, tap **stand** in place of the left stick. Move with that stick while looking with the other thumb. Tap objects to interact.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
-- Look down anywhere to see your outfit, boots, tattoos and jewellery. Stop in the centre aisle within roughly thirteen feet of the DJ or on the rear platform to dance. Tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
+- Look down anywhere to see your outfit, boots, tattoo and jewellery. Stop anywhere on the dance floor or on the rear platform to dance. In the front centre or on the platform, tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
 - To hear the direct stereo feed, stand in the centre about five feet from the DJ or on the rear platform. The sound opens back into the room when you step away.
 - Watch people leaning on the balcony rails and pillars. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway or tap it to cross both sliding doors. Walk back through **Club** to return. You can interrupt either route with a swipe or a movement key.
-- Tap the RX-7 body to open or close both headlights. Tap its windshield or an open side window to sit behind the wheel, then drag to look around. Tap again to get out. Tap either post to raise or lower the two-post lift. Get close to the Yamaha and KTM and tap either helmet. Drag to turn it and tap again to step back. Walk under the raised shutter to reach the kitchen. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows.
-- Follow the drum and bass to the record player. Tap the platter to pause or continue “Daybreak”. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser.
-- Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ controls.
+- Tap the RX-7 body to open or close both headlights. Tap its windshield or an open side window to sit behind the wheel, then drag to look around. Tap again to get out. Tap either post to raise or lower the lift. Inspect the Yamaha and KTM by tapping each bike or helmet. Drag to turn and tap again to step back.
+- Walk under the raised shutter to reach the kitchen. Tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the iron chandelier, makeup vanity and bathroom.
+- Follow the drum and bass to the record player. Tap the platter to pause or continue [“Spiralled” by Mohican Sun](https://integralrecords.bandcamp.com/track/spiralled). “Daybreak” is the fallback record. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser.
+- Approach the couch and Ellie looks up from her MacBook. Select her or the laptop to open [ellie.wtf](https://ellie.wtf).
+- Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ booth.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
-- Tap the booth to lean over the decks. The left record switches the low-pass filter. The right record, mixer or desk oscilloscope selects the next light show for 30 seconds. Look for gig flyers on the stair landings and shutters.
+- Tap the booth to lean over the Xone:96 and watch the DJ mix. Tap again to leave. The oscilloscope on the desk selects the next light show for 30 seconds. The Berlin prints on the gallery and the shutter say **WHY THIS**. Both open [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html).
 - The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Light trails and haze follow the tunnel and figure, with a fresh exposure at each cut. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
@@ -46,7 +49,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 | File | Responsibility |
 | --- | --- |
-| `scripts/club/hall.py` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
+| `scripts/club/hall.py`, `console.py`, `dev/src/club/decks.ts` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
 | `scripts/club/alley.py`, `washroom.py` | Service streets, fire escapes, stalls, plumbing and stainless steel fixtures |
 | `scripts/club/crowd.py`, `hands.py`, `outfit.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones, keys, first-person arms, jewellery, harness and boots |
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
@@ -58,10 +61,12 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
 | `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
-| `dev/src/home/plan.ts`, `mechanisms.ts` | Sliding doors, upstairs and downstairs paths, turntable, lift, pop-up headlights and bedroom lock |
+| `dev/src/home/plan.ts`, `mechanisms.ts`, `mirror.ts` | Routes, sliding doors, record player, lift, headlights, vehicle views, fridge, bedroom lock and vanity reflection |
+| `dev/src/home/ellie.ts`, `ellieArt.ts` | Gaze, typing, tattoo sleeves and the MacBook |
 | `dev/src/home/record.ts`, `sleeve.ts` | Stereo vinyl, player controls and local file playback |
 | `dev/src/animations/cameraAnimation.ts` | Door crossing, camera framing and inspection angles |
-| `dev/src/club/controls.ts`, `dev/src/interaction.ts` | Touch input, object picking and CRT distortion correction |
+| `dev/src/club/controls.ts`, `mouseLook.ts`, `dev/src/interaction.ts` | Touch controls, mouse capture, centre-dot targeting and CRT distortion correction |
+| `dev/src/club/posters.ts` | Flyer captions, links, photographs and placement |
 | `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
 | `dev/src/meshes/Terminal.ts`, `dev/src/terminalSession.ts` | Canvas layers on the glass, keyboard, viewport fit and WebSocket PTY |
 | `dev/src/sound.ts`, `dev/src/club/records.ts`, `rhythm.ts`, `acoustics.ts` | Full-track playback, tempo, delay, room acoustics, direct feeds at the front and rear and bass behind the stage |
@@ -86,7 +91,7 @@ The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted sub
 
 The dancers change moves after three to six bars, each on their own schedule. Wrist and foot targets blend over two beats before the inverse kinematics solve. The kick comes from the current record’s playback position. The tag on the stair pier and the washroom tiles shares a hand-traced alpha mask in `flyposting.ts`.
 
-The workshop model stores surface identifiers and ambient visibility in its UV channels. Printed meshes instead use coordinates on a 2048 × 2048 sheet. Keep `placard` rectangles aligned with `graphics.ts`. The Blender export also bakes the floor map in `footprint.png`. The browser updates the directional shadow when the lift or headlights move.
+The workshop model stores surface identifiers and ambient visibility in its UV channels. Keep the 64 slots in `mesh.py` aligned with `daylight.frag`. Printed meshes use one of two 2048 × 2048 sheets. Match `placard` rectangles to `graphics.ts` for prints and `details.ts` for decals. The Blender export also bakes the floor map in `footprint.png`. The browser updates the directional shadow when the lift or headlights move.
 
 The bundled “Daybreak” track uses synthesized drums, keys, bass and surface noise. To regenerate it, install NumPy, SciPy, SoundFile and pyloudnorm in a Python environment, then run
 
@@ -105,7 +110,7 @@ bun run build
 bun run preview
 ```
 
-For the touch regression test, install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser. The test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
+Install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser or `--desktop` to check standing, mouse look, E and the seated cursor. The touch test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
 
 Vite builds the homepage and admin first, then bundles the preview into `dist/dev/`. The preview uses absolute asset paths under `/dev/` so both `/dev` and `/dev/` work on nginx. The Docker context omits original media. Set the bucket URL for production. The preview defaults to the public bucket inside Docker. For an independent static deployment from an LFS pointer checkout, set the bucket and blog URLs explicitly when building. The Vite preview proxy only runs locally.
 

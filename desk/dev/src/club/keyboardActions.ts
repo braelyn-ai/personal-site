@@ -1,7 +1,6 @@
 import type { Object3D } from 'three'
 import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
-import { cycleShow } from '../animations/raveLights'
 import { inspecting, type Walk } from './walk'
 import { passageTarget } from './path'
 import type { Warehouse } from '../home/room'
@@ -30,14 +29,13 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
     }
     let previous = ''
     let posts = paper.blogPosts
-    let updateDecks: (() => void) | undefined
     return () => {
         const nearby = walk.inPassage ? actions.home.nearby() : []
         const doorway = passageTarget(walk.eye,walk.direction)
         const mode = state.pixelationAnimationStartTime || !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
-            state.isFocusingOnBooth ? 'decks' : inspecting(state) ? 'off' :
+            inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
             doorway ? doorway :
             walk.inPassage ? (nearby.length ? nearby[0].label+' / '+nearby.length : 'off') :
@@ -45,13 +43,9 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
             walk.onFloor && walk.position.y >= 58 && Math.abs(walk.position.x) < 20 && walk.direction.z > .5 ? 'floor' : 'off'
-        if (mode === previous && (mode !== 'posts' || posts === paper.blogPosts)) {
-            updateDecks?.()
-            return
-        }
+        if (mode === previous && (mode !== 'posts' || posts === paper.blogPosts)) return
         posts = paper.blogPosts
         previous = mode
-        updateDecks = undefined
         group.replaceChildren()
         group.hidden = mode === 'off'
         if (mode === 'warehouse' || mode === 'club') {
@@ -83,22 +77,6 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
             if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true })
-        } else if (mode === 'decks') {
-            const filter = add('toggle filter', () => { state.filterEngaged = !state.filterEngaged })
-            const lights = add('next light show', () => cycleShow(state))
-            let lastFilter: boolean | undefined, lastShow: string | undefined
-            // Reflect both physical and keyboard changes without discarding focus.
-            updateDecks = () => {
-                if (state.filterEngaged !== lastFilter) {
-                    lastFilter = state.filterEngaged
-                    filter.setAttribute('aria-pressed', String(lastFilter))
-                }
-                if (state.currentLightShow !== lastShow) {
-                    lastShow = state.currentLightShow
-                    lights.textContent = 'next light show · currently ' + lastShow.slice(-1)
-                }
-            }
-            updateDecks()
         }
     }
 }

@@ -307,17 +307,15 @@ async function touch(browser) {
     await decks.getByText('DJ booth').waitFor({ state: 'attached' })
     await tap(195, 522)
     await controls.waitFor({ state: 'detached' })
-    await decks.locator('[aria-pressed=false]').waitFor({ state: 'attached' })
+    await decks.getByText('DJ booth').waitFor({ state: 'detached' })
+    assert.equal(await decks.getByText(/toggle filter|next light show/).count(), 0)
+    // Tapping either record exits the close-up without changing the mix.
     await tap(86, 421)
-    await decks.locator('[aria-pressed=true]').waitFor({ state: 'attached' })
-    // The automatic cue changes every 64 beats. Slow software rendering
-    // can put the visitor in either starting cue by the time they arrive.
-    const show = decks.getByText(/next light show · currently/)
-    const before = await show.textContent()
+    await controls.waitFor({ state: 'attached' })
+    await tap(195, 522)
+    await controls.waitFor({ state: 'detached' })
     await tap(304, 421)
-    await page.waitForFunction(value => document.querySelector('.keyboard-actions button:last-child')?.textContent !== value, before)
-    assert.match(await show.textContent(), /currently [123]$/)
-    await leave()
+    await controls.waitFor({ state: 'attached' })
     // Turn back from the decks and step onto the physical podium.
     await drag(227, 27)
     await drag(227, 27)

@@ -514,7 +514,7 @@ for sign in (-1,1):
     box(sign*12, -16.3, 100, 2.8, 1.4, 3.1, black)
     box(sign*12, -15.53, 99.9, 2.5, .22, 2.2, 0xff6633, 'Ruby')
 
-# Twin turntables, battle mixer, patch bay, amplifier racks and VU meters.
+# Two direct-drive turntables, DJ mixer, patch bay and amplifier racks.
 zone = 'Booth'
 box(0, -20.22, 100.55, 23.8, 7.25, 6.4, steel)
 box(0, -16.58, 100.5, 24.36, .34, 6.87, zinc)
@@ -527,71 +527,60 @@ for x in (-9, -4.5, 0, 4.5, 9):
             tube((x+dx, y, 97.17), (x+dx, y, 96.91), .18, zinc, 8)
         box(x-.38, y, 97.13, .97, .16, .12, 0xadff94, 'Signal')
 for sign in (-1, 1):
-    x = sign*6.6
-    box(x, -15.97, 100.2, 6.83, .91, 5.86, black)
-    for r, y, paint in ((2.6, -15.53, steel), (2.52, -15.28, zinc), (2.43, -15.15, black),
-                        (2.2, -15.11, 0x171820), (.88, -15.085, oxide), (.12, -15.04, zinc)):
-        tube((x, y, 100), (x, y+.1, 100), r, paint, 40)
-    tube((x+2.67, -15.6, 102.28), (x+2.67, -14.96, 102.28), .41, zinc)
-    curve([(x+2.67, -14.9, 102.28), (x+2.52, -14.59, 100.34),
-           (x+1.74, -14.89, 99)], .092, zinc)
-    box(x-2.85, -15.41, 97.96, .41, .26, .41, 0x97ff86, 'Signal')
-box(0, -15.83, 100.3, 5.86, 1.11, 5.89, black)
-for i in range(9):
-    x = (i-4)*.59
-    for j in range(5):
-        tube((x, -15.29, 98+j*.58), (x, -14.84, 98+j*.58), .18,
-             zinc if j in (0, 3) else oxide if j == 2 else steel)
-    box(x, -15.27, 101.94, .08, .03, 1.7, zinc)
-    box(x, -15.13, 101.94+rng(-.79, .79), .42, .25, .31, steel)
-    box(x, -15.17, 100.84, .36, .12, .17, 0xff5b23, 'Ruby')
-for x in (-10, 10):
-    curve([(x, -16.43, 102), (x, -13.1, 102), (x*.8, -12.56, 101)], .09, zinc)
-    tube((x*.8, -12.56, 101), (x*.8, -13.2, 101), .43, black, 12, end_radius=.85)
-    tube((x*.8, -13.19, 101), (x*.8, -13.31, 101), .75, 0xffe4bd, 12, 'Amber')
+    x = sign*6.28
+    box(x,-16.03,100.3,6.99,.74,5.51,black)
+    box(x,-15.58,100.3,6.99,.19,5.51,0x646772)
+    for r, y, h, paint in ((2.54,-15.49,.12,black), (2.49,-15.37,.19,zinc),
+                           (2.396,-15.18,.06,black), (2.35,-15.12,.06,0x141519),
+                           (.78,-15.06,.02,0xc5653c), (.063,-15.04,.104,zinc)):
+        tube((x-.49,y,100.3),(x-.49,y+h,100.3),r,paint,56 if r>1 else 28)
+    tube((x+2.47,-15.5,98.61),(x+2.47,-15.05,98.61),.608,black,20)
+    tube((x+2.47,-15.05,98.61),(x+2.47,-14.92,98.61),.50,zinc,20)
 
-# Mixer legends, witness marks and a pair of well-used road cases. These
-# live in one small batch so very thin parts do not limit the cabinet bevel.
+    curve([(sign*10,-16.43,102),(sign*10,-13.1,102),(sign*8,-12.56,101)],.09,zinc)
+    tube((sign*8,-12.56,101),(sign*8,-13.2,101),.43,black,12,end_radius=.85)
+    tube((sign*8,-13.19,101),(sign*8,-13.31,101),.75,0xffe4bd,12,'Amber')
+
+# Keep the thin panels out of the cabinet bevel.
+sys.path.insert(0, str(Path(__file__).parent))
+from console import console
+zone = 'Booth Xone96'
+console(box,tube,geometry)
 zone = 'Booth details'
 ivory = 0xD5D1B6
-for sign in (-1, 1):
-    x = sign*6.6
-    # Riveted case returns and rear cable connectors.
-    for side in (-1, 1):
-        box(x+side*3.37, -15.48, 100.2, .09, .09, 5.86, zinc)
-        for z in (97.5, 102.94):
-            tube((x+side*3.16, -15.55, z), (x+side*3.16, -15.48, z), .08, zinc, 8)
-    box(x, -15.48, 103.09, 6.84, .09, .09, zinc)
-    for i, color in enumerate((oxide, ivory, black)):
-        a = x-1+i*.36
-        tube((a, -15.72, 103.11), (a, -15.72, 103.53), .115, color, 8)
-        wire((a, -15.72, 103.53), (a*.43, -15.74, 103.5), 1.45+i*.36, .053)
-    # Pitch slider, strobe illuminator, speed selector, tonearm and cartridge.
-    box(x-2.85, -15.49, 100.57, .41, .07, 3.48, steel)
-    box(x-2.85, -15.44, 100.57, .065, .04, 3.35, black)
-    box(x-2.85, -15.33, 100.73, .49, .19, .23, zinc)
-    for i in range(-8, 9):
-        box(x-3.1, -15.44, 100.57+i*.198, .18 if i%4 == 0 else .086, .022, .026, ivory)
-    for i in (-1, 1):
-        tube((x+2.86+i*.17, -15.53, 97.9), (x+2.86+i*.17, -15.39, 97.9), .135, zinc, 10)
-    tube((x+2.86, -15.53, 98.42), (x+2.86, -15.12, 98.42), .21, black)
-    tube((x+2.86, -15.12, 98.42), (x+2.86, -15.08, 98.42), .14, 0xFF702E, 10, 'Ruby')
-    tube((x+2.67, -14.91, 102.28), (x+2.68, -14.94, 102.85), .22, black, 10)
-    box(x+1.74, -14.91, 99.03, .29, .16, .43, black)
-    box(x+1.74, -14.94, 98.82, .18, .1, .14, safety)
-    # Level meters at either edge of the mixer.
-    for i in range(19):
-        col = 0x72F866 if i < 13 else 0xFFBA30 if i < 16 else 0xFF2911
-        box(sign*2.744, -15.25, 98+i*.25, .143, .075, .14, col, 'Signal')
-for i in range(9):
-    x = (i-4)*.59
-    for j in range(5):
-        z = 98+j*.58
-        turn = sin(i*19+j*.73)*1.25
-        tube((x, -14.83, z), (x+.155*sin(turn), -14.83, z+.155*cos(turn)), .026, ivory, 5)
-    for j in range(11):
-        box(x-.17, -15.25, 101.11+j*.166, .16 if j%5 == 0 else .08, .02, .025, ivory)
-    box(x, -15.25, 97.64, .29, .04, .065, safety if i in (0, 8) else zinc)
+for sign in (-1,1):
+    x = sign*6.28
+    # Signal and earth leads run out of the back of the cases.
+    for i,color in enumerate((oxide,ivory,black)):
+        a = x+sign*(-1+i*.36)
+        end = sign*(.48+i*.34)
+        for k in (a,end):
+            tube((k,-15.72,97.61),(k,-15.72,97.08),.1,color,8)
+        wire((a,-15.72,97.08),(end,-15.72,97.08),.59+i*.146,.047)
+    # S tonearm with a counterweight, cartridge and a needle on the groove.
+    tube((x+2.47,-14.92,98.61),(x+2.47,-14.56,98.61),.247,black,12)
+    tube((x+2.68,-14.64,97.94),(x+2.544,-14.64,98.28),.211,steel,12)
+    curve([(x+2.67,-14.64,98.06),(x+2.47,-14.64,98.61),(x+1.65,-14.7,100.32),
+           (x+1.62,-14.73,100.63),(x+1.76,-14.77,101.03),(x+1.65,-14.8,101.44),
+           (x+1.26,-14.85,101.83)],.067,0xB2B4BE,8)
+    box(x+1.184,-14.88,101.78,.40,.147,.207,black)
+    tube((x+1.19,-14.94,101.78),(x+1.13,-15.064,101.78),.044,safety,7)
+    # Right-hand pitch slider, start/stop, 33/45 and illuminated strobe.
+    box(x+2.89,-15.47,101.20,.53,.06,2.77,black)
+    box(x+2.89,-15.42,101.20,.087,.045,2.63,zinc)
+    box(x+2.89,-15.32,101.2+.22*sign,.56,.165,.22,zinc)
+    for i in range(-8,9):
+        box(x+2.49,-15.464,101.20+i*.153,.17 if i%4==0 else .09,.04,.027,ivory)
+    box(x+2.89,-15.42,102.74,.26,.115,.15,0x97ff86,'Signal')
+    for i in (-1,1):
+        box(x-2.23+i*.184,-15.415,102.76,.32,.14,.212,zinc)
+    box(x-2.97,-15.42,102.5,.67,.15,.57,zinc)
+    box(x-2.97,-15.328,102.48,.21,.045,.045,0xff7339,'Ruby')
+    tube((x-3.02,-15.5,101.93),(x-3.02,-15.29,101.93),.231,black,14)
+    tube((x-3.02,-15.29,101.93),(x-3.02,-15.18,101.93),.2,0xff4621,14,'Ruby')
+    tube((x-3.02,-15.18,101.93),(x-3.02,-15.1,101.93),.213,black,14)
+    for i in (0,1):
+        tube((x+2.74+i*.39,-15.51,99.37),(x+2.74+i*.39,-15.43,99.37),.095,zinc,8)
 
 # Valves and couplings on the steam risers. Flaked paint on the cast hand wheels.
 for sign in (-1, 1):
@@ -604,7 +593,6 @@ for sign in (-1, 1):
             tube((sign*44.18, y, 15.96), rim[i], .074, oxide, 6)
 
 # Daylight openings look into two different service streets.
-sys.path.insert(0, str(Path(__file__).parent))
 # Sliding acoustic doors close in sequence. The corridor and leaves are
 # independent meshes so you can still look back from either entrance.
 zone = 'Passage'

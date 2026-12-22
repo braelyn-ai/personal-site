@@ -66,7 +66,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     echo.connect(sound.gain)
     state.afterimageMix = amount => {
         const now = listener.context.currentTime
-        const dry = state.filterEngaged ? 540 : 2500
+        const dry = 2500
         filter.frequency.value = dry * Math.pow(380/dry,amount)
         reverbGain.gain.setTargetAtTime(.3+.59*amount,now,.095)
         echo.gain.setTargetAtTime(.135*amount,now,.083)

@@ -361,9 +361,14 @@ test('the pose atlas keeps knees joined, one boot down and the DJ above the deck
                 foot = Math.min(ankle.y,foot)
                 if (person.role==='dj') {
                     const wrist = point(data,i,'hand'+tag,s*2,6.52,.38)
-                    const fingers = point(data,i,'hand'+tag,s*1.82,5.29,.55)
-                    expect(wrist.y*1.025-23.66).toBeGreaterThan(-14.67)
-                    expect(fingers.y*1.025-23.66).toBeGreaterThan(-15.27)
+                    // Lowest fingertips in the DJ's curved hand, relative
+                    // to the Xone faceplate and its raised controls.
+                    const tips = [[1.82,5.29,.55],[1.362,5.174,.635],[1.52,5.201,.904]]
+                    expect(wrist.y*person.size-23.66).toBeGreaterThan(-14.67)
+                    for (const [x,y,z] of tips) {
+                        const finger = point(data,i,'hand'+tag,s*x,y,z)
+                        expect(finger.y*person.size-23.66).toBeGreaterThan(-15.08)
+                    }
                 }
             }
             expect(foot).toBeCloseTo(.85,4)

@@ -105,7 +105,8 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
     const screen = scope.nodes.find(n => n.name === 'Cube012_Material102_0')
     expect(scope.meshes[screen.mesh].primitives[0].attributes.TEXCOORD_0).toBeDefined()
     const hall = await glb('hall')
-    expect(hall.nodes.some(n => n.name.startsWith('Booth'))).toBeTrue()
+    expect(hall.nodes.some(n => n.name === 'Booth Xone96 Console')).toBeTrue()
+    expect(hall.nodes.some(n => n.name === 'Booth Xone96 Signal')).toBeTrue()
     expect(hall.nodes.some(n => n.name.startsWith('Podium'))).toBeTrue()
     expect(hall.nodes.filter(n => n.name.endsWith(' Lens')).map(n => n.name).sort()).toEqual(
         ['Head0 Lens','Head1 Lens','Head2 Lens','Head3 Lens'])
@@ -122,7 +123,7 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
         expect(parts).toContain('Washroom '+fixture)
     }
     expect(hall.materials.map(m => m.name).sort()).toEqual(
-        ['Amber', 'Apartment', 'Beacon', 'Bottle', 'Enamel', 'Facade', 'Fixture', 'Floor', 'Horn',
+        ['Amber', 'Apartment', 'Beacon', 'Bottle', 'Console', 'Enamel', 'Facade', 'Fixture', 'Floor', 'Horn',
             'Inox', 'Iron', 'Lens', 'Partition', 'Ruby', 'Signal', 'Sky', 'Stone', 'Street', 'Tarmac', 'Tower', 'Window'])
     for (const mesh of hall.meshes) expect(mesh.primitives[0].attributes.COLOR_0).toBeDefined()
 })

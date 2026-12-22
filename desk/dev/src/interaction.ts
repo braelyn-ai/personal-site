@@ -145,8 +145,7 @@ export function setupInteractions(
     }
 
     function clubObject() {
-        if (!state.clubReady || state.isEmergencyStopped || walk.position.y > 95 ||
-            (inspecting(state) && !state.isFocusingOnBooth)) return
+        if (!state.clubReady || state.isEmergencyStopped || walk.position.y > 95 || inspecting(state)) return
         const hit = raycaster.intersectObjects(state.clubLinks, false)[0]
         if (hit?.object.userData.stairs) {
             // Only the real flight and its banister. Steam pipes and the
@@ -230,17 +229,7 @@ export function setupInteractions(
             else walk.raiseHands()
             return
         }
-        const link = clubObject()
-        if (link) {
-            if (link.point.y < -16.9 || Math.abs(link.point.x) > 10.4) {
-                close()
-            } else if (link.point.x > 3) {
-                state.filterEngaged = !state.filterEngaged
-            } else {
-                cycleShow(state)
-            }
-            return
-        }
+        if (state.isFocusingOnBooth) return close()
 
         const hit = hitDesk()
         if (hit === 'button' && state.isFocusingOnButton) {

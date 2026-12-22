@@ -6,7 +6,6 @@ import type { bikeView, cabinView } from './home/mechanisms'
 
 export interface AppState extends DeskState {
     isFocusingOnBooth: boolean
-    filterEngaged: boolean
     softLights: boolean
     showOverrideUntil: number
     clubReady: boolean

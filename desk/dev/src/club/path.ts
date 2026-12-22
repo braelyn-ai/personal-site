@@ -53,7 +53,7 @@ export function podiumHeight(x: number, z: number) {
     return MathUtils.clamp(5 - edge / 1.15, 0, 5)
 }
 
-// The DJ stands at z=104.25. Keep the unfiltered feed in the sweet spot.
+// The DJ stands at z=105.7. Keep the unfiltered feed in the sweet spot.
 export function frontMix(x: number, z: number) {
     const distance = Math.hypot(x*1.28,z-90)
     return 1-MathUtils.smoothstep(distance,5.25,8.5)

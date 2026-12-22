@@ -60,7 +60,7 @@ export function crowdLayout(): Dancer[] {
     for (const person of guests) people.push({...person})
     people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
     people.push({ x:-37.2, z:160.6, yaw:-2.61, size:1.045, breadth:1, style:0, phase:7, tint:.54, energy:.18, outfit:2, role:'corner' })
-    people.push({ x: 0, z: 104.25, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
+    people.push({ x: 0, z: 105.7, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
     people.push({ x: 0, z: 0, yaw: 0, size: 1, breadth: 1, style: 2, phase: 2, tint: .7, energy: 1, outfit: 1, role: 'visitor' })
     return people
 }
@@ -430,9 +430,9 @@ export function choreographer(count: number) {
                 const listen = side ? smoothstep(sin(long*.36), .12, .64) : 0
                 const eq = smoothstep(sin(long*.48+s*1.7),-.54,.55)
                 const travel = 4*listen*(1-listen)
-                const channel = .59*(2+smoothstep(sin(long*.63+s),-.61,.78))
+                const channel = MathUtils.lerp(side ? .57 : 1.12,1.08,eq)
                 start.copy(shoulder).applyMatrix4(matrices[1])
-                goal.set(s*(channel+.19),9.63+.14*eq+.03*sin(step),1.96+.22*sin(long)+1.28*eq)
+                goal.set(s*(channel+.19),10.02+.14*eq+.024*sin(step),3.22+.12*sin(long)+1.22*eq)
                 dest.set(1.43,11.93,.19).applyMatrix4(matrices[2])
                 goal.lerp(dest,listen)
                 goal.x += .87*travel
