@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { AppState } from '../types'
 import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, routeToFloor, routeToPodium,
-    routeThroughPassage, seatedPitch, stepDistance, type PassageSide } from './path'
+    seatedPitch, stepDistance } from './path'
 
 export function inspecting(s: AppState) {
     return !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
@@ -42,7 +42,7 @@ export class Walk {
         from: number, time: number, duration: number }
     seat = 1
     touring = false
-    private destination: 'floor' | 'podium' | PassageSide = 'floor'
+    private destination: 'floor' | 'podium' = 'floor'
     private path: THREE.Vector2[] = []
     private lookAhead = new THREE.Vector2()
     private reveal = 0
@@ -256,47 +256,6 @@ export class Walk {
         }
     }
 
-    through(side: PassageSide) {
-        if (!this.enabled || this.touring) return
-        this.stop()
-        this.atDesk = false
-        this.reveal = 0
-        this.pan = undefined
-        this.path = routeThroughPassage(this.position.x,this.position.y,side)
-        this.destination = side
-        this.touring = true
-    }
-
-    private cross(dt: number, side: PassageSide) {
-        const entering = side === 'warehouse'
-        // Wait inside the sound lock if the second room is still loading.
-        // Moving or turning by hand cancels the walk, even while waiting.
-        const wait = entering && !this.state.warehouseReady
-        const end = this.path[this.path.length-1]
-        const heading = (entering ? -1 : 1)*Math.PI/2
-        const pitch = entering ? .068 : .02
-        if (this.motion.matches) {
-            if (wait) return
-            this.position.copy(end)
-            this.cut = true
-        } else {
-            this.delta.subVectors(this.path[0], this.position)
-            const distance = this.delta.length()
-            const target = Math.atan2(this.delta.x,-this.delta.y)
-            const aim = heading + shortest(target-heading)*THREE.MathUtils.smoothstep(distance,2,14)
-            const ease = 1-Math.exp(-dt*5)
-            this.yaw += shortest(aim-this.yaw)*ease
-            this.pitch += (pitch-this.pitch)*ease
-            if (wait && this.path.length === 1) return
-            this.position.addScaledVector(this.delta,Math.min(1,dt*16/Math.max(.001,distance)))
-            if (distance <= dt*16) this.path.shift()
-            if (this.path.length) return
-        }
-        this.touring = false
-        this.yaw = heading
-        this.pitch = pitch
-    }
-
     // Both ends of the trip can require a full half-turn. Ease the look
     // direction independently of the speed through the crowd, including
     // when the visitor starts almost on top of the last step.
@@ -376,8 +335,6 @@ export class Walk {
         } else if (this.atDesk) {
             this.position.set(view.x, view.z)
             this.yaw = clamp(this.yaw + turn * dt * 1.9,-chair.arc,chair.arc)
-        } else if (this.touring && (this.destination === 'warehouse' || this.destination === 'club')) {
-            this.cross(dt,this.destination)
         } else if (this.touring && this.pan) {
             const pan = this.pan
             pan.time += dt

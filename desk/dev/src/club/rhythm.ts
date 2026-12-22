@@ -1,6 +1,6 @@
 // The beat clock drives the room. Track lengths come from the media player.
 export const secondsPerBeat = 60 / 128
-export const sphinx = { period: 60 / 142, lead: .102 }
+export const sphinx = { period: 60 / 142, lead: .002 }
 export const periodOf = (record?: HTMLAudioElement) =>
     record?.dataset?.record === 'sphinx' ? sphinx.period : secondsPerBeat
 

@@ -159,7 +159,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
                 }
                 if (!fallbackMusic && (elapsed > 3500 || (elapsed > 1500 && listener.context.state !== 'running'))) {
                     console.warn('[audio] Switching to the browser audio player')
-                    playlist.pause()
+                    playlist.dispose()
                     playlist = records([new Audio(), new Audio()], (active, trim) => {
                         fallbackMusic = active
                         state.track = active
@@ -202,6 +202,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     for (const type of ['click', 'touchend', 'keydown']) {
         window.addEventListener(type, resumeMusic, { capture: true })
     }
+    window.addEventListener('online', resumeMusic)
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) playlist.pause()
         else resumeMusic()

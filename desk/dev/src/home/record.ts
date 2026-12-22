@@ -63,9 +63,17 @@ export function record(listener: AudioListener, camera: Camera) {
         const media = disc = new Audio()
         media.loop = true
         media.preload = 'auto'
+        let lastTime = 0
+        media.addEventListener('timeupdate', () => {
+            if (!media.error && !media.seeking) lastTime = media.currentTime
+        })
         media.onerror = () => {
             if (disc !== media) return
-            buffered = backup = true
+            // If Spiralled was already audible, keep the same record
+            // and position when falling back to decoded playback.
+            groove = media.currentTime || lastTime
+            buffered = true
+            backup = !groove
             unloadDisc()
             void decode()
         }
@@ -82,7 +90,7 @@ export function record(listener: AudioListener, camera: Camera) {
             if (!response.ok) throw new Error('HTTP '+response.status)
             buffer = await ctx.decodeAudioData(await response.arrayBuffer())
         } catch (error) {
-            if (!backup) backup = true
+            if (!backup && !groove) backup = true
             else {
                 retry = performance.now() + 12000
                 console.warn('Vinyl unavailable',error)

@@ -2,31 +2,30 @@ import type { AppState } from '../types'
 import type { Walk } from './walk'
 import { isMobileDevice } from '../mobile'
 
-// The desk and close-ups use the browser cursor. Out on foot the view
-// follows relative motion, including in browsers that deny pointer lock.
+// The desk and object close-ups use the browser cursor. On foot and in
+// the driver's seat the view follows the mouse, even without capture.
 export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
     target: () => (() => void) | undefined, close: () => void) {
-    if (isMobileDevice()) return { walking: () => false, capture() {}, update() {} }
+    if (isMobileDevice()) return { looking: () => false, capture() {}, update() {} }
 
     const dot = document.createElement('div')
     dot.hidden = true
     dot.className = 'reticle'
-    dot.innerHTML = '<span hidden><kbd>e</kbd> - interact</span>'
-    const prompt = dot.querySelector('span')!
     const resume = document.createElement('span')
     resume.className = 'resume-look'
     resume.hidden = true
     resume.textContent = 'click to look around'
     document.body.append(dot,resume)
     const locked = () => document.pointerLockElement === canvas
-    const walking = () => walk.enabled && !walk.atDesk
+    const inCar = () => state.vehicle?.kind === 'cabin'
+    const looking = () => inCar() || (walk.enabled && !walk.atDesk)
     let paused = false
     let pending = false
     let visible = false
     let lastPick = -Infinity
     let panelOpen = false
-    const aiming = () => walking() && !paused
-    const canPick = () => aiming() && !walk.touring && !walk.changingSeat && !state.pixelationAnimationStartTime
+    const aiming = () => looking() && !paused
+    const canPick = () => aiming() && !inCar() && !walk.touring && !walk.changingSeat && !state.pixelationAnimationStartTime
 
     function capture() {
         if (!aiming() || locked() || pending || !canvas.requestPointerLock) return
@@ -44,7 +43,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
         pending = false
         if (locked()) {
             if (!aiming()) release()
-        } else if (walking()) {
+        } else if (looking()) {
             // Esc and switching applications can both relinquish the mouse.
             paused = true
             walk.stop()
@@ -52,7 +51,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
     })
     document.addEventListener('pointerlockerror', () => { pending = false })
     window.addEventListener('blur', () => {
-        if (walking()) paused = true
+        if (looking()) paused = true
         release()
     })
 
@@ -68,13 +67,16 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
         y = e.clientY
         inside = true
         if (!aiming() || (!dx && !dy)) return
-        walk.look(dx,dy,false)
+        if (state.vehicle?.kind === 'cabin') {
+            const gain = 1.8 / Math.max(300,Math.min(innerWidth,innerHeight))
+            state.vehicle.turn(dx*gain,dy*gain)
+        } else walk.look(dx,dy,false)
     })
     canvas.addEventListener('click', e => {
-        if (!walking() || e.button !== 0 || !e.detail) return
+        if (!looking() || e.button !== 0 || !e.detail) return
         if (paused) {
             paused = false
-        } else if (state.pixelationAnimationStartTime) {
+        } else if (inCar() || state.pixelationAnimationStartTime) {
             close()
         } else if (canPick()) {
             const action = target()
@@ -86,7 +88,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
     // Walk processes Space first. Request capture synchronously, while the
     // activation that stood us up is still valid, even on slower machines.
     window.addEventListener('keydown', e => {
-        if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || !walking()) return
+        if (e.isComposing || e.repeat || e.altKey || e.ctrlKey || e.metaKey || !looking()) return
         if (e.code === 'Space' && !paused) capture()
         if (e.code !== 'KeyE' || !canPick() ||
             (e.target instanceof Element && e.target.closest('input, textarea, [contenteditable], .sleeve'))) return
@@ -97,7 +99,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
     })
     window.addEventListener('keydown', e => {
         if (!aiming()) return
-        if (e.key === 'Tab' || (e.key === 'Escape' && !state.pixelationAnimationStartTime)) {
+        if (e.key === 'Tab' || (e.key === 'Escape' && !inCar() && !state.pixelationAnimationStartTime)) {
             paused = true
             release()
             if (e.key === 'Escape') {
@@ -108,12 +110,12 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
     }, true)
 
     function update() {
-        if (!walking()) paused = false
+        if (!looking()) paused = false
         const panel = !!state.vinyl?.panelOpen
         if (panel && !panelOpen) paused = true
         panelOpen = panel
         const active = aiming()
-        const resumeHint = walking() && paused && !panel && !state.pixelationAnimationStartTime
+        const resumeHint = looking() && paused && !panel && !state.pixelationAnimationStartTime
         if (resume.hidden === resumeHint) resume.hidden = !resumeHint
         if (!active) release()
         if (active !== visible) {
@@ -123,7 +125,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
             if (!active) document.body.style.cursor = ''
             lastPick = -Infinity
         }
-        const show = active && !state.pixelationAnimationStartTime
+        const show = active && !inCar() && !state.pixelationAnimationStartTime
         if (dot.hidden === show) dot.hidden = !show
         if (!show) return
         // Moving through the scene changes the hit even with a still mouse.
@@ -132,7 +134,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
         if (now - lastPick < 60) return
         lastPick = now
         const hit = canPick() && !!target()
-        if (prompt.hidden === hit) prompt.hidden = !hit
+        dot.classList.toggle('can-interact',hit)
     }
-    return { walking, capture, update }
+    return { looking, capture, update }
 }

@@ -1,5 +1,14 @@
 import { expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { records } from '../dev/src/club/records'
+
+test('the bundled Sphinx is the complete stereo recording', () => {
+    const mp3 = readFileSync(new URL('../dev/src/club/assets/sphinx.mp3', import.meta.url))
+    // This 44.1 kHz MPEG-1 file carries a frame count and byte count in its Info header.
+    expect(mp3.toString('ascii',36,40)).toBe('Info')
+    expect(mp3.readUInt32BE(48)).toBe(mp3.length)
+    expect(mp3.readUInt32BE(44) * 1152 / 44100).toBeWithin(398,399)
+})
 
 // ended is delivered after the last sample. An ended HTML element
 // rewinds automatically on play(), without needing a new src.
@@ -9,17 +18,30 @@ function fixture(first = 0) {
         let src = ''
         return {
             dataset: {} as DOMStringMap, paused: true, ended: false, currentTime: 0, loads: 0,
-            set src(value: string) { src = value; this.currentTime = 0; this.loads++ },
+            set src(value: string) {
+                src = value
+                this.ended = false
+                this.currentTime = 0
+                this.loads++
+            },
             get src() { return src },
+            onloadedmetadata: null as null | (() => void),
+            ontimeupdate() {},
             onended() {}, onplaying() {}, onerror() {},
             async play() {
+                this.onloadedmetadata?.()
                 if (this.ended) this.currentTime = 0
                 this.ended = this.paused = false
                 starts.push([this.dataset.record!, this.currentTime])
                 this.onplaying()
             },
             pause() { this.paused = true },
-            finish() { this.pause(); this.ended = true; this.onended() },
+            finish(t = this.dataset.record === 'sphinx' ? 398.764 : 525.769) {
+                this.pause()
+                this.currentTime = t
+                this.ended = true
+                this.onended()
+            },
         }
     }
     const a = element(), b = element()
@@ -27,7 +49,7 @@ function fixture(first = 0) {
     return { a,b,playlist,starts }
 }
 
-test('the mix and excerpt finish before each handoff and keep their own decoders', () => {
+test('both full tracks finish before each handoff and keep their own decoders', () => {
     const { a,b,playlist,starts } = fixture()
     expect(a.src.endsWith('/berghain.mp3')).toBeTrue()
     expect(b.src).toBe('')
@@ -40,7 +62,12 @@ test('the mix and excerpt finish before each handoff and keep their own decoders
     }
     a.finish()
     expect(b.src.endsWith('/sphinx.mp3')).toBeTrue()
-    b.currentTime = 54.2
+    for (const t of [54.336,162,216,360,398.5]) {
+        b.currentTime = t
+        playlist.play()
+        expect(playlist.current).toBe(b as unknown as HTMLAudioElement)
+        expect(b.currentTime).toBe(t)
+    }
     a.onerror()
     a.onended()
     expect(starts).toEqual([['club',0],['sphinx',0]])
@@ -48,6 +75,42 @@ test('the mix and excerpt finish before each handoff and keep their own decoders
     expect(starts).toEqual([['club',0],['sphinx',0],['club',0]])
     expect(a.loads).toBe(1)
     expect(b.loads).toBe(1)
+})
+
+test('a stream that ends at the old 54-second cut resumes Sphinx, without skipping', () => {
+    const { a,b,playlist,starts } = fixture(1)
+    playlist.play()
+    b.finish(54.336)
+    expect(starts).toEqual([['sphinx',0],['sphinx',54.336]])
+    expect(a.loads).toBe(0)
+    b.finish()
+    expect(starts.at(-1)).toEqual(['club',0])
+})
+
+test('a media error after playback resumes the same deck even if the decoder resets its clock', () => {
+    for (const side of [0,1]) {
+        const { a,b,playlist,starts } = fixture(side)
+        const deck = side ? b : a
+        playlist.play()
+        deck.currentTime = 70.25
+        deck.ontimeupdate()
+        deck.currentTime = 0
+        deck.onerror()
+        expect(playlist.index).toBe(side)
+        expect(deck.currentTime).toBe(70.25)
+        // A persistent failure cannot cause an automatic retry loop.
+        deck.onerror()
+        expect(starts).toHaveLength(2)
+        playlist.play()
+        expect(starts.at(-1)).toEqual([deck.dataset.record!,70.25])
+        deck.currentTime = 84
+        playlist.pause()
+        deck.onerror()
+        expect(deck.paused).toBeTrue()
+        expect(playlist.index).toBe(side)
+        playlist.play()
+        expect(starts.at(-1)).toEqual([deck.dataset.record!,84])
+    }
 })
 
 test('resuming a tab continues the current song, including when Sphinx opens', () => {

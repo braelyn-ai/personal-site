@@ -1,4 +1,4 @@
-import { MathUtils, Vector2, type Vector3 } from 'three'
+import { MathUtils, Vector2 } from 'three'
 import { occupied } from './guests'
 import { entrance, onGallery, warehouseFloor, warehouseWalk } from '../home/plan'
 
@@ -80,43 +80,6 @@ export function routeToPodium(x: number, z: number) {
     }
     if (z > 42) route.push(new Vector2(0, 43))
     route.push(new Vector2(0, 31))
-    return route
-}
-
-export type PassageSide = 'warehouse' | 'club'
-
-// Only the lit frame and the space between the jambs count as a tap.
-// Check the angle against both the club entrance and the door back.
-export function passageTarget(eye: Vector3, direction: Vector3): PassageSide | undefined {
-    const inward = direction.x < 0
-    const { x, z } = eye
-    if (eye.y > -11 || Math.abs(direction.x) < .1) return
-    if (inward) {
-        if (x > 5 || x < -72 || z < 40 || z > 95) return
-    } else {
-        if (x > -49 || x < -105 || Math.abs(z-79) > (x < -83 ? 15 : 5)) return
-    }
-    const wall = inward ? x > -48 ? -49 : -73 : x < -74 ? -74 : -48
-    const t = (wall-x)/direction.x
-    const y = eye.y + t*direction.y
-    if (y < -27 || y > -8.57 || Math.abs(z+t*direction.z-79) > 5.2) return
-    return inward ? 'warehouse' : 'club'
-}
-
-export function routeThroughPassage(x: number, z: number, side: PassageSide) {
-    const route = []
-    if (side === 'warehouse') {
-        // Clear the supports before lining up with the narrow corridor.
-        if (x > -29.7) route.push(new Vector2(-28,79))
-        else if (x > -36.3) route.push(new Vector2(-38,z))
-        if (x >= -44.8) route.push(new Vector2(-43,79))
-        if (x > -68) route.push(new Vector2(-68,79))
-        route.push(new Vector2(-83,79))
-    } else {
-        if (x < -83) route.push(new Vector2(-83,79))
-        if (x <= -76.32) route.push(new Vector2(-77,79))
-        route.push(new Vector2(-40,79))
-    }
     return route
 }
 

@@ -151,7 +151,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         previous = key
         root.hidden = mode === 'off'
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
-        rotateHint.hidden = mode !== 'model'
+        rotateHint.hidden = mode !== 'model' || (!mobile && state.vehicle?.kind === 'cabin')
         rotateHint.textContent = state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' : 'drag to turn'
         controls.hidden = focus || mode === 'trip'
         stand.hidden = mode !== 'desk' || !state.clubReady

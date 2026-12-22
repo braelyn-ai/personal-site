@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
-import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
+import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
@@ -55,30 +55,15 @@ test('the sound lock isolates the two scenes and blends the records at the thres
     }
 })
 
-test('tapping either doorway follows a route clear of the columns, planter and car', () => {
-    let count = 0
-    for (let x=-105;x<=5;x+=.5) {
-        for (let z=39;z<=95;z+=.5) {
-            if (!walkable(x,z)) continue
-            const eye = new Vector3(x,eyeHeight(x,z),z)
-            const wall = x < -74 ? -74 : x < -49 ? -73 : -49
-            const dir = new Vector3(wall,-16,79).sub(eye).normalize()
-            const target = passageTarget(eye,dir)
-            if (!target) continue
-            count++
-            const p = new Vector2(x,z)
-            for (const end of routeThroughPassage(x,z,target)) {
-                const steps = Math.ceil(p.distanceTo(end)*2)
-                for (let i=steps;i>0;i--) {
-                    p.lerp(end,1/i)
-                    if (!walkable(p.x,p.y)) throw Error(`Blocked from ${x},${z} heading to ${target} at ${p.x},${p.y}`)
-                }
-            }
-            expect(p.x).toBe(target === 'warehouse' ? -83 : -40)
-        }
+test('the entire sound lock can be walked in both directions without using a door control', () => {
+    for (let z=76;z<=82;z+=.25) {
+        const p = new Vector2(-40,z)
+        move(p,-43,0)
+        expect(p.x).toBeCloseTo(-83)
+        move(p,43,0)
+        expect(p.x).toBeCloseTo(-40)
+        expect(p.y).toBe(z)
     }
-    expect(count).toBeGreaterThan(500)
-    expect(passageTarget(new Vector3(0,-14,90),new Vector3(0,0,1))).toBeUndefined()
 })
 
 test('the floating steps rise continuously to a locked door and an upstairs gallery', () => {

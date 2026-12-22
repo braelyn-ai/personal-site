@@ -2,9 +2,11 @@ import { assetUrl } from '../../../src/utils/assetUrl'
 import sphinxUrl from './assets/sphinx.mp3?url'
 
 const key = 'club.nextRecord'
+// Actual decoded lengths. A truncated HTTP response can shorten the
+// browser's duration as well as fire ended. Never use a timer to advance.
 const sides = [
-    { name: 'club', src: assetUrl('berghain.mp3'), trim: 1 },
-    { name: 'sphinx', src: sphinxUrl, trim: .84 },
+    { name: 'club', src: assetUrl('berghain.mp3'), trim: 1, seconds: 525.769 },
+    { name: 'sphinx', src: sphinxUrl, trim: .78, seconds: 398.764 },
 ]
 
 function openingSide() {
@@ -12,17 +14,21 @@ function openingSide() {
     catch { return 0 }
 }
 
-// Keep a decoder per record. Replacing a mono 24 kHz media source with
-// a 48 kHz stereo stream on a live Web Audio node crashes some WebKit
-// builds. Only an ended event advances a healthy player.
+// Keep a decoder per record. Changing sample rates on a live Web Audio
+// media node is unreliable on some WebKit builds.
 export function records(players: [HTMLAudioElement, HTMLAudioElement],
     select: (player: HTMLAudioElement, trim: number) => void, index = openingSide()) {
     let running = false
     let failures = 0
     let player = players[index]
+    let started = false, interrupted = false
+    let position = 0, lastRetry = -Infinity
 
     function load() {
         player = players[index]
+        started = interrupted = false
+        position = 0
+        lastRetry = -Infinity
         const { name, src, trim } = sides[index]
         player.dataset.record = name
         select(player, trim)
@@ -32,8 +38,24 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
     }
 
     function start() {
+        if (!running) return
+        if (interrupted) {
+            // Recover on the same decoder, even when the browser has
+            // already reset currentTime in response to a network error.
+            interrupted = false
+            lastRetry = position
+            player.pause()
+            const deck = player, resume = position
+            // Seeking before WebKit has parsed the new file can leave
+            // its playhead stuck at the requested time.
+            deck.onloadedmetadata = () => {
+                deck.onloadedmetadata = null
+                if (deck === player && resume) deck.currentTime = resume
+            }
+            player.src = sides[index].src
+        }
         // A later click or touch can retry a blocked play().
-        if (running && player.paused) void player.play().catch(() => {})
+        if (player.paused) void player.play().catch(() => {})
     }
 
     function advance() {
@@ -42,18 +64,42 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
         start()
     }
 
+    function recover() {
+        interrupted = true
+        // Make one automatic retry per interruption. On a persistent
+        // failure wait for a gesture or connectivity, without skipping.
+        if (position >= lastRetry + 1) start()
+    }
+
     for (const deck of players) {
         deck.preload = 'metadata'
-        deck.onended = () => { if (deck === player) advance() }
+        deck.ontimeupdate = () => {
+            if (deck === player && started && !interrupted && !deck.seeking && !deck.error) {
+                position = Math.max(position,deck.currentTime)
+            }
+        }
+        deck.onended = () => {
+            if (deck !== player || !deck.ended || deck.seeking) return
+            // Different decoders include slightly different MP3 padding.
+            if (deck.currentTime >= sides[index].seconds - .25) advance()
+            else {
+                position = Math.max(position,deck.currentTime)
+                recover()
+            }
+        }
         deck.onplaying = () => {
             if (deck !== player) return
+            started = true
             failures = 0
             try { localStorage.setItem(key, sides[1-index].name) } catch { /* private browsing */ }
         }
         deck.onerror = () => {
-            // Stale notifications from the other element must never skip
-            // the playing song. Stop after two failed downloads.
-            if (deck === player && ++failures < sides.length) advance()
+            if (deck !== player) return
+            // Fall through only if the file was unavailable from the start.
+            if (started || position > 0) {
+                position = Math.max(position,deck.currentTime)
+                recover()
+            } else if (++failures < sides.length) advance()
         }
     }
     load()
@@ -62,7 +108,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
         get current() { return player },
         play() {
             running = true
-            if (player.error) {
+            if (player.error && !interrupted) {
                 failures = 0
                 load()
             }
@@ -71,6 +117,13 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
         pause() {
             running = false
             player.pause()
+        },
+        dispose() {
+            running = false
+            for (const deck of players) {
+                deck.onplaying = deck.onended = deck.onerror = deck.ontimeupdate = deck.onloadedmetadata = null
+                deck.pause()
+            }
         },
     }
 }

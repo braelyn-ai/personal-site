@@ -11,7 +11,6 @@ import { ensureBackroomsLoaded } from './objects/Backrooms'
 import { gestures, mountControls } from './club/controls'
 import { mouseLook } from './club/mouseLook'
 import { keyboardActions } from './club/keyboardActions'
-import { passageTarget } from './club/path'
 import { inspecting, clearFocus, type Walk } from './club/walk'
 import { isMobileDevice } from './mobile'
 import { cycleShow } from './animations/raveLights'
@@ -162,8 +161,6 @@ export function setupInteractions(
     // Both touch and desktop use the same reach, occlusion and priority rules.
     // A non-interactive point on the floor can still trigger a dance on tap.
     function target() {
-        const side = passageTarget(raycaster.ray.origin,raycaster.ray.direction)
-        if (side && walk.enabled && !walk.touring) return () => walk.through(side)
         if (walk.inPassage) return home.hit(raycaster)?.run
         const link = clubObject()
         if (link) {
@@ -367,7 +364,7 @@ export function setupInteractions(
     }
 
     const mouse = mouseLook(canvas, walk, state, centerTarget, close)
-    gestures(canvas, walk, state, terminal, tap, hover, close, mouse.walking)
+    gestures(canvas, walk, state, terminal, tap, hover, close, mouse.looking)
     const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
     return () => {

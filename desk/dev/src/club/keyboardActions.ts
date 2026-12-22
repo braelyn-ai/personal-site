@@ -2,7 +2,6 @@ import type { Object3D } from 'three'
 import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
 import { inspecting, type Walk } from './walk'
-import { passageTarget } from './path'
 import type { Warehouse } from '../home/room'
 
 interface Actions {
@@ -31,13 +30,11 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
     let posts = paper.blogPosts
     return () => {
         const nearby = walk.inPassage ? actions.home.nearby() : []
-        const doorway = passageTarget(walk.eye,walk.direction)
         const mode = state.pixelationAnimationStartTime || !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
             inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
-            doorway ? doorway :
             walk.inPassage ? (nearby.length ? nearby[0].label+' / '+nearby.length : 'off') :
             walk.onPodium ? 'dance' : walk.handsSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
@@ -48,9 +45,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         previous = mode
         group.replaceChildren()
         group.hidden = mode === 'off'
-        if (mode === 'warehouse' || mode === 'club') {
-            add('walk to the '+mode, () => walk.through(mode))
-        } else if (walk.inPassage && mode !== 'off') {
+        if (walk.inPassage && mode !== 'off') {
             for (const action of nearby) add(action.label,action.run)
         } else if (mode === 'door') {
             add('enter', actions.enter)

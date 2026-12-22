@@ -101,7 +101,10 @@ The room uses the original models at scene scale. The mobile build also stores s
 Club
 
 The figures use adapted CC0 MakeHuman anatomy from Am Wriezener Bahnhof.
-The second record is an excerpt of “Sphinx” by Dax J from that project.
+
+“Sphinx” by Dax J, from Sphinx EP (MONNOM 040).
+℗ 2026 Monnom Black. All rights remain with their respective owners.
+https://monnomblack.bandcamp.com/track/sphinx
 
 Warehouse
 
