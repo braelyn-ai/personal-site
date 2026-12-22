@@ -10,14 +10,13 @@ test('the bundled Sphinx is the complete stereo recording', () => {
     expect(mp3.readUInt32BE(44) * 1152 / 44100).toBeWithin(398,399)
 })
 
-// ended is delivered after the last sample. An ended HTML element
-// rewinds automatically on play(), without needing a new src.
+// Model WebKit's failure to rewind a spent decoder on play().
 function fixture(first = 0) {
     const starts: [string,number][] = []
     function element() {
         let src = ''
         return {
-            dataset: {} as DOMStringMap, paused: true, ended: false, currentTime: 0, loads: 0,
+            dataset: {} as DOMStringMap, paused: true, ended: false, currentTime: 0, loads: 0, rewinds: 0,
             set src(value: string) {
                 src = value
                 this.ended = false
@@ -25,12 +24,16 @@ function fixture(first = 0) {
                 this.loads++
             },
             get src() { return src },
+            load() {
+                this.ended = false
+                this.currentTime = 0
+                this.rewinds++
+            },
             onloadedmetadata: null as null | (() => void),
             ontimeupdate() {},
             onended() {}, onplaying() {}, onerror() {},
             async play() {
                 this.onloadedmetadata?.()
-                if (this.ended) this.currentTime = 0
                 this.ended = this.paused = false
                 starts.push([this.dataset.record!, this.currentTime])
                 this.onplaying()
@@ -75,6 +78,10 @@ test('both full tracks finish before each handoff and keep their own decoders', 
     expect(starts).toEqual([['club',0],['sphinx',0],['club',0]])
     expect(a.loads).toBe(1)
     expect(b.loads).toBe(1)
+    expect([a.rewinds,b.rewinds]).toEqual([1,0])
+    a.finish()
+    expect(starts.at(-1)).toEqual(['sphinx',0])
+    expect([a.rewinds,b.rewinds]).toEqual([1,1])
 })
 
 test('a stream that ends at the old 54-second cut resumes Sphinx, without skipping', () => {

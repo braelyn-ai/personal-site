@@ -24,7 +24,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
     let started = false, interrupted = false
     let position = 0, lastRetry = -Infinity
 
-    function load() {
+    function selectSide() {
         player = players[index]
         started = interrupted = false
         position = 0
@@ -32,9 +32,11 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
         const { name, src, trim } = sides[index]
         player.dataset.record = name
         select(player, trim)
-        // play() restarts an ended element at zero. Do not assign src or
-        // seek it again at a normal handoff or on a visibility change.
         if (!player.src || player.error) player.src = src
+        // On a second lap WebKit can fire ended again or stay at 0:00
+        // if play() is left to rewind a spent decoder. Reload only an
+        // exhausted side, never a paused or interrupted one.
+        else if (player.ended) player.load()
     }
 
     function start() {
@@ -60,7 +62,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
 
     function advance() {
         index = 1-index
-        load()
+        selectSide()
         start()
     }
 
@@ -102,7 +104,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
             } else if (++failures < sides.length) advance()
         }
     }
-    load()
+    selectSide()
     return {
         get index() { return index },
         get current() { return player },
@@ -110,7 +112,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
             running = true
             if (player.error && !interrupted) {
                 failures = 0
-                load()
+                selectSide()
             }
             start()
         },
