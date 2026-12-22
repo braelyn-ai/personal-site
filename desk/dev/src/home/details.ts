@@ -1,8 +1,9 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { ellieArt } from './ellieArt'
 
 // This sheet is shared by the smaller workshop decals and kitchen labels.
 // See scripts/club/home/ for the corresponding cut lines, in pixels.
-export function details() {
+export async function details() {
     const sheet = document.createElement('canvas')
     sheet.width = 2048
     sheet.height = 2048
@@ -296,6 +297,7 @@ export function details() {
         c.restore()
     }
     c.restore()
+    await ellieArt(c)
     const texture = new CanvasTexture(sheet)
     texture.flipY = false
     texture.anisotropy = 4

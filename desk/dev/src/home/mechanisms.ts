@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { AppState } from '../types'
 import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles } from './plan'
+import { bySofa, seatEllie, website } from './ellie'
 
 type Action = { label: string, run(): void }
 
@@ -72,6 +73,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     let lift = carriage.position.y, raised = true, lock = 0, opened = false, swing = 0
     const targets: T.Mesh[] = []
     const actions = new Map<T.Object3D,Action>()
+    let guest: ReturnType<typeof seatEllie> | undefined
+    const relaxHair = new T.Matrix4()
     let contextTime = 0
     function click(hz: number,seconds: number,delay = 0) {
         const ctx = listener.context
@@ -183,21 +186,22 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'FridgeDoor') door.attach(child)
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.inner.attach(child)
-            const action = ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
+            const action = name.startsWith('Ellie') || name === 'TypeLeft' || name === 'TypeRight' ? website :
+                ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
                 ['Turntable','Platter'].includes(name) ? player :
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
                 name === 'MoonPalace' ? sleeve : helmet?.action ?? bikes.find(bike => name === bike.mesh)?.action
-            if (action) {
-                actions.set(child,action)
-                targets.push(child)
-            }
+            if (action) actions.set(child,action)
+            // Block hits on the far side of the couch and coffee table.
+            if (action || child.name === 'Lounge_Solid') targets.push(child)
         }
         hinge.rotation.x = -.637
         carriage.add(hinge)
         scene.add(carriage,lever,platter,door)
+        if (scene.getObjectByName('Ellie_Solid')) guest = seatEllie(scene,relaxHair)
     }
 
     function nearby(position: T.Vector3): Action[] {
@@ -207,7 +211,9 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
         const nearBay = Math.hypot(x-bay.x,z-bay.z) < 5.7
         if (z < -8.13 && z > -12.98 && x > -3.27 && x < 4.42) return nearBay ? both : bikesOnly
-        if (x < -5.15 && z > -5.4) return [player,sleeve]
+        const visiting = guest && bySofa(position)
+        if (x < -5.15 && z > -5.4) return visiting ? [player,sleeve,website] : [player,sleeve]
+        if (visiting) return nearBay ? [...bayActions,website] : [website]
         if (nearBay) return bayActions
         return []
     }
@@ -229,8 +235,9 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (action && available.includes(action)) return action
     }
 
-    function step(dt: number) {
+    function step(dt: number, eye?: T.Vector3) {
         let moving = false
+        if (eye && guest) guest(eye,dt,state.softLights)
         const ease = (value: number, target: number, speed: number) => {
             if (value === target) return value
             moving = true
@@ -266,5 +273,5 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             headlights: T.MathUtils.smoothstep(-hinge.rotation.x,.441,.625),
             fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }
-    return { mount, nearby, hit, step }
+    return { mount, nearby, hit, step, relaxHair }
 }

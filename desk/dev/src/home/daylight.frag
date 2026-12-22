@@ -192,6 +192,14 @@ void main(){
         #ifdef DETAIL
         // Below the fridge labels the atlas mostly holds paintwork.
         if(surface.y>.18 && surface.y<.854) kind=7;
+        if(surface.y>.858){
+            // The ink is printed into the skin. The terminal is backlit.
+            if(surface.x>.135 && surface.x<.612) kind=34;
+            if(surface.x>.729 && surface.x<.888) {
+                gl_FragColor=vec4(col*1.12,1.);
+                return;
+            }
+        }
         if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
             gl_FragColor=vec4(col*.76,1.);
             return;
@@ -280,6 +288,20 @@ void main(){
     }else if(kind==8){
         rough=.62;
         col*=.9+.2*fine;
+    }else if(kind==34){
+        col*=.972+.056*detail;
+        reflectivity=.034;
+        rough=.68;
+        ao=mix(.53,1.,ao);
+    }else if(kind==35){
+        col*=.82+.24*detail+.12*medium;
+        col+=edge*vec3(.044,.018,.012);
+        rough=.53;
+        reflectivity=.039;
+    }else if(kind==36){
+        float ribs=cos(1210.*(p.z+.025*sin(35.*p.y)));
+        col*=.9+.16*detail+.21*ribs*(1.-smoothstep(.001,.005,fwidth(p.z)));
+        rough=.9;
     }else if(kind==9){
         col*=.64+.57*detail+.13*medium;
         if(p.y>3.5 && p.z< -13.1) {
@@ -373,6 +395,12 @@ void main(){
     float incidence=dot(n,sunDirection);
     float sun=sunVisibility(n,incidence);
     vec3 direct=vec3(4.35,3.33,2.29)*sun*max(0.,incidence);
+    if(kind==34||kind==35||kind==36){
+        // Warm bounce from the low reading light and cool fill from the laptop.
+        ambient+=vec3(.48,.32,.227)*(.41+.59*max(0.,dot(n,vec3(-.34,.42,.84))));
+        ambient+=vec3(.29,.41,.62)*pool(p-vec3(-5.434,.8,-3.14),.45)*max(0.,.31-n.x);
+        if(kind==34) direct+=vec3(.7,.369,.239)*sun*max(0.,.46-abs(incidence));
+    }
     if(kind==10 && incidence<0.)direct+=vec3(2.15,1.77,.67)*sunVisibility(-n,-incidence)*(-incidence);
     vec3 r=reflect(-v,n);
     float fresnel=reflectivity+(1.-reflectivity)*edge*.74;

@@ -14,6 +14,7 @@ from plants import build_garden
 from kitchen import kitchen
 from interior import listening_area
 from bedroom import bedroom
+from ellie import guest
 from workshop import build_workshop
 from mural import build_mural
 
@@ -27,6 +28,7 @@ build_garden()
 kitchen()
 bedroom()
 listening_area()
+guest()
 build_workshop()
 build_mural()
 finish_scene(not os.environ.get('DRAFT_LOFT'),dest)

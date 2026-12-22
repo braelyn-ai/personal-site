@@ -21,10 +21,12 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     building.rotation.y = Math.PI / 2
     building.scale.setScalar(entrance.units)
     building.visible = false
+    const interactive = mechanisms(state,listener)
     const resolution = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 3072)
     const uniforms = {
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
+        relaxHair: { value: interactive.relaxHair },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 },
         spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },
     }
@@ -76,7 +78,6 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         }
     }
 
-    const interactive = mechanisms(state,listener)
     let reflect: ReturnType<typeof vanityMirror>
     let pending = false
     let retry = 0
@@ -84,11 +85,11 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         if (state.warehouseReady || pending || performance.now() < retry) return
         pending = true
         try {
-            const [{ scene }, sheet, contact] = await Promise.all([
-                loader.loadAsync(warehouseUrl), graphics(), new T.TextureLoader().loadAsync(contactUrl),
+            const [{ scene }, sheet, contact, labels] = await Promise.all([
+                loader.loadAsync(warehouseUrl), graphics(), new T.TextureLoader().loadAsync(contactUrl), details(),
             ])
             uniforms.atlas.value = sheet
-            decals.value = details()
+            decals.value = labels
             uniforms.contact.value = contact
             scene.traverse(child => {
                 if (!(child instanceof T.Mesh)) return
@@ -116,7 +117,8 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         building.visible = active && state.warehouseReady && camera.position.x < -61
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
-        const { moving, spin, lock, height, fridgeLight, headlights } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
+        const { moving, spin, lock, height, fridgeLight, headlights } =
+            interactive.step(T.MathUtils.clamp(time-frame,0,.12),camera.position)
         frame = time
         uniforms.spin.value = spin
         uniforms.lock.value = lock
