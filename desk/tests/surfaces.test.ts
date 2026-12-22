@@ -198,6 +198,46 @@ async function meshReader() {
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 }
 
+test('thin straps leave a soft shadow across the neckline after export', async () => {
+    const io = await meshReader()
+    const file = new URL('../dev/src/club/assets/crowd.glb', import.meta.url)
+    const model = await io.readBinary(new Uint8Array(await Bun.file(file).arrayBuffer()))
+    const visitor = model.getRoot().listNodes().find(n => n.getName() === 'Visitor')!
+    const skin = visitor.getSkin()!
+    const spine = skin.listJoints().findIndex(j => j.getName() === 'spine')
+    // Meshopt stores the scale and offset of a skinned mesh in the bind pose.
+    const rest = new Matrix4().fromArray(skin.listJoints()[spine].getWorldMatrix())
+        .multiply(new Matrix4().fromArray(skin.getInverseBindMatrices()!.getElement(spine,[])))
+    const [mesh] = visitor.getMesh()!.listPrimitives()
+    const positions = mesh.getAttribute('POSITION')!, bones = mesh.getAttribute('JOINTS_0')!
+    const paint = mesh.getAttribute('COLOR_0')!, shade = mesh.getAttribute('_SHADE')!
+    const samples = new Map<number, number>()
+    const point = new Vector3()
+    for (let i=0; i<positions.getCount(); i++) {
+        if (bones.getElement(i,[])[0] !== spine) continue
+        point.fromArray(positions.getElement(i,[])).applyMatrix4(rest)
+        if (point.y < 10.35 || point.y > 11.32 || point.z < .1) continue
+        const [r,,b] = paint.getElement(i,[])
+        if (r > .51 && r-b > .15) samples.set(i,shade.getScalar(i))
+    }
+    // Keep a contact shadow, without isolated dark vertices stretching
+    // into black triangles on an otherwise evenly lit patch of skin.
+    expect(samples.size).toBeGreaterThan(300)
+    expect(Math.min(...samples.values())).toBeLessThan(.9)
+    const indices = mesh.getIndices()!
+    let jump = 0
+    for (let i=0; i<indices.getCount(); i+=3) {
+        const a = samples.get(indices.getScalar(i))
+        const b = samples.get(indices.getScalar(i+1))
+        const c = samples.get(indices.getScalar(i+2))
+        if (a !== undefined && b !== undefined && c !== undefined) {
+            jump = Math.max(jump,Math.max(a,b,c)-Math.min(a,b,c))
+        }
+    }
+    expect(jump).toBeGreaterThan(.05)
+    expect(jump).toBeLessThan(.4)
+})
+
 async function workshop() {
     const io = await meshReader()
     const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)

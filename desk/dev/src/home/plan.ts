@@ -9,6 +9,7 @@ export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
 // Driver and lens in the RX-7's local frame, before the lift is raised.
 export const driver = { x: .369, eyeY: 1.121, eyeZ: -.447, baseY: -.33, baseZ: -.473 }
 export const fridgeHinge = { x: -.989, z: -17.214 }
+export const coffeeTable = { x: -6.43, z: -3.16, halfWidth: .6, halfDepth: .99 }
 export const motorcycles = [
     { mesh: 'MT10', name: 'Yamaha MT-10 SP', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },
     { mesh: 'SuperDuke', name: 'KTM 1290 Super Duke', x: -.173, z: -11.575, yaw: -.53, left: -1.804, right: .341 },
@@ -59,7 +60,8 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     }
     const inside = (a: number, b: number, w: number, d: number) => Math.abs(u - a) < w && Math.abs(v - b) < d
     if (inside(-8.78, -3.2, .63, 1.89) || inside(-8.54, -.73, .75, .68)) return false
-    if (inside(-4.81, -3.14, .83, 1.82) || inside(-6.43, -3.16, .6, .99)) return false
+    if (inside(-4.81, -3.14, .83, 1.82)) return false
+    if (inside(coffeeTable.x, coffeeTable.z, coffeeTable.halfWidth, coffeeTable.halfDepth)) return false
     if (inside(-7.3, -9.45, .34, 3.95)) return false
     if (inside(-6.88, -6.18, .49, .47) || inside(-6.68,-11.74,.81,.76)) return false
     if (inside(-6.57,-.64,.77,.55) || inside(-3.17,-.74,.58,.54) || inside(-2.16,-.59,.41,.42)) return false

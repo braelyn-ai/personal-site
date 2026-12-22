@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { across, depth, entrance } from './plan'
+import { across, coffeeTable, depth, entrance } from './plan'
 
 const facing = -Math.PI/2
 const neck = new T.Vector3(-5.021,1.194,-3.14)
@@ -48,15 +48,20 @@ export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
     let blinkIn = 2.53
     function update(eye: T.Vector3,dt: number,quiet: boolean) {
         time += dt
-        const x = depth(eye.x)-neck.z
-        const z = neck.x-across(eye.z)
+        const u = across(eye.z), v = depth(eye.x)
+        const x = v-neck.z
+        const z = neck.x-u
         const y = (eye.y-entrance.floor)/entrance.units-neck.y-.092
         const distance = Math.hypot(x,z)
         // A single acknowledgement per approach. Stepping from side to
         // side to look at the laptop doesn't start another glance.
         away = distance > 2.75 || Math.abs(y) > 1.1 ? away+dt : 0
         if (away > .55) ready = true
-        if (ready && distance < 1.98 && z > .18 && Math.abs(y) < .96) {
+        // The near edge of the coffee table stops a head-on approach
+        // just over two metres away. Keep the shorter reach at the sides.
+        const atTable = Math.abs(v-coffeeTable.z) < coffeeTable.halfDepth &&
+            Math.abs(u-coffeeTable.x) < coffeeTable.halfWidth+.18
+        if (ready && (distance < 1.98 || atTable) && z > .18 && Math.abs(y) < .96) {
             ready = false
             glance = 0
             blinkIn = .205

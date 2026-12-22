@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { BoxGeometry, Group, Matrix4, Mesh, Raycaster, Vector3, type AudioListener } from 'three'
+import { BoxGeometry, Group, Matrix4, Mesh, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
+import { move } from '../dev/src/club/path'
 import { bySofa, seatEllie, website } from '../dev/src/home/ellie'
 import { mechanisms } from '../dev/src/home/mechanisms'
 import { entrance } from '../dev/src/home/plan'
@@ -38,6 +39,28 @@ test('Ellie glances to either side, leaving the longest locks at rest', () => {
         const relaxed = tip.clone().applyMatrix4(head.matrix).applyMatrix4(hair)
         expect(relaxed.distanceTo(rest)).toBeLessThan(1e-6)
         for (let i=0;i<90;i++) update(visitor(-8),1/60,false)
+    }
+})
+
+test('walking up to the coffee table gets one glance, passing on the turntable side gets none', () => {
+    for (const z of [-3.96,-3.14,-2.36]) {
+        const room = scene(), update = seatEllie(room,new Matrix4())
+        const head = room.getObjectByName('Gaze')!
+        const eye = visitor(-7.65,z)
+        const feet = new Vector2(eye.x,eye.z)
+        for (let i=0;i<60;i++) {
+            update(visitor(-7.65,z-1.5+i*.025),1/60,false)
+            expect(head.rotation.x).toBeGreaterThan(.6)
+        }
+        // Walk from the aisle until the table stops us.
+        for (let i=0;i<60;i++) {
+            move(feet,0,-16/60)
+            eye.z = feet.y
+            update(eye,1/60,false)
+        }
+        expect(head.rotation.x).toBeLessThan(-.1)
+        for (let i=0;i<150;i++) update(eye,1/60,false)
+        expect(head.rotation.x).toBeGreaterThan(.6)
     }
 })
 

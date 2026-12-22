@@ -12,6 +12,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 sys.path.insert(0,str(Path(__file__).parent))
 import hands
@@ -409,6 +410,25 @@ def contact_shade(mesh):
                     continue
                 cover += 1-(length/.324)**.58
         shade.data[v.index].value = round(255*(1-min(.77,cover/30)))/255
+
+    # Each halter strap is narrower than the spacing between skin
+    # vertices. A single sample under a strap can darken an entire
+    # triangle. Diffuse the contact shadow across the neckline in rest
+    # space, keeping the clothing, jewellery and moving arms separate.
+    collar = {i for face, is_skin in zip(faces,bare) if is_skin for i in face
+              if groups[i] == 'spine' and points[i][2] > 10}
+    tree = KDTree(len(collar))
+    for i in collar:
+        tree.insert(points[i],i)
+    tree.balance()
+    values = {i: shade.data[i].value for i in collar}
+    for i in collar:
+        total, weight = 0., 0.
+        for _, j, distance in tree.find_range(points[i],.24):
+            w = math.exp(-.5*(distance/.082)**2)
+            total += w*values[j]
+            weight += w
+        shade.data[i].value = round(255*total/weight)/255
 
 
 for idx,(shirt,pants,skin,hair) in enumerate(outfits):
