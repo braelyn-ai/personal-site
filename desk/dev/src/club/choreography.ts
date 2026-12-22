@@ -279,7 +279,7 @@ export function choreographer(count: number) {
     }
 
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0,
-        gait?: Walk['gait'], seat = 0, driving = false) {
+        gait?: Walk['gait'], seat = 0, driving = false, armLift = 1) {
         row = index
         if ('activity' in dancer) return guestPose(dancer,beats)
         const { energy, phase, role } = dancer
@@ -465,13 +465,14 @@ export function choreographer(count: number) {
                 const t = PI*beats
                 const sweep = sin(.25*t+s*.95)
                 const pulse = s*cos(t-.15)
-                const up = Math.max(hands,.92*smoothstep(sweep,-.46,.94))
+                const up = Math.max(hands,(.37+.55*armLift)*smoothstep(sweep,-.46,.94))
                 const accent = .5+.5*sin(.5*t+s)
                 const inside = (2.18+.48*hands)*smoothstep(sin(t*.125-s*1.03),.05,.98)
                 const width = 1.06+1.46*clearance
                 const depth = 3.46-.49*clearance
                 const eye = -.62*sin(t-.29)*dance
                 const y = 8.86+up*(3.52+.42*sin(long+s))+(.81*up-.48)*bounce+.22*pulse
+                    +(1-armLift)*(.39*sin(t+s*.75)-.55)
                 goal.set(eye+s*(width+(.16+.27*clearance)*pulse+.29*(1-up)),y,
                     depth-.64*(1-up)+.163*sin(long*2+s))
                 if (idle) {

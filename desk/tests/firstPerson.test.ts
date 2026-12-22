@@ -164,3 +164,37 @@ test('the balcony stays open for passers-by and reduced motion snaps into the se
         expect(walk.stick.length()).toBe(0)
     })
 })
+
+test('stopping anywhere on the dance floor finds the beat without changing the hands-up zones', () => {
+    inRoom((walk,state,step) => {
+        walk.atDesk = false
+        for (const [x,z] of [[0,43],[-28,55],[39,42],[-41,83],[13,91],[0,62]]) {
+            walk.position.set(x,z)
+            step(75)
+            expect(state.dance).toBeGreaterThan(.99)
+            expect(walk.armLift).toBeLessThan(.01)
+            expect(walk.raiseHands()).toBeFalse()
+        }
+        walk.pressed.add('KeyD')
+        step(45)
+        expect(state.dance).toBeLessThan(.03)
+        walk.pressed.clear()
+        step(75)
+        expect(state.dance).toBeGreaterThan(.99)
+        for (const z of [77,31]) {
+            walk.position.set(0,z)
+            step(70)
+            expect(walk.armLift).toBeGreaterThan(.99)
+            expect(walk.raiseHands()).toBeTrue()
+        }
+        for (const [x,z] of [[36,24],[41,113],[-14,140],[-61,79],[-124,93],[0,17]]) {
+            walk.position.set(x,z)
+            step(75)
+            expect(state.dance).toBeLessThan(.01)
+        }
+        walk.position.set(8,61)
+        Object.assign(walk.motion,{ matches:true })
+        step(70)
+        expect(state.dance).toBeLessThan(.01)
+    })
+})

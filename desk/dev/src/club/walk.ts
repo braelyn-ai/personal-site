@@ -48,6 +48,7 @@ export class Walk {
     private reveal = 0
     private pan?: { start: number, pitch: number, angle: number, duration: number, time: number, step?: THREE.Vector2 }
     private accent = -Infinity
+    armLift = 0
     private startYaw = 0
     private startPitch = 0
     readonly gait = { phase: 0, weight: 0, forward: 0, lateral: 0, slope: 0, breath: 0 }
@@ -83,7 +84,7 @@ export class Walk {
     get downstairs() { return this.inPassage || this.position.y >= 25 }
     get onFloor() { return !this.inPassage && this.downstairs && this.position.y <= 95 && (Math.abs(this.position.x) < 30 || this.position.y >= 39) }
     get onPodium() { return this.onFloor && podiumHeight(this.position.x, this.position.y) === 5 }
-    get danceSpot() { return this.onPodium || (this.onFloor && frontDance(this.position.x,this.position.y)) }
+    get handsSpot() { return this.onPodium || (this.onFloor && frontDance(this.position.x,this.position.y)) }
     private get sensitivity() { return this.state.pixelationAnimationStartTime ? .34 : 1 }
     private get inTunnel() { return this.state.trip?.portal === 1 && !this.state.trip.shot }
 
@@ -116,7 +117,7 @@ export class Walk {
     }
 
     raiseHands() {
-        if (!this.enabled || !this.danceSpot || this.motion.matches || this.touring) return false
+        if (!this.enabled || !this.handsSpot || this.motion.matches || this.touring) return false
         this.accent = performance.now()
         return true
     }
@@ -136,6 +137,7 @@ export class Walk {
         this.touring = false
         this.pan = undefined
         this.state.dance = 0
+        this.armLift = 0
         this.accent = -Infinity
         this.atDesk = true
         this.transfer = undefined
@@ -444,9 +446,10 @@ export class Walk {
         this.eye.x -= stepSway * Math.cos(this.yaw)
         this.eye.z -= stepSway * Math.sin(this.yaw)
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
-        // Settle into a two-step at the front or on the rear platform.
-        // Turning is independent of the rhythm. Walking away stops the dance.
-        const active = (this.danceSpot || this.shot) && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        // Stop anywhere on the floor to pick up the beat. Keep hands
+        // lower in the crowd and reach up near the DJ and on the podium.
+        const active = (this.onFloor || this.shot) && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        this.armLift = THREE.MathUtils.damp(this.armLift, this.handsSpot || this.shot ? 1 : 0, 7, dt)
         const dance = this.state.dance = THREE.MathUtils.damp(this.state.dance, active ? 1 : 0, 5, dt)
         if (dance > .001) {
             const phase = this.state.beat * Math.PI

@@ -163,7 +163,7 @@ export async function fillFloor(
             (1-THREE.MathUtils.smoothstep(count,5.5,7.9))*(trip.shot===1 ? .35 : 1) : walk.handsUp
         const clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
         const seat = driving ? 1 : walk.seat
-        palette.pose(self,people[self],beat,clearance,dance,lift,driving ? undefined : walk.gait,seat,driving)
+        palette.pose(self,people[self],beat,clearance,dance,lift,driving ? undefined : walk.gait,seat,driving,walk.armLift)
         texture.needsUpdate = true
         personal.uniforms.beat.value = beat
         personal.uniforms.dance.value = dance
