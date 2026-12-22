@@ -4,7 +4,7 @@ uniform sampler2D ink;
 uniform sampler2D sunlight;
 uniform mat4 toSun;
 uniform vec3 cue;
-uniform float kick,daylight;
+uniform float kick,daylight,driving;
 
 void main(){
     vec3 n=normalize(face);
@@ -76,6 +76,16 @@ void main(){
         vec3 day=c*(ambient+warm*(window*.79))+edge*vec3(.063,.087,.11);
         day+=warm*specular*lit*(skin>.5 ? .14 : .43);
         if(c.b>.14 && skin<.5)day+=c*(.08+1.74*edge+3.1*specular*lit);
+        // Inside the FC the soft fill comes through the open driver's
+        // window. The footwell is shaded by the dash.
+        if(driving>.5) {
+            vec3 side=normalize(vec3(.82,.48,-.57));
+            float indirect=.27+.35*max(0.,dot(n,side))+.13*max(n.y,0.);
+            float footwell=.31+.69*smoothstep(-5.4,-2.31,world.y-cameraPosition.y);
+            float polish=pow(max(0.,dot(reflect(-eye,n),side)),9.);
+            day=day*(indirect+.44*window)*footwell
+                +vec3(.69,.77,1.)*(skin>.5 ? .042 : .167)*polish*footwell;
+        }
         rgb=mix(rgb,day,daylight);
     }
     // Diffuse bounce softens the shadows on skin. Keep a little light in

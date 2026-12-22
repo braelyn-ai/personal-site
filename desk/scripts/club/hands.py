@@ -76,7 +76,10 @@ def fingers(anatomy, piece, s, tag, skin, weight, player):
             a=max(0,p[1]-.78)
             p[1]-=a*(1-cos(a*curl))
             p[2]-=a*sin(a*curl)*.63
-    piece([blend_wrist(s,*p) for p in v],f,paint,weight)
+    points = [blend_wrist(s,*p) for p in v]
+    if player:
+        return points, list(f), paint
+    piece(points,f,paint,weight)
 
 
 def hooked_chain(piece,bone):
@@ -177,15 +180,29 @@ def jewellery(piece,oval,s,tag):
     crest([(0,.021,.029),(0,.099,.034),(0,.176,.02)],[.005,.023,.004])
 
 
-def arm(anatomy,piece,rings,oval,blend,s,tag,skin):
+def arm(anatomy,piece,oval,blend,s,tag,skin):
     upper,fore,hand='arm'+tag,'forearm'+tag,'hand'+tag
     def weight(p):
         y=p[1]
         if y<7:
             return blend(hand,fore,(y-6.355)/.402)
+        if y>10.63:
+            return blend(upper,'spine',min(.55,(y-10.63)*.71))
         return blend(fore,upper,(y-8.34)/.65)
-    # Dorsal and radial profiles through the wrist, forearm and elbow.
-    rings([(6.602,s*1.996,.369,.174,.219),(6.691,s*1.991,.362,.192,.236),
+    # Use the open loop of the hand as the first cross-section of the
+    # arm. This way both sides of the wrist have the same positions,
+    # normals and weights at any angle of flexion.
+    points, faces, paint = fingers(anatomy,piece,s,tag,skin,weight,True)
+    edges = {(i,j) for a,b,c in faces for i,j in ((a,b),(b,c),(c,a))}
+    def angle(i):
+        x,y,z = points[i]
+        return atan2((z-.351)*.821,x-s*1.989)
+    prev = sorted([a for a,b in edges if (b,a) not in edges],key=angle)
+    sides = len(prev)
+    angles = [angle(i) for i in prev]
+    for i,a in zip(prev,angles):
+        points[i] = (s*1.989+.197*cos(a),6.743,.351+.239*sin(a))
+    for y,x,z,w,d in [
            (6.809,s*1.986,.35,.203,.242),(6.927,s*1.98,.342,.206,.244),
            (7.12,s*1.967,.308,.231,.262),(7.37,s*1.951,.269,.268,.298),
            (7.66,s*1.937,.228,.319,.347),(7.96,s*1.913,.17,.371,.401),
@@ -194,8 +211,15 @@ def arm(anatomy,piece,rings,oval,blend,s,tag,skin):
            (9.17,s*1.829,.105,.371,.425),(9.71,s*1.76,.112,.44,.487),
            (10.08,s*1.72,.05,.454,.494),(10.47,s*1.65,.01,.46,.51),
            (10.91,s*1.56,0,.53,.588),(11.25,s*1.55,0,.435,.463),
-           (11.41,s*1.49,0,.223,.306)],skin,weight,28)
-    fingers(anatomy,piece,s,tag,skin,weight,True)
+           (11.376,s*1.506,0,.267,.332),(11.437,s*1.462,0,.094,.156)]:
+        row = list(range(len(points),len(points)+sides))
+        points.extend((x+w*cos(a),y,z+d*sin(a)) for a in angles)
+        paint.extend([skin]*sides)
+        for i in range(sides):
+            faces.append((prev[i-1],row[i-1],row[i],prev[i]))
+        prev = row
+    faces.append(tuple(reversed(prev)))
+    piece(points,faces,paint,weight)
     jewellery(piece,oval,s,tag)
 
 

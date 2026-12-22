@@ -434,7 +434,7 @@ points,faces,groups,paints=[],[],[],[]
 skin=0xF5D4C1
 outfit.dress(piece,rings,oval,box,blend,skin)
 for s,tag in [(-1,'.L'),(1,'.R')]:
-    hands.arm(anatomy,piece,rings,oval,blend,s,tag,skin)
+    hands.arm(anatomy,piece,oval,blend,s,tag,skin)
 contact_shade(skinned_part('Visitor').data)
 
 bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animations=False,

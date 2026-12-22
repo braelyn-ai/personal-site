@@ -188,7 +188,7 @@ export function choreographer(count: number) {
     }
 
     function pose(index: number, dancer: Dancer, beats: number, clearance = 1, dance = 1, hands = 0,
-        gait?: Walk['gait'], seat = 0) {
+        gait?: Walk['gait'], seat = 0, driving = false) {
         row = index
         const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
@@ -307,11 +307,12 @@ export function choreographer(count: number) {
                 // This seat is higher than the knee. Let the heels hang
                 // below the cushion instead of forcing the shins through it.
                 if (seat) dest.lerp(aim.set(s*1.36,2.36,2.91+s*.36),seat)
+                if (driving) dest.set(s*.922,5.881,5.276+s*.003)
                 goal.lerp(dest,idle)
             }
-            reachGoal(at,hip,restKnee,ankle,.19*s+.21*turn*(1-idle)-.06*seat*s+(edge ? s*.3*foot : 0),0,1)
+            reachGoal(at,hip,restKnee,ankle,driving ? .316*s : .19*s+.21*turn*(1-idle)-.06*seat*s+(edge ? s*.3*foot : 0),driving ? 1 : 0,1)
             joint(at+2,ankle,goal,q.setFromEuler(euler.set((.147+.113*shuffle)*weight*(1-idle)
-                +rock+.44*seat,s*.12+.21*weight*(1-idle)+.12*speed*across,0)))
+                +rock+(driving ? -.156 : .44*seat),s*.12+.21*weight*(1-idle)+.12*speed*across,0)))
             if (waiting) {
                 start.copy(shoulder).applyMatrix4(matrices[1])
                 if (side===0) {
@@ -352,6 +353,16 @@ export function choreographer(count: number) {
 
             start.copy(shoulder).applyMatrix4(matrices[1])
             if (player) {
+                if (driving) {
+                    // Car coordinates in the rig's +Z forward frame. Left
+                    // hand over the wheel, right hand on the gear lever.
+                    if (s > 0) goal.set(0.8312,9.5396,1.5634)
+                    else goal.set(-3.064,8.332,2.05)
+                    reachGoal(at+3,shoulder,elbow,wrist,s>0 ? -0.1245 : -.381,-1,s>0 ? -0.7471 : -.732)
+                    if (s > 0) finishHand(at,side,-0.5178,0.2979,0.0812,1,true)
+                    else finishHand(at,side,-.234,-.538,-.353,1,true)
+                    continue
+                }
                 // Follow the visitor's shoulders and leave room for the
                 // DJ between the hands even in a tall phone viewport.
                 const t = PI*beats

@@ -161,7 +161,7 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
         expect(hall.nodes.some(n => n.name === 'Baffle'+side+' Iron')).toBeTrue()
     }
     const house = await glb('warehouse')
-    for (const name of ['FC_Solid','FC_Print','FC_Glass','LeftEye_Solid','RightEye_Solid',
+    for (const name of ['FC_Solid','FC_Print','FC_Glass','FC_Detail','LeftEye_Solid','RightEye_Solid',
         'LiftArms_Solid','Posts_Solid','LiftPanel_Solid','SuperDuke_Solid','MT10_Solid','LockLever_Solid',
         'SuperDuke_Detail','MT10_Detail','ShoeiBlue_Detail',
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',

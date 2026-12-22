@@ -56,11 +56,12 @@ vec3 sky(vec3 d){
 
 // Mirror the industrial window grids in polished metal and the floor.
 vec3 windowLight(vec3 p,vec3 r,float rough){
+    if((r.x<=0. && r.z>=0.) || p.z< -13.) return vec3(0.);
     float side=(9.4-p.x)/max(.001,r.x);
     vec3 a=p+r*side;
     float back=(13.+p.z)/max(.001,-r.z);
     vec3 b=p+r*back;
-    bool right=side<back;
+    bool right=r.x>0. && (r.z>=0. || side<back);
     vec2 uv=right ? vec2(a.z+13.,a.y) : b.xy+vec2(.77,0.);
     float span=right ? 13. : 10.21;
     float glow=rect(uv-vec2(span*.5,4.),vec2(span*.5,2.93));
@@ -69,6 +70,30 @@ vec3 windowLight(vec3 p,vec3 r,float rough){
     float pillar=smoothstep(.413,.49,abs(fract(uv.x/(right?4.334:5.1))-.5));
     float frame=mix((1.-bar*.77)*(1.-pillar*.92),.78,smoothstep(.17,.61,rough));
     return skylight*glow*frame*(.69+max(0.,r.y)*1.6);
+}
+
+// Low-frequency reflection for chrome, curved body panels and glass.
+// The roof trusses, wood mezzanine and concrete are below the brightness
+// of the windows. The tight coat on the FC catches a second, sharper lobe.
+vec3 shop(vec3 p,vec3 r){
+    vec3 ceiling=p+r*max(0.,7.41-p.y)/max(r.y,.04);
+    vec2 grid=abs(fract(ceiling.xz/vec2(2.33,4.33))-.5);
+    float truss=smoothstep(.425,.49,max(grid.x,grid.y));
+    vec3 ceilingTone=mix(vec3(.325,.283,.265),vec3(.07,.058,.052),truss);
+    vec3 glow=vec3(.33,.282,.242)*(1.-smoothstep(-.47,-.08,r.y));
+    glow+=vec3(.13,.135,.145)+vec3(.2,.14,.08)*smoothstep(.0,.075,r.y);
+    return mix(glow,ceilingTone,smoothstep(.19,.42,r.y));
+}
+
+float tyreBlocks(vec3 p) {
+    vec2 axles=mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75));
+    vec2 side=vec2(axles.y-(axles.y<0.?-1.243:1.212),p.y-height-.317);
+    float across=abs(abs(axles.x)-.767);
+    float turn=atan(side.x,side.y)*7.63944;
+    float sipes=abs(fract(turn+across*(4.+91.*across))-.5);
+    float grooves=abs(fract(across*27.7778)-.5);
+    float profile=max(1.-smoothstep(.011,.082,sipes),1.-smoothstep(.029,.119,grooves));
+    return profile*smoothstep(.293,.309,length(side))*smoothstep(.002,.012,across);
 }
 
 // Mirrored shield. The gold coating turns pale green at grazing
@@ -150,8 +175,12 @@ void main(){
         #endif
         ao=1.; kind=0;
         #ifdef DETAIL
-        // Below the fridge labels the atlas is clear-coated paintwork.
+        // Below the fridge labels the atlas mostly holds paintwork.
         if(surface.y>.24) kind=7;
+        if(surface.y>.806 && surface.x>.52) {
+            gl_FragColor=vec4(col*.76,1.);
+            return;
+        }
         #endif
     #endif
     vec2 uv=abs(n.y)>.68?p.xz:(abs(n.x)>.68?p.zy:p.xy);
@@ -201,6 +230,23 @@ void main(){
     }else if(kind==7){
         rough=.126;
         reflectivity=.18;
+    }else if(kind==28){
+        rough=.116;
+        reflectivity=.125;
+        float facing=clamp(dot(n,v),0.,1.);
+        float pearl=pow(1.-facing,1.3);
+        col*=mix(vec3(.933,.894,.826),vec3(1.047,1.105,1.212),pearl);
+        col*=.98+.042*detail;
+    }else if(kind==29){
+        col*=.81+.22*fine;
+        rough=.18;
+        reflectivity=.069;
+    }else if(kind==30){
+        gl_FragColor=vec4(col*1.72+.13*windowLight(p,reflect(-v,n),.06),1.);
+        return;
+    }else if(kind==31){
+        col*=(.86+.25*fine)*(1.-.78*tyreBlocks(p));
+        rough=.68;
     }else if(kind==8){
         rough=.62;
         col*=.9+.2*fine;
@@ -290,6 +336,14 @@ void main(){
     vec3 r=reflect(-v,n);
     float fresnel=reflectivity+(1.-reflectivity)*edge*.74;
     vec3 spec=windowLight(p,r,rough)*(1.-rough)*fresnel;
+    if(kind==28 || kind==2 || kind==29){
+        spec+=shop(p,r)*fresnel*(kind==29 ? .33 : .91);
+        if(kind==28){
+            float flake=pow(max(0.,dot(r,sunDirection)),19.);
+            spec+=sun*vec3(.67,.575,.452)*flake*(.61+.82*detail);
+            spec+=sun*vec3(3.2,2.52,1.94)*pow(max(0.,dot(r,sunDirection)),333.);
+        }
+    }
     vec3 halfVector=normalize(v+sunDirection);
     float lobe=pow(max(0.,dot(n,halfVector)),mix(194.,8.,rough));
     spec+=direct*lobe*fresnel*(2.5-rough);

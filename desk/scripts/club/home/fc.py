@@ -9,7 +9,7 @@ from mathutils.kdtree import KDTree
 from mesh import *
 
 centre, angle = (2.26, 0, -5.75), -.96
-pearl, dish, dark = 0xe7ccb2, 0xf6f5eb, 0x28272c
+pearl, dish, dark = 0xe9ceb0, 0xf6f5eb, 0x28272c
 lamp_pivot = (0, .701, 1.704)
 
 
@@ -72,7 +72,7 @@ def islands(obj):
         color, kind = tyre, RUBBER
         if name == 'body_body_0':
             if span.x > 1.48:
-                color, kind = pearl, PAINT
+                color, kind = pearl, PEARL
             elif span.y > .14 and abs(c.x)>.7 and c.z>0:
                 color, kind = ink, GLAZE
             else:
@@ -86,15 +86,22 @@ def islands(obj):
                 continue
             if c.y<.85 and c.z< -1.02: continue
         elif name == 'body_focus_0':
+            if .26<span.x<.61 and c.x>0 and -.78<c.z<0:
+                # The driver sits lower and farther aft on the runners.
+                # Sink the middle of the pad into the bolsters.
+                for p in pts:
+                    p.z -= .054
+                    p.x -= .031
+                    p.y -= .025+.04*max(0.,1-((p.z+.238)/.213)**2)*max(0.,1-((p.y-.391)/.132)**2)
             if span.x>1.32 or (c.z<0 and c.z>-.78 and abs(c.x)>.12):
                 color, kind = (0x353439,FABRIC) if span.x < .63 else (ink,RUBBER)
             else: continue
         elif name == 'body_signal light_0':
-            color, kind = (0x941912 if c.z<0 else 0xf39523 if abs(c.x)>.74 else 0xffdb9c), GLAZE
+            color, kind = (0x701720 if c.z<0 else 0xc36a29 if abs(c.x)>.74 else 0x7d695b), LENS
         elif name == 'body_bumper light_0':
             color, kind = 0x101215, MATTE
         elif name.startswith('panel back light_back'):
-            color, kind = 0x6a1017, GLAZE
+            color, kind = 0x4a0f1b, LENS
         else:
             continue
         index = {v:k for k,v in enumerate(ids)}
@@ -119,10 +126,18 @@ def islands(obj):
                         pt.y = min(pt.y,hood(pt.x,pt.z)-.002)
                         normals[k] = V((pt.x*.17,1,.158)).normalized()
             if name.startswith('panel back light_back') and abs(a)>.695:
-                tint=0xac3a0b
+                tint=0x8e310d
             triangles.append(indices)
             paints.append(tint)
-        if triangles: mesh(pts,triangles,paints,kind,True,normals=normals)
+        if triangles:
+            if color == pearl and 0x36383e in paints:
+                # The split-off rear bumper has an unpainted satin finish.
+                for shade, finish in ((pearl,PEARL),(0x36383e,RUBBER)):
+                    selected = [f for f,c in zip(triangles,paints) if c == shade]
+                    if selected:
+                        mesh(pts,selected,shade,finish,True,normals=normals)
+            else:
+                mesh(pts,triangles,paints,kind,True,normals=normals)
 
 
 def hood(x,z):
@@ -141,13 +156,13 @@ def body(root):
     for obj in added:
         bpy.data.objects.remove(obj,do_unlink=True)
     strip([[(x,hood(x,z)+.003,z) for x in (-.37,-.31,-.2,0,.2,.31,.37)]
-           for z in [1.525 - i*.048 for i in range(16)]], pearl, PAINT, True)
+           for z in [1.525 - i*.048 for i in range(16)]], pearl, PEARL, True)
     # Jamb seams, recessed handles, dark low side extensions.
     for s in (-1,1):
         box(.839*s,.176,-.007,.089,.056,1.739,dark,STEEL,.013)
-        box(.837*s,.21,-.022,.067,.028,1.724,pearl,PAINT,.009)
+        box(.837*s,.21,-.022,.067,.028,1.724,pearl,PEARL,.009)
         box(.822*s,.766,-.653,.024,.059,.131,ink,STEEL,.008)
-        box(.829*s,.784,-.653,.027,.014,.1,pearl,PAINT,.004)
+        box(.829*s,.784,-.653,.027,.014,.1,pearl,PEARL,.004)
         with group(None,(s*.765,.862,.307),s*.25):
             curve([(0,-.045,.009),(.043*s,.008,.015),(.109*s,.037,.018)],[.035,.035,.025],ink,RUBBER,10)
             ball((s*.139,.041,.018),(.123,.069,.07),0x212327,PAINT,20,10)
@@ -164,11 +179,20 @@ def body(root):
         with group(None,(s*.554,.54,2.056),.337*s):
             for i in range(3):
                 box(0,.019*(i-1),.006,.215,.004,.012,graphite)
+        # Recessed front combination lamps with a clear, ribbed lens.
+        with group(None,(s*.535,.444,2.106),.266*s):
+            box(0,0,-.014,.248,.068,.034,ink,RUBBER,.004)
+            box(0,0,.004,.234,.054,.005,0x948472,LENS,.002)
+            box(-s*.041,0,.006,.12,.038,.003,0xe29d3a,LENS)
+            for i in range(-14,15):
+                box(i*.0079,0,.0078,.00145,.043,.0015,0xd7c8aa,LENS)
+            for i in (-1,1):
+                tube((i*.108,0,.006),(i*.108,0,.009),.004,steel,CHROME,7)
         with group(None,(s*.558,.268,1.996),.37*s):
             box(0,0,0,.223,.074,.033,tyre,MATTE,.012)
             box(0,0,.019,.201,.054,.009,steel,GLAZE,.003)
         with group(None,(s*.572,.168,2.061),.35*s):
-            box(0,0,-.029,.214,.054,.072,pearl,PAINT,.009)
+            box(0,0,-.029,.214,.054,.072,pearl,PEARL,.009)
             box(0,0,.011,.147,.024,.011,ink,MATTE,.005)
         box(.588*s,.237,-1.873,.164,.158,.36,tyre,RUBBER,.036)
         # Low, four-pedestal spoiler as on the hatch.
@@ -180,24 +204,37 @@ def body(root):
             ring((0,0,-.072),Z,.057,.006,bright,CHROME,24,6)
     box(0,.955,-2.052,1.512,.039,.159,0x1e1e21,PAINT,.013)
     box(0,.936,-1.993,1.439,.035,.149,tyre,STEEL,.012)
-    box(0,.598,-2.089,1.343,.035,.017,ink)
+    box(0,.679,-2.057,1.449,.225,.06,0x141418,RUBBER,.012)
+    box(0,.59,-2.087,1.402,.024,.036,ink,RUBBER,.005)
+    box(0,.839,-2.063,.139,.04,.019,0x651327,LENS,.008)
+    tube((0,.802,-2.074),(0,.802,-2.082),.016,graphite,STEEL,12)
     # A fictional plate keeps the owner's registration out of the public scene.
     for s,x,h,z in ((-1,0,.694,-2.108),(1,.44,.271,2.139)):
         with group(None,(x,h,z),0 if s==1 else pi):
             box(0,0,0,.327,.164,.027,graphite,STEEL,.008)
             box(0,0,-.061,.274,.127,.123,ink,STEEL,.007)
             placard((0,0,.0145),.31,.153,(0,260,512,252))
+            for u in (-1,1):
+                for v in (-1,1):
+                    tube((u*.097,v*.067,.014),(u*.097,v*.067,.018),.005,steel,CHROME,6)
     for s in (-1,1):
-        with group(None,(.454*s,.686,-2.084),pi-s*.081):
-            box(0,0,0,.562,.155,.024,0x531720,GLAZE,.007)
-            box(-s*.151,0,.014,.045,.112,.006,0xa29995,GLAZE,.002)
-            for x in (-.063,.084):
-                for i in (-1,1):
-                    box(s*x,i*.022,.014,.117,.038,.004,0x981121,GLAZE)
-            box(s*.22,0,.015,.096,.134,.008,0x8e3617,GLAZE,.004)
-            for j in range(5):
-                box(0,.023*(j-2),.019,.545,.004,.003,0x2d0b14,GLAZE)
-            box(s*.072,-.091,.002,.212,.025,.02,0x95222a,GLAZE)
+        # The reversing light sits inboard, between the two red cells and
+        # the registration. The amber end cap continues around the quarter.
+        with group(None,(.454*s,.691,-2.087),pi-s*.081):
+            box(0,0,0,.565,.167,.029,ink,RUBBER,.004)
+            box(0,0,.016,.556,.142,.006,0x41101b,LENS,.003)
+            box(s*.117,0,.021,.054,.112,.006,0x908886,LENS,.002)
+            for x in (-.11,.007):
+                box(s*x,0,.021,.104,.096,.006,0x6b1017,LENS,.002)
+                for k in range(-4,5):
+                    box(s*x+k*.009,0,.024,.005,.066,.002,0xb61721,LENS)
+            box(-s*.227,0,.022,.087,.134,.008,0x91280e,LENS,.004)
+            for k in range(-4,5):
+                box(s*(-.227+k*.0087),0,.026,.004,.119,.002,0xb8470c,LENS)
+            for y in (-.038,0,.038):
+                box(0,y,.028,.552,.002,.003,0x2d0b14,LENS)
+                box(0,y+.004,.028,.55,.0017,.002,0x943935,LENS)
+            box(-s*.072,-.092,.021,.255,.021,.012,0x941623,LENS,.004)
     placard((.629,.826,-2.041),.212,.055,(1260,257,320,84),pi-.154)
     placard((-.48,.832,-2.068),.224,.073,(1024,0,416,128),pi+.086)
 
@@ -206,23 +243,37 @@ def lamps():
         x = .554*s
         # The recess stays fixed. The complete shell pivots about the
         # trailing edge and can wink or fold down level with the hood.
-        box(x,.573,1.836,.303,.10,.316,ink,RUBBER,.014)
-        with group(label, (x,.701,1.704)):
+        box(x,.537,1.815,.294,.10,.22,ink,RUBBER,.014)
+        with group(label, (x,*lamp_pivot[1:])):
             with group(None, (0,-.039,.146), tilt=.235):
-                box(0,.01,0,.309,.019,.314,pearl,PAINT,.009)
-                box(0,-.022,0,.298,.053,.296,ink,STEEL,.013)
+                box(0,.01,0,.309,.019,.314,pearl,PEARL,.009)
+                box(0,-.006,0,.297,.013,.296,ink,RUBBER,.006)
                 for side in (-1,1):
-                    box(.139*side,-.068,.022,.017,.127,.234,dark,STEEL,.008)
-            with group(None,(0,-.119,.228),tilt=.691,yaw=.086*s):
-                box(0,0,-.037,.283,.18,.071,ink,STEEL,.013)
-                box(0,.001,.005,.235,.151,.021,alloy,CHROME,.009)
-                box(0,.001,.019,.221,.135,.023,0xffdb94,LAMP,.008)
-                for k in range(13):
-                    box((k-6)*.016,.002,.032,.002,.119,.003,0xe9ddb7,GLAZE)
+                    box(.139*side,-.07,-.023,.017,.127,.212,dark,STEEL,.008)
+            # Recess the complete reflector inside the rake of the lid.
+            with group(None,(0,-.139,.208),tilt=.655,yaw=.117*s):
+                box(0,-.026,-.039,.282,.131,.079,ink,RUBBER,.013)
+                box(0,.044,-.012,.282,.045,.023,ink,RUBBER,.006)
+                box(0,-.003,.002,.25,.162,.017,graphite,STEEL,.008)
+                box(0,0,.009,.234,.15,.014,alloy,CHROME,.005)
+                box(0,0,.017,.222,.135,.009,0xc79a63,LENS,.004)
+                # Fresnel facets. A small warm centre shines through a
+                # shallow concave reflector and a fluted clear front.
+                for k in range(-10,11):
+                    xk = k*.0101
+                    tint = 0xffda92 if k%3==0 else 0xc49964 if k%2 else 0xdcb477
+                    box(xk,0,.022,.008,.123,.002,tint,HALOGEN)
+                    box(xk-.003,0,.024,.0016,.125,.001,0x948677,LENS)
                 for k in (-1,1):
-                    box(0,k*.041,.032,.206,.003,.003,0xddb06a,GLAZE)
-                    tube((k*.119,.074,.012),(k*.119,.074,.022),.008,steel,CHROME,6)
-                ball((0,.002,.035),(.028,.022,.006),0xffedb5,BULB)
+                    box(0,k*.041,.025,.21,.002,.002,0xb68746,LENS)
+                    box(0,k*.052,.025,.194,.0015,.002,0xffdb94,HALOGEN)
+                    for h in (-1,1):
+                        tube((k*.121,h*.076,.009),(k*.121,h*.076,.016),.006,steel,CHROME,6)
+                        tube((k*.121,h*.076,.016),(k*.121,h*.076,.017),.002,ink,MATTE,5)
+                for i, size in enumerate((.047,.031,.013)):
+                    tint = (0xeeb266,0xffdd97,0xffeed3)[i]
+                    ball((0,.002,.026+i*.0018),(size,.68*size,.002),tint,HALOGEN if i!=2 else BULB,16,6)
+                curve([(-.114,-.082,.009),(-.082,-.095,0),(.066,-.093,-.012),(.131,-.085,-.021)],.003,tyre,RUBBER)
 
 
 def wheels():
@@ -232,33 +283,45 @@ def wheels():
             with group(None,(side*.767,.317,z),0 if side>0 else pi):
                 lathe(origin,X,[(-.119,.209),(-.116,.27),(-.102,.298),(-.089,.31),(-.065,.317),
                       (.061,.317),(.086,.311),(.103,.298),(.114,.27),(.115,.218),(.102,.211)],
-                      0x232327,RUBBER,44,False)
+                      0x252427,TREAD,60,False)
                 for x in (-.053,-.017,.017,.053):
-                    ring((x,0,0),X,.316,.0031,0x15161a,RUBBER,40,4)
-                for r in (.287,.249,.23):
-                    ring((.114,0,0),X,r,.002,dark,RUBBER,36,4)
+                    ring((x,0,0),X,.3165,.0029,0x15161a,RUBBER,58,4)
+                for x,r in ((.108,.284),(.1139,.249),(.115,.23)):
+                    ring((x,0,0),X,r,.0019,dark,RUBBER,44,4)
                 lathe(origin,X,[(-.11,.22),(.109,.22),(.119,.218),(.12,.211),(.11,.208),
-                       (.08,.206),(.053,.202),(-.09,.202)],alloy,CHROME,40,False)
-                lathe(origin,X,[(-.009,.152),(.011,.152),(.012,.067),(.038,.063)],steel,STEEL,30)
+                       (.08,.206),(.053,.202),(-.09,.202)],alloy,CHROME,52,False)
+                lathe(origin,X,[(.117,.215),(.119,.211),(.111,.207),(.09,.205),(.053,.201),
+                      (.015,.198),(-.065,.197)],dish,PAINT,52,False)
+                # Recessed rotor, vents, calliper, dust shield.
+                lathe(origin,X,[(-.021,.151),(-.009,.152),(.011,.152),(.012,.067),(.038,.063)],
+                      steel,STEEL,36)
                 for r in (.09,.122,.139):
-                    ring((.012,0,0),X,r,.002,alloy,STEEL,24,4)
-                box(-.006,0,.129,.072,.134,.067,0x564f49,STEEL,.013)
-                tube((.02,0,0),(.059,0,0),.071,dish,PAINT,24)
+                    ring((.012,0,0),X,r,.0013,alloy,STEEL,36,4)
+                for i in range(24):
+                    a=i*tau/24
+                    r=.115+.014*(i%2)
+                    y,t=r*cos(a),r*sin(a)
+                    tube((.011,y,t),(.013,y,t),.003,ink,MATTE,5)
+                box(-.006,0,.129,.072,.134,.067,0x504a47,STEEL,.013)
+                box(.03,0,.138,.016,.111,.032,0x847567,STEEL,.007)
+                lathe(origin,X,[(-.009,.051),(.027,.07),(.045,.07),(.051,.06),(.052,.031)],dish,PAINT,32)
                 for i in range(6):
                     # Six curved spokes with a flared outer end.
-                    with group(None,roll=0,tilt=i*tau/6+.19):
-                        strip([[(a,b,c) for a,c in ((x-.019,-w),(x-.004,-w),(x,-w*.76),
-                                   (x,w*.76),(x-.004,w),(x-.019,w),(x-.019,-w))]
-                               for x,b,w in ((.058,.046,.039),(.074,.079,.026),
-                                             (.088,.131,.021),(.086,.18,.023),(.078,.209,.029))],
+                    with group(None,tilt=i*tau/6+(.272 if z<0 else -.032)):
+                        strip([[(a,b,c) for a,c in ((x-.021,-w),(x-.006,-w),(x,-w*.76),
+                                   (x,w*.76),(x-.006,w),(x-.021,w),(x-.021,-w))]
+                               for x,b,w in ((.048,.043,.033),(.056,.067,.027),(.072,.093,.023),
+                                             (.084,.129,.021),(.087,.168,.022),(.083,.186,.026),(.069,.205,.037))],
                               dish,PAINT,True)
                 for i in range(5):
                     a=i*tau/5
                     y,t=.041*cos(a),.041*sin(a)
-                    tube((.057,y,t),(.066,y,t),.013,ink,STEEL,10)
-                    tube((.067,y,t),(.082,y,t),.0095,0x39383a,STEEL,6)
-                tube((.059,0,0),(.065,0,0),.022,ink,STEEL,16)
-                ring((.066,0,0),X,.021,.003,steel,CHROME,14,4)
+                    tube((.046,y,t),(.054,y,t),.012,ink,STEEL,10)
+                    tube((.054,y,t),(.066,y,t),.0095,0x494647,CHROME,6)
+                    tube((.066,y,t),(.067,y,t),.005,graphite,STEEL,7)
+                tube((.052,0,0),(.054,0,0),.024,ink,STEEL,16)
+                ring((.057,0,0),X,.026,.004,dish,PAINT,18,5)
+                tube((.047,.139,-.132),(.081,.139,-.132),.005,tyre,RUBBER,7)
                 tube((-.13,.0,0),(-.063,.0,0),.054,iron,STEEL)
                 # Pocket under the arch. The inner suspension is visible
                 # under the car when raised.
@@ -271,55 +334,103 @@ def cabin():
     for s in (-1,1):
         box(.758*s,.611,-.081,.059,.43,1.104,tyre,RUBBER,.021)
         box(.708*s,.59,-.14,.085,.057,.363,0x434047,FABRIC,.021)
-        tube((.668*s,.734,-.051),(.668*s,.734,.079),.016,steel,STEEL)
-    box(0,.655,.453,1.45,.292,.373,tyre,RUBBER,.051)
+        box(.732*s,.709,-.043,.032,.17,.63,0x3c393c,FABRIC,.014)
+        box(.701*s,.725,.018,.039,.065,.201,tyre,RUBBER,.012)
+        box(.681*s,.724,.018,.009,.038,.152,ink,RUBBER,.004)
+        curve([(.675*s,.729,-.019),(.664*s,.736,.012),(.669*s,.736,.079)],.008,steel,CHROME)
+        box(.691*s,.62,-.166,.061,.012,.11,tyre,RUBBER,.004)
+        for z in (-.194,-.148):box(.69*s,.628,z,.029,.009,.028,ink,STEEL,.002)
+        box(.727*s,.803,-.155,.044,.023,.738,ink,RUBBER,.004)
+        box(.713*s,.816,-.435,.016,.026,.046,steel,STEEL,.006)
+        for j in range(7):
+            box(.718*s,.485,.083-j*.017,.028,.083,.005,ink,RUBBER)
+    box(0,.677,.453,1.45,.248,.373,tyre,RUBBER,.042)
     box(0,.797,.52,1.465,.074,.38,dark,FABRIC,.024)
     box(.361,.775,.318,.506,.19,.228,ink,RUBBER,.043)
     box(.365,.801,.305,.532,.161,.219,0x2d2b2e,RUBBER,.049)
-    with group(None,(.37,.757,.192),pi,tilt=-.184):
-        for x,r in ((-.17,.04),(-.073,.067),(.067,.067),(.166,.04)):
-            tube((x,0,0),(x,0,.01),r,ink,RUBBER,20)
-            ring((x,0,.011),Z,r*.952,.003,steel,CHROME,21,4)
-            for i in range(15):
-                a=tau*(.61-i*.049)
-                box(x+r*.806*cos(a),r*.806*sin(a),.012,.0036,.0036,.001,0xe19155)
-            curve([(x,0,.013),(x-r*.66,-r*.23,.013)],.0025,red)
-        box(.0,-.051,.015,.045,.009,.006,0xff9934)
+    # Recessed dash from the left-hand-drive car, small stacked gauges
+    # beside the orange tach and 180 mph speedometer.
+    with group(None,(.379,.766,.181),pi,tilt=-.164):
+        box(0,0,-.013,.456,.179,.035,0x15151a,RUBBER,.013)
+        placard((0,0,.0055),.418,.157,(1068,1244,716,268),kind=DETAIL)
+        for x,y,r in ((-.17,.038,.034),(-.17,-.038,.034),(-.046,0,.072),(.113,0,.071)):
+            ring((x,y,.006),Z,r+.002,.002,0x24262b,RUBBER,28,5)
+            tube((x,y,.006),(x,y,.011),r*.061,0x39393f,STEEL,9)
+        box(.222,.008,.011,.014,.042,.019,0x8f161f,PAINT,.004)
+        box(.223,.01,.021,.006,.007,.002,ink)
+        for s in (-1,1):
+            box(.199*s,-.073,.016,.027,.009,.019,ink)
     for s in (-1,1):
-        box(.57*s,.746,.26,.12,.075,.059,ink,STEEL,.009)
-        for k in range(5): box(.57*s,.72+k*.011,.228,.106,.002,.003,graphite)
-    with group(None,(.005,.617,.232),pi):
-        box(0,0,0,.243,.279,.137,dark,RUBBER,.021)
-        for i in range(3):
-            box(0,-.002+i*.048,.072,.221,.039,.014,ink,MATTE,.003)
-            box(0,-.007+i*.048,.081,.099,.009,.006,0x913928)
-            tube((-.083,i*.048,.072),(-.083,i*.048,.091),.012,alloy,CHROME)
-        box(0,-.062,.081,.206,.077,.022,0x121419)
-        tube((-.073,-.064,.088),(-.073,-.064,.109),.022,graphite,CHROME)
-        box(.031,-.052,.096,.109,.013,.003,0x487882,GLAZE)
+        box(.641*s,.749,.26,.091,.075,.059,ink,STEEL,.009)
+        for k in range(5): box(.641*s,.72+k*.011,.228,.076,.002,.003,graphite)
+    with group(None,(-.009,.61,.233),pi):
+        box(0,0,0,.243,.29,.137,dark,RUBBER,.021)
+        placard((0,0,.069),.216,.247,(1796,1244,236,266),kind=DETAIL)
+        for x in (-.06,.06):
+            box(x,.101,.072,.012,.007,.009,steel,RUBBER)
+        for x,y in ((-.081,.027),(.046,.012)):
+            box(x,y,.074,.022,.008,.012,graphite,STEEL,.003)
+        lathe((-.077,-.035,.069),Z,[(0,.02),(.004,.023),(.012,.022),(.016,.017)],steel,CHROME,18)
+        tube((-.077,-.035,.083),(-.077,-.035,.087),.017,graphite,STEEL,18)
+        for i in (-1,1):
+            tube((.094,-.036+i*.012,.069),(.094,-.036+i*.012,.075),.005,steel,STEEL,8)
+        box(.001,-.102,.074,.196,.03,.008,ink,RUBBER,.003)
+        box(.0,-.177,.043,.194,.083,.061,0x232226,PAINT,.01)
+        tube((.086,-.175,.072),(.086,-.175,.087),.022,0x92351e,GLAZE)
+        tube((.086,-.175,.083),(.086,-.175,.099),.018,tyre,RUBBER)
+        box(0,.203,-.006,.184,.023,.163,ink,RUBBER,.009)
+        box(.037,.219,-.029,.045,.02,.034,dish,PAINT,.006)
+        box(.037,.219,-.009,.029,.012,.005,ink)
     box(0,.373,-.102,.266,.185,.664,dark,RUBBER,.045)
     lathe((-.046,.447,.008),Y,[(0,.077),(.031,.067),(.041,.061),(.07,.028),(.083,.022)],ink,RUBBER,12)
     tube((-.046,.482,.008),(-.046,.642,.008),.013,steel,CHROME)
     lathe((-.046,.566,.008),Y,[(0,.022),(.01,.033),(.077,.035),(.085,.028)],ink,GLAZE,14)
     tube((-.046,.651,.008),(-.046,.655,.008),.019,brass,CHROME)
     tube((.066,.438,-.227),(.066,.581,-.043),.027,tyre,RUBBER)
-    tube((.066,.58,-.043),(.066,.603,-.016),.013,0xca1738,PAINT)
+    tube((.066,.58,-.043),(.066,.603,-.016),.01,0xd01838,PAINT)
+    tube((.066,.603,-.016),(.066,.606,-.013),.015,0xcd0e34,PAINT)
+    for i in range(6):
+        a=tau*i/6
+        tube((-.046+.012*cos(a),.654,.008+.012*sin(a)),(-.046+.012*cos(a),.656,.008+.012*sin(a)),
+             .003,alloy,CHROME,7)
+    # Column stalks, ignition keys and a folded lanyard.
+    for s in (-1,1):
+        tube((.37,.69,.052),(.37+s*.142,.719,.022),.009,ink,RUBBER)
+        tube((.37+s*.119,.714,.032),(.37+s*.163,.724,.015),.015,tyre,RUBBER)
+    tube((.33,.68,.041),(.296,.68,.041),.016,steel,CHROME,16)
+    box(.278,.67,.041,.039,.022,.019,ink,RUBBER,.005)
+    ring((.262,.65,.041),Z,.018,.002,alloy,CHROME,14)
+    with group(None,(.26,.638,.041),tilt=-.855,roll=-.757):
+        box(.001,-.004,0,.023,.026,.004,brass,STEEL,.003)
+        box(-.002,-.031,0,.009,.052,.004,brass,STEEL)
+        for i in range(4):box(.003,-.026-.008*i,0,.007,.004,.004,brass,STEEL)
+        ball((.022,-.021,.009),(.014,.028,.008),ink,RUBBER)
+    curve([(.26,.64,.041),(.173,.618,.068),(.116,.559,.076),(.084,.473,.031),(.026,.464,-.066),
+           (.021,.462,-.119),(.081,.468,-.041),(.096,.468,.029),(.12,.593,.042),(.251,.64,.044)],.006,tyre,FABRIC)
     # MOMO wheel with drilled spokes.
     tube((.37,.656,.283),(.37,.757,-.083),.058,ink,RUBBER)
     with group(None,(.369,.759,-.077),pi,tilt=-.348):
-        ring(origin,Z,.164,.017,ink,RUBBER,38,10)
+        ring(origin,Z,.164,.017,ink,RUBBER,52,10)
+        for s in (-1,1):
+            grip=[(s*.164*cos(.14+i*.051),.164*sin(.14+i*.051),0) for i in range(9)]
+            curve(grip,[.0178,.0196,.0204,.02,.0195,.019,.0188,.0185,.0178],tyre,RUBBER,11)
+            for x in (.141,.151):
+                curve([(s*x,.015,.008),(s*x,.039,.008),(s*x*.97,.051,.002)],.0035,tyre,RUBBER)
+        ring(origin,Z,.155,.0011,0x696764,FABRIC,48,4)
         for a in (0,-1.571,1.571):
             with group(None,roll=a):
                 strip([[(x,y,z) for x,z in ((-w,0),(w,0),(w,-.007),(-w,-.007),(-w,0))]
                        for w,y in ((.041,-.028),(.022,-.096),(.034,-.157))],alloy,CHROME)
                 for i in range(3):
                     tube((0,-.071-i*.023,.001),(0,-.071-i*.023,.003),.0055,ink,MATTE,8)
+                box(0,-.139,.001,.056,.044,.026,tyre,RUBBER,.008)
         tube((0,0,-.027),(0,0,.014),.049,steel,CHROME,18)
         tube((0,0,.014),(0,0,.03),.033,ink)
         placard((0,0,.031),.046,.016,(1024,176,178,61))
         for i in range(6):
             tube((.04*cos(i*pi/3),.04*sin(i*pi/3),.014),(.04*cos(i*pi/3),.04*sin(i*pi/3),.017),.004,ink,STEEL,6)
     # Mirror and the no-pistons air freshener.
+    beam((0,1.143,-.052),(0,1.192,.048),.023,.022,ink,RUBBER)
     box(0,1.145,-.057,.211,.065,.044,ink,RUBBER,.012)
     box(0,1.145,-.081,.19,.047,.005,0x778588,CHROME)
     curve([(-.031,1.127,-.048),(.006,1.009,-.071),(.024,1.127,-.058)],.002,ink)

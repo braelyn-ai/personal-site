@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { AppState } from '../types'
-import { across, bay, depth, entrance, fridgeHinge, motorcycles } from './plan'
+import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles } from './plan'
 
 type Action = { label: string, run(): void }
 
@@ -11,7 +11,7 @@ export function bikeView(bike: typeof motorcycles[number]) {
     const center = new T.Vector3(entrance.x+units*bike.z,floor+units*.624,entrance.z-units*bike.x)
     let angle = bike.yaw + (bike.x > 0 ? .863 : -.613)
     const view = {
-        center, eye: new T.Vector3(), width: 0, height: 0,
+        kind: 'bike' as const, center, eye: new T.Vector3(), width: 0, height: 0,
         turn(delta: number) {
             angle = T.MathUtils.clamp(angle-delta,bike.left,bike.right)
             view.eye.set(2.12*Math.cos(angle),.157,-2.12*Math.sin(angle)).multiplyScalar(units).add(center)
@@ -20,6 +20,34 @@ export function bikeView(bike: typeof motorcycles[number]) {
             view.height = units*(1.64 + .72*Math.cos(angle-bike.yaw)**2)
         },
     }
+    view.turn(0)
+    return view
+}
+
+// The lens stays where the driver's eyes would be. A look only changes
+// direction, even in portrait and while the carriage is travelling.
+export function cabinView(lift: number) {
+    const { x, z, floor, units } = entrance
+    const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
+    const eye = new T.Vector3(
+        x+units*(bay.z-driver.x*sn+driver.eyeZ*cs), 0,
+        z-units*(bay.x+driver.x*cs+driver.eyeZ*sn))
+    const center = new T.Vector3()
+    let pan = .25, pitch = -.455
+    const view = {
+        kind: 'cabin' as const, eye, center,
+        turn(dx: number, dy = 0) {
+            pan = T.MathUtils.clamp(pan+dx,-.834,1.51)
+            pitch = T.MathUtils.clamp(pitch-dy,-1.082,.297)
+            const yaw = bay.yaw-pan
+            center.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch)).add(eye)
+        },
+        follow(height: number) {
+            eye.y = floor + (height+driver.eyeY)*units
+            center.y = eye.y + Math.sin(pitch)
+        },
+    }
+    view.follow(lift)
     view.turn(0)
     return view
 }
@@ -77,6 +105,10 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             click(337,.12)
         },
     }
+    const cabin = {
+        label: 'look inside the RX-7',
+        run() { state.vehicle = cabinView(carriage.position.y) },
+    }
     const bedroom = {
         label: 'try bedroom door · locked',
         run() {
@@ -105,7 +137,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         mesh: bike.mesh,
         action: {
             label: 'inspect '+bike.name,
-            run() { state.motorcycle = bikeView(bike) },
+            run() { state.vehicle = bikeView(bike) },
         },
     }))
     const helmets = ['Blue','Orange'].map(color => {
@@ -130,7 +162,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const helmet = { name:'Shoei'+color, pivot, inner, upright, rise, action, base:0, amount:0, previous:0 }
         return helmet
     })
-    const bayActions = [headlights,raise]
+    const bayActions = [headlights,raise,cabin]
     const bikesOnly = [...helmets.map(h => h.action),...bikes.map(bike => bike.action)]
     const both = [...bikesOnly,...bayActions]
 
@@ -155,6 +187,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.inner.attach(child)
             const action = ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
+                child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
                 ['Turntable','Platter'].includes(name) ? player :
@@ -173,7 +206,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function nearby(position: T.Vector3): Action[] {
-        if (state.helmet || state.motorcycle) return []
+        if (state.helmet || state.vehicle) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
@@ -189,6 +222,15 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const match = ray.intersectObjects(targets,false)[0]
         if (!match || match.distance>4.8*entrance.units) return
         const action = actions.get(match.object)
+        // The side glass is wound down. A hit on the wheel, door card
+        // or seat through that opening also reaches the cockpit.
+        if (action === headlights && match.object.name === 'FC_Solid' && available.includes(cabin)) {
+            const pt = carriage.worldToLocal(match.point.clone())
+            const dx = pt.x-bay.x, dz = pt.z-bay.z
+            const u = dx*Math.cos(bay.yaw)-dz*Math.sin(bay.yaw)
+            const v = dx*Math.sin(bay.yaw)+dz*Math.cos(bay.yaw)
+            if (Math.abs(u)<.754 && v>-.852 && v<.524 && pt.y>.34 && pt.y<1.17) return cabin
+        }
         if (action && available.includes(action)) return action
     }
 
@@ -201,6 +243,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             return value + Math.sign(target-value)*dt*speed
         }
         carriage.position.y = ease(carriage.position.y,lift,.478)
+        if (state.vehicle?.kind === 'cabin') state.vehicle.follow(carriage.position.y)
         swing = ease(swing,opened ? 1 : 0,1.52)
         door.rotation.y = 1.5 * T.MathUtils.smoothstep(swing,0,1)
         for (const h of helmets) {

@@ -7,6 +7,7 @@ import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
 import { frontDance, stepDistance, walkable } from '../dev/src/club/path'
+import { driver, entrance } from '../dev/src/home/plan'
 
 test('the floor keeps a route to the decks and enough space for each dancer', () => {
     const people = crowdLayout()
@@ -180,6 +181,32 @@ test('standing still relaxes the first-person rig and walking swings opposite ar
         const right=point(data,0,'handR',2,6.52,.38)
         const leg=point(data,0,'bootR',1.04,.85,0).z-point(data,0,'bootL',-1.04,.85,0).z
         expect((left.z-right.z)*leg).toBeGreaterThan(3)
+    }
+})
+
+test('the driver holds the wheel and shifter without the dance or walking pose leaking through', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    const offset = new Vector3(driver.x,driver.baseY,driver.baseZ)
+    const local = (bone: string,x: number,y: number,z: number) =>
+        point(data,0,bone,x,y,z).divideScalar(entrance.units).add(offset)
+    // The exported rig names sides by the +X/-X axis. The FC faces +Z.
+    const wheel = new Vector3(.369,.759,-.077)
+    const knob = new Vector3(-.046,.655,.008)
+    for (const beat of [0,1.5,4,16.75]) {
+        pose(0,visitor,beat,1,0,0,undefined,1,true)
+        const left = local('handR',2,6.52,.38)
+        const right = local('handL',-2,6.52,.38)
+        expect(left.distanceTo(wheel)).toBeWithin(.15,.19)
+        expect(left.y).toBeGreaterThan(wheel.y+.08)
+        expect(left.x).toBeGreaterThan(wheel.x+.07)
+        expect(right.distanceTo(knob)).toBeWithin(.09,.14)
+        expect(right.y).toBeGreaterThan(knob.y)
+        for(const s of [-1,1]) {
+            const ankle = local(s>0?'bootR':'bootL',s*1.04,.85,0)
+            expect(ankle.y).toBeWithin(.398,.413)
+            expect(ankle.z).toBeWithin(.29,.32)
+        }
     }
 })
 

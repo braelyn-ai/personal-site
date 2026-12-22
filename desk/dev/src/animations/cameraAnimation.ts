@@ -77,10 +77,17 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         roll = .023*sway + .039*Math.sin(b*.27+.68)
         fov = (camera.aspect<1 ? 89 : 74)+3.6*Math.sin(b*.35)-hit*1.6
         blend = 1
+    } else if (state.vehicle?.kind === 'cabin') {
+        // Cut through the windscreen, keeping the viewpoint attached to
+        // the seat without blending the lens through the shell or posts.
+        blend = 1
+        eye = state.vehicle.eye
+        target = state.vehicle.center
+        fov = camera.aspect < 1 ? 102 : 85
     } else {
         const focus = state.isFocusingOnBooth ? booth : state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
-            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet ?? state.motorcycle
+            state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.helmet ?? state.vehicle
         if (focus) {
             let height = focus.height
             if (focus === screen) {

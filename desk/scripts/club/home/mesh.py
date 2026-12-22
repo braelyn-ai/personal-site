@@ -17,6 +17,7 @@ from mathutils.bvhtree import BVHTree
 MATTE, STEEL, CHROME, TIMBER, SLAB, BRICK, STUCCO, PAINT, RUBBER, FABRIC, LEAF, BULB, LED, RECORD, DISC, LAMP, TILE, GLAZE = range(18)
 TERRAZZO, ZELLIGE, WEAVE, PEGBOARD, MURAL = 18, 19, 20, 21, 22
 VISOR, GLASS, SKY, PRINT, DETAIL = 23, 24, 25, 26, 27
+PEARL, LENS, HALOGEN, TREAD = 28, 29, 30, 31
 ink, tyre, iron, graphite, steel, alloy, bright = 0x141619, 0x232327, 0x333333, 0x454448, 0x717275, 0xb9b8b2, 0xe7e2db
 ash, oak, walnut, brass, leather, clay = 0xca945d, 0xaf7342, 0x7d4426, 0xc8924f, 0xaf592e, 0xbd522f
 milk, paper, amber, red, blue = 0xf3e7d4, 0xfff8eb, 0xffca70, 0xb32e1b, 0x0052aa
@@ -260,7 +261,7 @@ def finish_scene(bake, destination):
             face.use_smooth = smooth
             n = face.normal
             col = tuple(((rgb >> shift & 255) / 255)**2.2 for shift in (16,8,0))
-            trace = tree is not None and surface == 'Solid' and kind not in (BULB, LED, LAMP, RECORD) and not label.startswith(('Outside','FridgeDoor')) and label != 'Slab'
+            trace = tree is not None and surface == 'Solid' and kind not in (BULB, LED, LAMP, HALOGEN, RECORD) and not label.startswith(('Outside','FridgeDoor')) and label != 'Slab'
             for index, j in enumerate(face.loop_indices):
                 vi = geom.loops[j].vertex_index
                 shade = 1.

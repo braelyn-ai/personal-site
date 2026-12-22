@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
-import { across, bay, depth, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
+import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
 
@@ -164,7 +164,7 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     home.mount(scene)
     const near = at(.32,-9.6)
     const actions = home.nearby(new Vector3(near.x,-14,near.y))
-    expect(actions).toHaveLength(6)
+    expect(actions).toHaveLength(7)
     for (const [i,bike] of motorcycles.entries()) {
         const part = shells[i]
         const world = () => part.getWorldPosition(new Vector3())
@@ -192,6 +192,31 @@ test('inspection stays on the clear side of each bike and returns each helmet to
         view.turn(10)
         expect(view.eye.distanceTo(start)).toBeLessThan(1e-5)
     }
+})
+
+test('looking around the RX-7 keeps the lens fixed to the seat as the lift travels', () => {
+    const state = { softLights: false } as AppState
+    const home = mechanisms(state,{ context: { currentTime: 0, state: 'suspended' } } as AudioListener)
+    home.mount(new Group())
+    const p = at(0,-3)
+    const [,lift,inside] = home.nearby(new Vector3(p.x,-14,p.y))
+    lift.run()
+    inside.run()
+    const view = state.vehicle
+    if (view?.kind !== 'cabin') throw new Error('Missing driver view')
+
+    const start = view.eye.clone()
+    for (let i=0; i<140; i++) {
+        const {height} = home.step(.017)
+        const direction = i%2 ? 1 : -1
+        view.turn(direction*4,direction*3)
+        expect(view.eye.x).toBe(start.x)
+        expect(view.eye.z).toBe(start.z)
+        expect(view.eye.y).toBeCloseTo(entrance.floor+(height+driver.eyeY)*entrance.units,6)
+        expect(view.center.distanceTo(view.eye)).toBeCloseTo(1,6)
+        expect(Math.sign(view.center.y-view.eye.y)).toBe(-direction)
+    }
+    expect(view.eye.y-start.y).toBeCloseTo((.052-.91)*entrance.units,6)
 })
 
 test('solid furniture, lift bay, bikes and server cabinet all block the camera', () => {

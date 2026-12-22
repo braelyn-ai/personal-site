@@ -5,6 +5,7 @@ import type { Walk } from './walk'
 import { choreographer, crowdLayout, joints } from './choreography'
 import { periodOf } from './rhythm'
 import { eyeHeight } from './path'
+import { bay, driver, entrance } from '../home/plan'
 import type { crowdShadows } from './shadows'
 import crowdUrl from './assets/crowd.glb?url'
 import vertexShader from './dancer.vert?raw'
@@ -52,7 +53,7 @@ export async function fillFloor(
     })
     const personal = new THREE.ShaderMaterial({
         uniforms: { ...material.uniforms, ink: { value: markings() }, beat: { value: 0 },
-            dance: { value: 0 }, daylight: { value: 0 } },
+            dance: { value: 0 }, driving: { value: 0 }, daylight: { value: 0 } },
         vertexColors: true, vertexShader, defines: { VISITOR: 1 }, fragmentShader: beams + visitorShader,
     })
     function batch(name: string, geometry: THREE.BufferGeometry, mat: THREE.Material, max: number) {
@@ -151,20 +152,32 @@ export async function fillFloor(
 
     function firstPerson(beat: number) {
         const trip = state.trip
-        const visible = walk.enabled && !(trip?.portal === 1 && !trip.shot)
-        visitor.visible = contact.visible = visible
-        if (!visible) return
-        const dance = state.softLights ? 0 : state.dance
+        const driving = state.vehicle?.kind === 'cabin'
+        visitor.visible = driving || walk.enabled && !(trip?.portal === 1 && !trip.shot)
+        contact.visible = visitor.visible && !driving
+        if (!visitor.visible) return
+        const dance = state.softLights || driving ? 0 : state.dance
         const count = trip?.count ?? 0
         const lift = trip?.shot ? THREE.MathUtils.smoothstep(count,.8,2.4)*
             (1-THREE.MathUtils.smoothstep(count,5.5,7.9))*(trip.shot===1 ? .35 : 1) : walk.handsUp
         const clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
-        const seat = walk.seat
-        palette.pose(self,people[self],beat,clearance,dance,lift,walk.gait,seat)
+        const seat = driving ? 1 : walk.seat
+        palette.pose(self,people[self],beat,clearance,dance,lift,driving ? undefined : walk.gait,seat,driving)
         texture.needsUpdate = true
         personal.uniforms.beat.value = beat
         personal.uniforms.dance.value = dance
+        personal.uniforms.driving.value = driving ? 1 : 0
         personal.uniforms.daylight.value = THREE.MathUtils.smoothstep(-camera.position.x,57,78)
+
+        if (driving) {
+            const face = Math.PI/2 + bay.yaw
+            const offset = (driver.baseZ-driver.eyeZ)*entrance.units
+            position.set(offset*Math.sin(face),(driver.baseY-driver.eyeY)*entrance.units,offset*Math.cos(face)).add(camera.position)
+            matrix.makeRotationY(face).setPosition(position)
+            visitor.setMatrixAt(0,matrix)
+            visitor.instanceMatrix.needsUpdate = true
+            return
+        }
 
         // Anchor to the rendered view, including the turn between frames.
         // Undo the forward lean and head sway so the feet stay on the floor.

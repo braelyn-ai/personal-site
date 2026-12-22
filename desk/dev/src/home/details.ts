@@ -195,6 +195,70 @@ export function details() {
     type('N',899,1323,86,87,'#73f69c')
     for (let i=0;i<5;i++) fill(866+25*i,1457,19,24,'#7eb0bf')
     type('12:47',771,1323,86,29,'#accbe3')
+    // Analog cluster, stereo and climate controls in the FC.
+    c.save()
+    c.translate(1068,1244)
+    fill(0,0,716,268,'#333339')
+    const face = '#101016', orange = '#fc8658', silver = '#efede4'
+    function dial(x: number,y: number,r: number,values: string[],caption: string,needle = 0) {
+        circle(x,y,r+3,'#06070a')
+        circle(x,y,r,face)
+        c.save()
+        c.translate(x,y)
+        const major = values.length-1, steps = major*5
+        const start = major>3 ? 4.06 : 5.54
+        const arc = major>3 ? 4.46 : -1.71
+        for(let j=0;j<=steps;j++) {
+            const a = start+arc*j/steps
+            c.save()
+            c.rotate(a)
+            const mark = j%5===0, w = mark ? 4 : 1.7
+            fill(-w/2,-.97*r,w,r*(mark ? .126 : .061),orange)
+            if (caption==='×1000 r/min' && j>34) fill(-1.9,-.939*r,3.8,.103*r,'#ff4324')
+            c.restore()
+            if(mark && values[j/5]) {
+                const t = values[j/5], width = (.087*t.length+.037)*r
+                type(t,.71*r*Math.sin(a)-width/2,-.71*r*Math.cos(a)-.059*r,width,.115*r,orange)
+            }
+        }
+        // Long, pale needles point to the parked readings.
+        c.save()
+        c.rotate(start+arc*needle)
+        fill(-2,-.907*r,4,.93*r,silver)
+        c.restore()
+        circle(0,0,r*.089,'#26262c')
+        circle(0,0,r*.065,'#08080a')
+        const span = (caption.length>4 ? .71 : .3)*r
+        type(caption,-span/2,r*.292,span,r*.078,orange)
+        c.restore()
+    }
+    dial(66,69,57,['F','','E'],'FUEL',.16)
+    dial(66,198,57,['H','','C'],'TEMP',.93)
+    dial(280,134,123,Array.from('0123456789'),'×1000 r/min')
+    dial(551,134,121,Array.from({length:10},(_,i) => String(i*20)),'MPH')
+    fill(507,90,88,21,'#2c282c')
+    type('0 7 9 2 4 3',514,94,74,13,silver)
+    type('UNLEADED FUEL ONLY',168,22,82,9,'#f3bb66')
+    c.restore()
+    c.save()
+    c.translate(1796,1244)
+    fill(0,0,236,266,'#15141c')
+    for (let i=0;i<2;i++) for (let j=0;j<5;j++)
+        fill(6+i*117,6+j*8,105,4,'#42434a')
+    for(let i=0;i<7;i++) fill(6+i*32,57,27,17,'#38383d')
+    for (let i=0;i<7;i++) fill(14+i*32,60,11,5,'#de8056')
+    type('OFF       LO                  HI           A/C',8,83,194,9,orange)
+    fill(6,103,214,3,'#5e5d60')
+    fill(6,120,88,3,'#43a0d4')
+    fill(96,120,129,3,'#c3432d')
+    fill(5,136,224,69,'#3f4047')
+    fill(11,144,212,59,'#111319')
+    fill(17,148,185,4,'#6d7178')
+    type('Pioneer',115,154,38,7,'#959eaf',undefined,.25)
+    type('FM  1       90.3 ',76,166,104,11,'#4ba7c7')
+    for(let j=0;j<6;j++) fill(57+j*27,192,24,7,'#696b6b')
+    fill(7,214,218,49,'#030406')
+    c.restore()
     const texture = new CanvasTexture(sheet)
     texture.flipY = false
     texture.anisotropy = 4
