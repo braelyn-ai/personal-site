@@ -1,7 +1,7 @@
-"""Furniture for the listening area and the upstairs room."""
+"""Upholstery, books and listening room furniture."""
 from mesh import *
 from kitchen import cup
-from plants import herbs, trailing, paradise, ficus
+from plants import herbs
 
 indigo, olive, moss, saffron = 0x203035, 0x696230, 0x526755, 0xf3a94a
 tobacco, linen, bone, terracotta = 0xad4f23, 0xe7d2af, 0xebe2ce, 0xb24426
@@ -32,17 +32,6 @@ def book(x,y,z,w,h,d,paint,yaw=0):
             box(0,t,0,w+.006,.003,d,paint)
         box(-w*.5,h/2,0,.006,h,d,paint)
         box(-w*.5-.004,h/2,-.067,.002,h*.49,d*.187,tint(linen,.87))
-
-
-def lantern(p, mount, r, h):
-    with group(None,p):
-        tube((0,h*.36,0),(0,mount,0),.006,ink,STEEL,6)
-        profile = [(h*.55*sin(a),r*cos(a)) for a in (1.147*(i/6-1) for i in range(13))]
-        lathe(origin,Y,profile,0xffd294,LAMP,26)
-        for y,w in profile:
-            ring((0,y,0),Y,w,.004,0xb38b59,STEEL,24,4)
-        for y in (h*.506,-h*.506):
-            ring((0,y,0),Y,r*.415,.009,walnut,TIMBER,24,5)
 
 
 def rug(x,y,z,w,d):
@@ -117,79 +106,3 @@ def listening_area():
             with group(None,(-4.898+j*.786,2.296,-.043),pi):
                 box(0,0,0,.691,.888,.034,iron,STEEL)
                 placard((0,0,.019),.663,.856,(1754,598+j*356,268,345))
-
-def bed():
-    box(0,.134,0,1.997,.236,2.074,walnut,TIMBER,.021)
-    box(0,.244,0,2.332,.189,2.373,oak,TIMBER,.021)
-    pad((0,.441,0),(2.177,.339,2.21),bone,.191,True,n=28)
-    pad((0,.636,.249),(2.263,.223,1.819),linen,.314,True,n=32)
-    # Headboard and two integrated nightstands.
-    box(0,.668,-1.125,3.911,1.238,.197,oak,TIMBER,.023)
-    for i in range(43):
-        box((i-21)*.089,.761,-1.02,.067,1.008,.076,0xa96841,TIMBER,.008)
-    pad((0,.905,-.94),(2.325,.774,.125),0x6f3a24,.229,True)
-    for s in (-1,1):
-        for j in range(2):
-            with group(None,(s*.511,.866-.068*j,-.685+.249*j),s*.034,-.432+.11*j,.06*s):
-                pad(origin,(.974,.568,.284),bone if j==0 else linen,.401,True)
-        with group(None,(s*.524,.91,-.201),s*.095,-.18,s*.012):
-            pad(origin,(.502,.492,.264),moss,.459,True)
-        box(s*1.521,.424,-.73,.741,.311,.523,walnut,TIMBER,.018)
-        box(s*1.521,.445,-.455,.713,.188,.041,oak,TIMBER,.009)
-        tube((s*1.521,.449,-.429),(s*1.521,.449,-.404),.022,brass,CHROME)
-        with group(None,(s*1.627,.581,-.79)):
-            lathe(origin,Y,[(0,.089),(.052,.126),(.134,.132),(.247,.034),(.307,.031)],clay,GLAZE)
-            tube((0,.26,0),(0,.57,0),.194,0xffcf88,LAMP,18,.138)
-            for y,r in ((.26,.194),(.57,.138)): ring((0,y,0),Y,r,.007,brass,CHROME)
-        for i in range(2): book(s*1.329,.584+i*.035,-.638,.166,.032,.24,choose((ink,clay,olive)),uniform(-.35,.35))
-    pad((0,.84,-.044),(.788,.315,.211),saffron,.357,True)
-    # Drape a blanket down at either side and around the end of the duvet.
-    folds = []
-    for j in range(18):
-        t = j/17
-        row = []
-        for i in range(41):
-            u = (i-20)/20
-            x = 1.418*u
-            over = max(0,abs(x)-1.049)
-            z = .31+t*1.155+.025*sin(4*u-t*2)
-            drop = max(0,z-1.131)
-            h = .791-.851*over**1.18 - .823*drop + .012*sin(11*u+7*t)+.012*sin(36*u+3*t)
-            row.append((x-.51*over**1.1*(1 if u>0 else -1),h,z-.734*drop))
-        folds.append(row)
-    strip(folds,moss,FABRIC,True)
-    for j in (1,3,14,15): curve([V(p)+Y*.004 for p in folds[j]],.008,linen,FABRIC,6)
-
-
-def bedroom():
-    with group('Bedroom',(0,3.52,0)):
-        rug(-4.035,0,-15.268,4.412,3.884)
-        with group(None,(-4.035,0,-15.363)): bed()
-        lantern((-4.08,2.39,-14.75),.861,.565,.629)
-        # Curtains turn part of the clerestory into soft indirect light.
-        for x,w in ((-8.416,1.719),(-5.347,.848),(-1.361,1.14)):
-            rows = []
-            for j in range(6):
-                rows.append([(x+w*(i/24-.5)*(1-.026*j),.051+j*.576+.023*sin(i*1.178),
-                              -17.882+.084*cos(2.42*i+.116*j)) for i in range(25)])
-            strip(rows,0xe6d4b8,FABRIC,True)
-        for x,z,h,fn,paint in ((-1.465,-14.108,1.879,paradise,milk),(-6.735,-16.313,2.26,ficus,clay),
-                               (-1.32,-15.209,1.08,paradise,clay)):
-            with group(None,(x,0,z)): fn(h,paint)
-        # A low credenza with books and a ceramic vessel under the far sash.
-        box(-3.13,.384,-17.421,3.725,.564,.524,walnut,TIMBER,.01)
-        for s in (-1,1):
-            box(-3.13+s*1.694,.099,-17.421,.16,.193,.385,iron,STEEL)
-        for i in range(18):
-            h = uniform(.183,.323)
-            box(-4.21+i*.057,.669+h*.5,-17.395,.05,h,.223,choose((olive,indigo,linen,clay,walnut,saffron)))
-        with group(None,(-2.575,.666,-17.471)): herbs(.497,milk)
-        lathe((-1.943,.666,-17.393),Y,[(0,.081),(.127,.151),(.239,.146),(.361,.041),(.523,.041)],terracotta,GLAZE)
-        with group(None,(-8.916,0,-15.921),pi/2):
-            for i in range(5):
-                box((i-2)*.732,1.264,0,.722,2.528,.71,oak,TIMBER,.013)
-                box((i-2)*.732+.242,1.121,.372,.03,.69,.038,brass,CHROME,.005)
-        trailing((-6.18,1.931,-13.75),1.033,.173,milk,1.233)
-        with group(None,(-.911,1.736,-16.579),-pi/2):
-            box(0,0,0,1.07,1.392,.028,walnut,TIMBER)
-            placard((0,0,.016),1.031,1.351,(1754,1310,268,345))

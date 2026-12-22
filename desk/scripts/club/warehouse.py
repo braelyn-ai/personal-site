@@ -12,7 +12,8 @@ from bikes import build_bikes
 from listening import build_audio
 from plants import build_garden
 from kitchen import kitchen
-from interior import bedroom, listening_area
+from interior import listening_area
+from bedroom import bedroom
 from workshop import build_workshop
 from mural import build_mural
 

@@ -8,6 +8,7 @@ import { listener } from '../sound'
 import { mechanisms } from './mechanisms'
 import { graphics } from './graphics'
 import { details } from './details'
+import { vanityMirror } from './mirror'
 import warehouseUrl from '../club/assets/warehouse.glb?url'
 import contactUrl from '../club/assets/footprint.png?url'
 
@@ -76,6 +77,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     }
 
     const interactive = mechanisms(state,listener)
+    let reflect: ReturnType<typeof vanityMirror>
     let pending = false
     let retry = 0
     async function load(loader: GLTFLoader) {
@@ -96,6 +98,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             })
             interactive.mount(scene)
             building.add(scene)
+            reflect = vanityMirror(building,renderer,mobile)
             state.warehouseReady = true
         } catch (error) {
             retry = performance.now() + 6000
@@ -125,6 +128,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             traceSun()
             shadowTime = time
         }
+        reflect?.(camera)
     }
     return {
         building, update, load,

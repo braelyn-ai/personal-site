@@ -191,7 +191,7 @@ void main(){
         ao=1.; kind=0;
         #ifdef DETAIL
         // Below the fridge labels the atlas mostly holds paintwork.
-        if(surface.y>.18) kind=7;
+        if(surface.y>.18 && surface.y<.854) kind=7;
         if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
             gl_FragColor=vec4(col*.76,1.);
             return;
@@ -282,6 +282,11 @@ void main(){
         col*=.9+.2*fine;
     }else if(kind==9){
         col*=.64+.57*detail+.13*medium;
+        if(p.y>3.5 && p.z< -13.1) {
+            // Velvet catches the grazing light of the chandelier.
+            col*=.83+.24*abs(n.y)+.11*cloud;
+            col+=vec3(.066,.008,.016)*edge*(.4+col.r);
+        }
         col+=edge*.023;
         rough=.96;
     }else if(kind==10){
@@ -336,7 +341,7 @@ void main(){
     float shade=clamp(.65+.35*n.y,.26,1.);
     vec3 ambient=skylight*(.26+.54*right*diffuse(n,vec3(.83,.56,.0))+.72*north*diffuse(n,vec3(.0,.4,-.92)))*openSpace*shade;
     ambient+=vec3(.345,.245,.178)*(.52+.3*n.y+.20*right)*(.75+.25*openSpace);
-    ambient+=warmth*(.68*pool(p-vec3(-4.9,2.49,-15.86),2.6)+.82*pool(p-vec3(-4.35,5.63,-14.87),2.51));
+    ambient+=warmth*(.68*pool(p-vec3(-4.9,2.49,-15.86),2.6)+.6*pool(p-vec3(-4.27,5.98,-14.345),2.51));
     if(p.z < -13.1 && p.y<3.3) {
         vec3 counter=p-vec3(-4.55,1.63,-17.53);
         ambient+=warmth*1.06*pool(counter*vec3(.12,1.,1.),.62);
@@ -349,10 +354,16 @@ void main(){
     ambient+=warmth*.86*pool(p-vec3(-5.62,1.51,-1.702),1.01);
     vec3 bench=p-vec3(6.13,2.18,-12.49);
     ambient+=vec3(.94,.73,.47)*pool(bench*vec3(.32,1.,1.4),.79);
-    if(p.z < -13.1 && p.y>3.5) {
-        ambient+=warmth*.84*pool(p-vec3(-5.662,4.52,-16.153),.77);
-        ambient+=warmth*.84*pool(p-vec3(-2.408,4.52,-16.153),.77);
-        ambient+=skylight*pool(p-vec3(-4.3,5.62,-17.95),1.62)*.81;
+    if(p.z < -13.08 && p.y>3.5 && p.x<-.8) {
+        vec3 crown=p-vec3(-4.27,6.14,-14.345);
+        ambient*=vec3(.88,.7,.67);
+        ambient+=vec3(1.37,.64,.29)*pool(vec3(length(crown.xz)-.67,crown.y,0.),.88);
+        vec3 shadeLight=p-vec3(-4.267,4.68,-16.757);
+        shadeLight.x=abs(shadeLight.x)-1.592;
+        ambient+=vec3(1.36,.097,.083)*pool(shadeLight,.91);
+        ambient+=vec3(1.18,.08,.113)*pool((p-vec3(-4.27,5.54,-17.81))*vec3(.46,1.,1.),1.16);
+        ambient+=vec3(1.52,1.05,.72)*pool(p-vec3(-1.64,4.983,-15.03),.86);
+        ambient+=vec3(.75,.73,.77)*pool(p-vec3(-7.363,5.139,-17.644),1.16);
     }
     ambient+=warmth*.21*pool(p-vec3(-8.86,3.54,-8.6),2.95);
     vec3 artwork=p-vec3(-9.17,3.83,-7.72);

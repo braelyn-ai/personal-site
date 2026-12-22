@@ -283,6 +283,19 @@ export function details() {
     fill(1444,1656,511,14,'#edeff9')
     type('YAMAHA',1444,1685,470,55,'#dfdfe2','bold 100px Arial',.28)
 
+    // Mirrored acanthus leaves on the crimson wallpaper.
+    c.save()
+    c.translate(138,1897)
+    for (const sx of [-1,1]) {
+        c.save()
+        c.scale(sx,1)
+        shape('M0 -123Q36 -83 14 -64L0 -29L6 -81L0 -100Z M0 49C54 6 -4 -28 40 -66C31 -35 58 -54 65 -81C82 -31 35 -17 29 -45C19 -14 42 13 0 49Z','#240c17')
+        shape('M0 94C26 81 7 28 54 -4C88 -28 84 -62 92 -71C93 -35 131 -64 120 -20Q96 17 74 -1C47 -13 26 34 22 55Q48 6 79 28Q93 41 74 52Q55 59 59 38C36 44 31 105 0 117Z','#280d1b')
+        shape('M0 68L11 46L0 99Z M111 4Q109 51 84 80Q137 63 111 4Z M46 122Q53 96 76 90L68 120Z','#240c17')
+        circle(97,-21,6,'#341224')
+        c.restore()
+    }
+    c.restore()
     const texture = new CanvasTexture(sheet)
     texture.flipY = false
     texture.anisotropy = 4

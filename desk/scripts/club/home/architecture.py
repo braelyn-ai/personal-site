@@ -197,10 +197,14 @@ def mezzanine():
     box(-5.03,6.808,-12.881,8.85,.218,.14,frame,STEEL)
     # The room is closed by two full-height steel sash windows and a
     # solid, locked walnut door. Leave a generous view of the bed.
-    for i in range(2):
-        with group(None, (-5.285+3.022*i, 0, -12.995)):
-            window(2.943,3.715,6.69,3,2)
-            box(0,3.59,0,3.048,.241,.15,iron,STEEL)
+    with group(None,(-3.774,0,-12.995)):
+        # A high transom leaves a clear sight line from the landing.
+        window(5.96,3.715,6.69,1,1)
+        box(0,6.329,0,5.96,.041,.092,frame,STEEL)
+        for i in range(-2,3):
+            high = i not in (-2,1)
+            box(.993*i,6.5 if high else 5.2025,0,.032,.326 if high else 2.975,.081,frame,STEEL)
+        box(0,3.59,0,6.046,.241,.15,iron,STEEL)
     box(-8.1,5.066,-13.015,2.658,3.28,.178,wall,STUCCO)
     with group('BedroomDoor',(-8.265,3.52,-12.88)):
         for s in (-1,1):
@@ -220,7 +224,7 @@ def mezzanine():
             tube((.413,1.111,.207),(.21,1.111,.207),.021,brass,CHROME)
         with group('LockLight'):
             tube((.393,1.174,.14),(.393,1.174,.149),.009,0xff3619,LED)
-    for x in (-7.15,-3.78,-.77):
+    for x in (-7.15,-.77):
         box(x,5.077,-12.9,.127,3.255,.151,frame,STEEL)
     with group(None,(-5.019,0,-18.231)):
         daylight_wall(8.81,2,6.79,4.27,6.29)
