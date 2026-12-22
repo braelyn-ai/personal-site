@@ -2,7 +2,7 @@
 // fixtures share a few analytical light fields rather than WebGL lights.
 uniform sampler2D grain;
 uniform sampler2D signature;
-uniform sampler2D panel;
+uniform sampler2D panel, deck;
 uniform vec3 palms[2];
 uniform float time, kick;
 uniform vec3 cue;
@@ -50,11 +50,15 @@ void main(){
         lamps += sodium*.96*falloff(vec2(r-41.,abs(mod(p.z-44.,24.)-12.)),4.)*band(p.y,-11.,13.)*mainHall;
         lamps += sodium*1.3*band(p.z,24.,5.)*band(p.y,-12.,6.);
         lamps += red*1.75*band(p.z,-25.,5.)*band(r,31.,9.);
-        float stage = smoothstep(57.,101.,p.z);
-        vec3 wash = cue*(.08+.31*stage)*(.28+.7*max(0.,n.y)+.4*max(0.,-n.z));
-        wash += (vec3(.17,.067,.028)+cue*.07)*stage*band(p.y,-14.,4.);
+        float reach = smoothstep(57.,101.,p.z);
+        vec3 wash = cue*(.08+.31*reach)*(.28+.7*max(0.,n.y)+.4*max(0.,-n.z));
+        wash += (vec3(.17,.067,.028)+cue*.07)*reach*band(p.y,-14.,4.);
         // At the rear, the high balcony cuts out most of the skylight.
-        sky *= 1.-.53*mainHall;
+        sky *= 1.-.5*mainHall;
+        wash += backlight(world)*max(0.,n.z+.24)*2.1;
+        float bar=band(abs(mod(p.z-36.45,17.9)-8.95),0.,3.7);
+        float overhead=(.39+.61*bar)*band(p.y,16.,8.)*band(r,14.,19.);
+        sky+=vec3(.12,.16,.21)*overhead;
         lamps += red*.8*band(p.z,35.,3.)*band(p.y,-22.,2.);
         vec3 key = normalize(vec3(-.35,.8,-.4));
         float diffuse = .48 + .52 * dot(n,key);
@@ -70,35 +74,59 @@ void main(){
             c *= mix(vec3(1.),vec3(.69,.255,.112),rust);
             c += chip*(.041*sky+.076*shafts+.012*edge);
             c += (.002+.069*spec+.022*edge)*(.3+stain)*(.49*cold+cue*mainHall);
+            // Catch the specular line of a long diffuser on round rails.
+            vec3 reflected=reflect(-v,n);
+            float shine=pow(max(0.,reflected.y),9.);
+            c+=mainHall*(.064+.19*edge)*(.43+stain)*shine*(vec3(.43,.58,.77)+stage*.61);
+            c+=mainHall*stage*pow(max(0.,reflected.z),16.)*(.029+.158*edge);
+            if(p.z>112. && r<31.){
+                // Light spills between the channels and the folded drape.
+                c+=stage*band(p.y,-5.,16.)*(.082+.077*max(0.,n.x))*(.5+stain);
+            }
             // The desk lamps reveal the satin finish on the cases, in
             // contrast to the oxidised steel of the surrounding racks.
             if (p.z>97. && p.z<103.6 && p.y> -15.68 && p.y< -14.21 && p.x<10.) {
-                vec3 light = normalize(vec3(8.*sign(world.x)-world.x,-13.-p.y,101.-p.z));
+                vec3 light = normalize(vec3(10.14*smoothstep(-1.,1.,world.x)*2.-10.14-world.x,-13.46-p.y,101.15-p.z));
                 float glow = .3+.7*max(0.,dot(n,light));
-                c += base*vec3(.72,.75,.81)*glow + .095*pow(max(0.,dot(n,normalize(v+light))),32.);
+                c += base*vec3(.91,.934,.95)*glow + .17*pow(max(0.,dot(n,normalize(v+light))),32.);
                 // Both records turn clockwise as seen from above.
-                vec2 platter = vec2(p.x-6.28+.49*sign(world.x),p.z-100.3);
-                float radius = length(platter);
-                if (radius<2.355 && p.y> -15.074 && p.y< -15.03 && n.y>.93) {
-                    vec2 local = platter*vec2(sign(world.x),1.);
-                    float angle = time*3.49066+sign(world.x)*1.3;
-                    if (radius>.78) {
-                        float groove = .5+.5*cos(radius*175.);
-                        float sheen = pow(abs(dot(normalize(local),normalize(vec2(.6,1.)))),12.);
-                        float banding = .8+.2*cos(radius*22.);
-                        c = (.024+.36*sheen)*(.75+.25*groove)*banding*(cold+.12);
-                        c += .044*vec3(1.,.46,.21)*pow(abs(dot(normalize(local),normalize(vec2(-.8,1.)))),19.);
-                        c *= 1.-.56*band(radius,1.,.05);
+                vec2 platter=vec2(world.x-6.28*sign(world.x)+.713,p.z-100.3)/.0155;
+                float radius=length(platter);
+                float y=(p.y+15.485)/.0155;
+                float angle=time*3.49066+sign(world.x)*1.3;
+                if(radius<150.5 && y>27.4 && y<29.4 && n.y>.93) {
+                    if(radius>49.4) {
+                        vec2 ray=normalize(platter);
+                        float groove=.5+.5*cos(radius*3.86)*(1.-smoothstep(.2,1.4,fwidth(radius)));
+                        vec2 key=normalize(v.xz+light.xz);
+                        float sheen=pow(abs(dot(ray,key)),15.);
+                        float rings=.81+.12*cos(radius*.45)+.11*groove;
+                        c=(.012+.212*sheen)*rings*(cold+.12);
+                        c+=.06*vec3(1.,.46,.21)*pow(abs(dot(ray,vec2(-key.y,key.x))),19.);
+                        c*=.93-.38*band(radius,66.,1.4)-.29*band(radius,145.,1.);
+                        c+=vec3(.11,.12,.17)*band(radius,149.,.77);
                     } else {
-                        local = mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*local;
-                        vec3 label = world.x<0. ? vec3(.91,.18,.036) : vec3(.23,.51,.53);
-                        float ink = smoothstep(.08,.1,abs(local.x+.21*local.y));
-                        ink *= .38+.62*smoothstep(.02,.04,abs(length(local-vec2(.1,.0))-.43));
-                        c = label*(.22+.78*ink)+.75*step(.61,local.y);
+                        vec2 label=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*platter;
+                        label+=vec2(world.x<0.?123.:237.,176.);
+                        c=texture2D(deck,label/vec2(452.,352.)).rgb*(.7+.26*glow);
                     }
+                    // Shadow from the headshell and the two bends in the arm.
+                    vec2 offset=platter-vec2(83.,90.);
+                    float fall=length(offset-vec2(.78,-.63)*clamp(dot(offset,vec2(.78,-.63)),-17.,36.));
+                    c*=1.-.6*exp(-fall*fall*.005);
+                } else if(radius>159. && radius<165. && y>5.8 && y<19.2){
+                    // Four rows of strobe dots on the tapered platter wall.
+                    float phase=(atan(platter.y,platter.x)-angle)*.159155;
+                    float line=floor((y-6.)/3.25);
+                    vec2 dots=vec2(phase*(143.+line*7.),(y-6.)/3.25);
+                    float d=length((fract(dots)-.5)*vec2(1.7,1.));
+                    float stripe=1.-smoothstep(.19,.42,d);
+                    stripe=mix(stripe,.18,smoothstep(.35,1.1,fwidth(dots.x)));
+                    float lamp=length(platter-vec2(-153.,104.));
+                    c=vec3(.015)+stripe*(vec3(.49,.53,.58)*glow+red*2.7*exp(-.025*lamp));
                 }
             } else {
-                c += base*sodium*1.2*band(p.y,-15.,3.)*stage*max(0.,n.y);
+                c += base*sodium*1.2*band(p.y,-15.,3.)*reach*max(0.,n.y);
             }
         } else if (finish == 1) {
             // Concrete forms, run-off, bolt recesses and expansion joints.
@@ -134,6 +162,16 @@ void main(){
             float strip = band(abs(bars.x),31.1,.88)*band(abs(mod(bars.y+12.,24.)-12.),0.,3.4);
             reflection += red*(1.07*strip+.1*band(r,31.,2.))*mainHall;
             reflection += sodium*.39*band(abs(neon.x),41.,3.6)*band(abs(mod(neon.y+4.,24.)-12.),0.,.9);
+            float reflectedZ=(16.64-world.y)/max(.1,reflected.y);
+            vec2 canopy=world.xz+reflectedZ*reflected.xz;
+            float lines=band(abs(mod(canopy.y-36.45,17.9)-8.95),0.,.74);
+            reflection+=vec3(.41,.54,.67)*lines*(1.-smoothstep(8.,11.,abs(abs(canopy.x)-14.6)))
+              *smoothstep(39.,44.,canopy.y)*(1.-smoothstep(99.,106.,canopy.y));
+            if(reflected.z>.06){
+                vec2 mirror=world.xy+(111.-p.z)*reflected.xy/reflected.z;
+                float louver=abs(mod(abs(mirror.x)+.025,2.89)-1.445);
+                reflection+=stage*(.17+.31*exp(-louver*3.1))*band(mirror.y,-7.,13.)*band(mirror.x,0.,20.);
+            }
             for(int i=0;i<4;i++){
                 vec3 toLens=source[i].xyz-world;
                 float alignment=max(dot(reflected,normalize(toLens)),0.);
@@ -161,7 +199,7 @@ void main(){
         float uplight = .24+.96*max(0.,dot(n,normalize(vec3(.41,-.88,-.49))));
         float lip = 1.-smoothstep(96.,102.,p.z);
         float high = smoothstep(-16.,2.,p.y);
-        vec3 fill = vec3(.66,.79,1.)*(.46+.47*high) + cue*.36;
+        vec3 fill = vec3(.66,.79,1.)*(.28+.28*high) + cue*.32;
         vec3 toe = vec3(.31,.17,.52)*(.49+.94*band(p.y,-17.,7.));
         float returnLight=.27*max(0.,dot(n,normalize(vec3(-.25,.78,-.6))));
         float fleck=smoothstep(.57,.84,grit)*.14;
@@ -192,7 +230,8 @@ void main(){
                 float meter = master ? .54 : (mm.x<70. || mm.x>204. ? .07 : .34);
                 meter += .32*kick+.10*sin(time*7.+mm.x);
                 c *= .025+2.25*step(led,meter);
-            } else c *= .06+.61*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
+            } else if(p.y> -15.5 && p.x<10.) c *= 3.;
+            else c *= .06+.61*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
         }
         if(finish == 9){
             vec2 uv = vec2(world.x,100.3-p.z)/vec2(5.208,6.045)+.5;
@@ -200,6 +239,21 @@ void main(){
             c *= vec3(.63,.61,.6)*marks*(.91+.1*grit)+cue*.11;
         }
         if(finish==4 || finish==5) c*=.81+.24*stain;
+        if(finish==11){
+            vec2 uv=vec2(world.x-6.28*sign(world.x),p.z-100.3)/vec2(7.006,5.456)+.5;
+            c=texture2D(deck,uv).rgb*(.92+.19*grit)+cue*.018;
+        }
+        if(finish==10){
+            if(p.z>109.){
+                float gate=.65+.35*sin(.54*r+time*.78);
+                float intensity=.12+.48*gate+.105*kick;
+                c=paint*(stage+.015)*intensity;
+            } else if(r>43.) c=vec3(1.46,.63,.24);
+            else {
+                float level=.54+.42*cos(.119*p.z+time*.82);
+                c=vec3(.53,.71,1.)*(.034+level*.24)+stage*.053;
+            }
+        }
     }
     if (p.z>97. && p.z<103.5 && p.x<2.68 && p.y> -15.36 && p.y< -14.89) {
         for (int i=0;i<2;i++) {

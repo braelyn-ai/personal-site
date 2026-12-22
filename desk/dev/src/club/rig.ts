@@ -70,6 +70,7 @@ export function clubRig() {
         aim: { value: heads.map(head => head.aim) },
         radiance: { value: heads.map(head => head.color) },
         optics: { value: heads.map(head => head.optics) },
+        stage: { value: new THREE.Vector3() },
     }
 
     function mount(scene: THREE.Group) {
@@ -96,6 +97,15 @@ export function clubRig() {
         const phase = count*PI/8
         const change = smoothstep(count,11.8,16)
         const pulse = .9+.09*cos(beat*.5*PI)+.17*kick
+        // The long cues run underneath the faster yoke movements. Change
+        // colour over a few beats rather than switching the entire wall.
+        const stage = uniforms.stage.value
+        const sweep = beat*PI/16
+        const heat = .84+.17*cos(sweep)+.11*kick
+        const tint = blue ? steel : cross ? cold : sodium
+        stage.x = lerp(stage.x,tint.r*heat,blend)
+        stage.y = lerp(stage.y,tint.g*heat,blend)
+        stage.z = lerp(stage.z,tint.b*heat,blend)
         heads.forEach(({ yoke, barrel, source, aim, color, optics }, i) => {
             const { x, y, z } = yoke.position
             const side = Math.sign(x)

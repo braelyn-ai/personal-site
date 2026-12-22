@@ -126,7 +126,7 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
         expect(parts).toContain('Washroom '+fixture)
     }
     expect(hall.materials.map(m => m.name).sort()).toEqual(
-        ['Amber', 'Apartment', 'Beacon', 'Bottle', 'Console', 'Enamel', 'Facade', 'Fixture', 'Floor', 'Horn',
+        ['Amber', 'Apartment', 'Batten', 'Beacon', 'Bottle', 'Console', 'Deck', 'Enamel', 'Facade', 'Fixture', 'Floor', 'Horn',
             'Inox', 'Iron', 'Lens', 'Partition', 'Ruby', 'Signal', 'Sky', 'Stone', 'Street', 'Tarmac', 'Tower', 'Window'])
     for (const mesh of hall.meshes) expect(mesh.primitives[0].attributes.COLOR_0).toBeDefined()
 })
@@ -148,7 +148,7 @@ test('each dancer has two detail levels rigged for the same pose texture', async
         })
         expect(counts[1]).toBeLessThan(counts[0]*.4)
     }
-    for (const accessory of ['Headphones','Visitor','Keys']) {
+    for (const accessory of ['Headphones','Visitor','Keys','Resident']) {
         const node = asset.nodes.find(n => n.name === accessory)
         expect(node?.skin).toBeDefined()
         const mesh = asset.meshes[node.mesh].primitives[0]

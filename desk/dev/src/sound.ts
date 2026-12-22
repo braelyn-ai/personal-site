@@ -64,7 +64,9 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         filter.connect(delay).connect(echo)
     }
     echo.connect(sound.gain)
+    let effect = 0
     state.afterimageMix = amount => {
+        effect = THREE.MathUtils.smoothstep(amount,0,.65)
         const now = listener.context.currentTime
         const dry = 2500
         filter.frequency.value = dry * Math.pow(380/dry,amount)
@@ -111,11 +113,11 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
             last = hall
         }
         if (fallbackMusic) {
-            const { throughWall } = roomMix(x,z,height)
-            fallbackMusic.volume = (.5-.38*throughWall)*fallbackTrim*hall
+            const levels = roomMix(x,z,height,effect)
+            fallbackMusic.volume = (.47*levels.direct + .32*levels.hall + .12*levels.throughWall)*fallbackTrim*hall
             return
         }
-        mix(x,z,height)
+        mix(x,z,height,effect)
         if (period !== periodOf(state.track)) {
             period = periodOf(state.track)
             taps.forEach((tap,i) => tap.delayTime.setTargetAtTime(period*(i ? 1 : .75),listener.context.currentTime,.12))

@@ -258,11 +258,11 @@ for sign in (-1, 1):
             box(x-sign*1.85, -16.5, z+dz, .2, 8.5, .16, 0xff5736, 'Ruby')
         # Carry the upper loom along the window side, behind anyone
         # watching the floor. Keep the top rail clear for their elbows.
-        for y in (4, 5.1):
-            anchor = (sign*39.4, y, z)
+        for y in (12.8, 13.9):
+            anchor = (sign*43.5, y, z)
             tube((x+1.5*sign,y,z), anchor, .122, steel)
-            tube((sign*39.4,y-.19,z),(sign*39.4,y+.19,z),.178,zinc)
-            wire(anchor, (sign*39.4, y, z+24), rng(2.5, 4.8), .08)
+            tube((sign*43.5,y-.19,z),(sign*43.5,y+.19,z),.178,zinc)
+            wire(anchor, (sign*43.5, y, z+24), rng(1.6, 2.4), .08)
         for dx in (5, 7):
             tube((x+sign*dx, -10.6, z-6), (x+sign*dx, -10.6, z+18), .52, oxide)
         box(sign*41, -11.5, z+8, 8, .26, .31, 0xffc678, 'Amber')
@@ -375,6 +375,35 @@ for x in (-32,32):
     for k in range(8):
         tube((x+k*.5,-25,117),(x+k*.5,30,117),.28,oxide if k==1 else steel)
 tube((-32,18,114),(32,18,114),.34,zinc)
+
+zone = 'Lighting bars'
+for side in (-1, 1):
+    # Strip lights recessed between the folds of the upstage curtain.
+    # Split into replaceable 1.2 m sections with a channel and end caps.
+    for dx in (1.42, 4.31, 7.2, 10.09, 12.98, 15.87, 24.9, 27.79):
+        x = side*dx
+        box(x,-3,111.42,.51,33.2,.53,black)
+        for i in range(3):
+            y=-13.6+i*10.4
+            box(x,y,111.09,.38,10.06,.22,steel)
+            box(x,y,110.948,.256,9.78,.075,0xffeee0,'Batten')
+            for s in (-1,1):
+                box(x,y+s*4.86,110.913,.44,.21,.23,black)
+        tube((x,13.4,111.42),(x,18,114),.094,zinc)
+    # Suspended linear luminaires, hung between the two side trusses.
+    for i in range(4):
+        z=45.4+i*17.9
+        for dx in (5.7,23.5):
+            tube((side*dx,17.2,z),(side*dx,28.6,z),.052,zinc,5)
+        box(14.6*side,17.08,z,19.1,.69,.65,black)
+        for dx in (10,19.2):
+            box(dx*side,16.75,z-.34,8.86,.19,.16,0xfffdfe,'Batten')
+            box(dx*side,16.682,z,8.86,.12,.58,0xfffdfe,'Batten')
+        # A low mounting on the aisle wall silhouettes the gallery.
+        x=45.99*side
+        box(x,-3.3,z+6,.58,10.7,.74,black)
+        for dz in (-.18,.18):
+            tube((x-.31*side,-8.19,z+6+dz),(x-.31*side,1.58,z+6+dz),.107,0xffbc88,6,'Batten')
 
 # Bass horns, twin low-mid cabinets and splayed split Axhead waveguides
 # modelled after Funktion-One's F221 / DS15 / DS210 Dance Stack.
@@ -500,7 +529,7 @@ for sign in (-1,1):
     for j in (-1,1):
         curve([(x+j*5.6,-21,103),(x+j*5.6,-12,104),(x+j*4,2.8,103),(x+j*3.8,13,99)],.095,black)
     for j in range(5):
-        wire((sign*(9+j*.63),-15,100.1),(sign*16,-12,102),6+rng(0,4),.087)
+        wire((sign*11.8,-18-j*.56,101.4),(sign*16,-12,102),3+rng(0,3),.087)
 
 zone = 'Sound system'
 box(0, -25.4, 107.5, 68, 3.2, 22.8, black)
@@ -511,8 +540,20 @@ for i in range(-8, 9):
     for j in (-1, 1):
         box(i*3.94+j*.92, -25.4, 95.7, 1.48, 1.85, .24, 0x12141a)
 for sign in (-1,1):
+    # Recessed patch panels with strain-relief collars in the end cheeks.
     box(sign*12, -16.3, 100, 2.8, 1.4, 3.1, black)
-    box(sign*12, -15.53, 99.9, 2.5, .22, 2.2, 0xff6633, 'Ruby')
+    box(sign*12,-15.58,100,2.52,.07,2.75,0x47454a)
+    for t in (-1,1):
+        for j in range(3):
+            x=sign*12+t*.51
+            z=100+(j-1)*.86
+            tube((x,-15.56,z),(x,-15.47,z),.32,steel,12)
+            tube((x,-15.47,z),(x,-15.44,z),.26,black,12)
+            for i in range(3):
+                a=pi*(i*2/3-.5)
+                p=x+.125*cos(a)
+                q=z+.125*sin(a)
+                tube((p,-15.44,q),(p,-15.387,q),.043,zinc,6)
 
 # Two direct-drive turntables, DJ mixer, patch bay and amplifier racks.
 zone = 'Booth'
@@ -526,23 +567,37 @@ for x in (-9, -4.5, 0, 4.5, 9):
         for dx in (.43, 1, 1.57):
             tube((x+dx, y, 97.17), (x+dx, y, 96.91), .18, zinc, 8)
         box(x-.38, y, 97.13, .97, .16, .12, 0xadff94, 'Signal')
-for sign in (-1, 1):
-    x = sign*6.28
-    box(x,-16.03,100.3,6.99,.74,5.51,black)
-    box(x,-15.58,100.3,6.99,.19,5.51,0x646772)
-    for r, y, h, paint in ((2.54,-15.49,.12,black), (2.49,-15.37,.19,zinc),
-                           (2.396,-15.18,.06,black), (2.35,-15.12,.06,0x141519),
-                           (.78,-15.06,.02,0xc5653c), (.063,-15.04,.104,zinc)):
-        tube((x-.49,y,100.3),(x-.49,y+h,100.3),r,paint,56 if r>1 else 28)
-    tube((x+2.47,-15.5,98.61),(x+2.47,-15.05,98.61),.608,black,20)
-    tube((x+2.47,-15.05,98.61),(x+2.47,-14.92,98.61),.50,zinc,20)
+sys.path.insert(0, str(Path(__file__).parent))
+from turntable import player, record
 
-    curve([(sign*10,-16.43,102),(sign*10,-13.1,102),(sign*8,-12.56,101)],.09,zinc)
-    tube((sign*8,-12.56,101),(sign*8,-13.2,101),.43,black,12,end_radius=.85)
-    tube((sign*8,-13.19,101),(sign*8,-13.31,101),.75,0xffe4bd,12,'Amber')
+# Both decks face the DJ. Keep the two 452 x 352 mm faceplates clear
+# of the Xone at the same scale as the channel strips.
+def at_deck(x, side):
+    unit = .0155
+    def point(p):
+        return x+(p[0]-226)*unit, -15.485+p[1]*unit, 100.3+(p[2]-176)*unit
+    def case(u,y,z,w,h,d,color,plate=False,led=False):
+        box(*point((u,y,z)),w*unit,h*unit,d*unit,color,'Deck' if plate else 'Signal' if led else 'Iron')
+    def part(a,b,r,color,n,r2=None,led=False):
+        tube(point(a),point(b),unit*r,color,n,'Signal' if led else 'Iron',unit*r2 if r2 else None)
+    player(case,part,slider=4.5*side)
+    record(part,0xc5653c if side<0 else 0x449fa1)
+
+for sign in (-1, 1):
+    at_deck(sign*6.28,sign)
+    # Clamp lamps with an articulated neck. Keep them out of the line
+    # of sight to the tonearm, platter and speed selector when leaning in.
+    x=sign*10.46
+    tube((x,-16.47,102.91),(x,-16.24,102.91),.45,black,20)
+    tube((x,-16.24,102.91),(x,-15.94,102.91),.22,steel,14)
+    curve([(x,-15.96,102.91),(x,-13.7,102.91),(x,-13.21,102.79),
+           (x,-12.86,102.42),(x,-12.71,101.95),(x,-12.71,101.24)],.084,zinc,9)
+    tube((x,-12.71,101.26),(x,-12.99,101.19),.16,steel,14)
+    p=(x-sign*.32,-13.46,101.15)
+    tube((x,-12.98,101.19),p,.253,black,18,end_radius=.51)
+    tube(p,(x-sign*.35,-13.51,101.15),.468,0xffe4bd,18,'Amber')
 
 # Keep the thin panels out of the cabinet bevel.
-sys.path.insert(0, str(Path(__file__).parent))
 from console import console
 zone = 'Booth Xone96'
 console(box,tube,geometry)
@@ -557,30 +612,6 @@ for sign in (-1,1):
         for k in (a,end):
             tube((k,-15.72,97.61),(k,-15.72,97.08),.1,color,8)
         wire((a,-15.72,97.08),(end,-15.72,97.08),.59+i*.146,.047)
-    # S tonearm with a counterweight, cartridge and a needle on the groove.
-    tube((x+2.47,-14.92,98.61),(x+2.47,-14.56,98.61),.247,black,12)
-    tube((x+2.68,-14.64,97.94),(x+2.544,-14.64,98.28),.211,steel,12)
-    curve([(x+2.67,-14.64,98.06),(x+2.47,-14.64,98.61),(x+1.65,-14.7,100.32),
-           (x+1.62,-14.73,100.63),(x+1.76,-14.77,101.03),(x+1.65,-14.8,101.44),
-           (x+1.26,-14.85,101.83)],.067,0xB2B4BE,8)
-    box(x+1.184,-14.88,101.78,.40,.147,.207,black)
-    tube((x+1.19,-14.94,101.78),(x+1.13,-15.064,101.78),.044,safety,7)
-    # Right-hand pitch slider, start/stop, 33/45 and illuminated strobe.
-    box(x+2.89,-15.47,101.20,.53,.06,2.77,black)
-    box(x+2.89,-15.42,101.20,.087,.045,2.63,zinc)
-    box(x+2.89,-15.32,101.2+.22*sign,.56,.165,.22,zinc)
-    for i in range(-8,9):
-        box(x+2.49,-15.464,101.20+i*.153,.17 if i%4==0 else .09,.04,.027,ivory)
-    box(x+2.89,-15.42,102.74,.26,.115,.15,0x97ff86,'Signal')
-    for i in (-1,1):
-        box(x-2.23+i*.184,-15.415,102.76,.32,.14,.212,zinc)
-    box(x-2.97,-15.42,102.5,.67,.15,.57,zinc)
-    box(x-2.97,-15.328,102.48,.21,.045,.045,0xff7339,'Ruby')
-    tube((x-3.02,-15.5,101.93),(x-3.02,-15.29,101.93),.231,black,14)
-    tube((x-3.02,-15.29,101.93),(x-3.02,-15.18,101.93),.2,0xff4621,14,'Ruby')
-    tube((x-3.02,-15.18,101.93),(x-3.02,-15.1,101.93),.213,black,14)
-    for i in (0,1):
-        tube((x+2.74+i*.39,-15.51,99.37),(x+2.74+i*.39,-15.43,99.37),.095,zinc,8)
 
 # Valves and couplings on the steam risers. Flaked paint on the cast hand wheels.
 for sign in (-1, 1):

@@ -60,7 +60,6 @@ export function frontMix(x: number, z: number) {
 }
 
 // Carry the hands-up response a few more rows down the centre aisle.
-// Stepping back into the crowd still brings back the sound of the room.
 export function frontDance(x: number, z: number) {
     return Math.hypot(x*1.28, Math.max(0,77-z,z-90)) <= 5.25
 }

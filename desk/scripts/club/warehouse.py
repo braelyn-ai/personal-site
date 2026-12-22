@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 import bpy
 
+sys.path.insert(0, str(Path(__file__).parent))
 sys.path.insert(0, str(Path(__file__).parent / 'home'))
 from mesh import finish_scene
 from architecture import build_shell

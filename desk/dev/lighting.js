@@ -20,8 +20,7 @@ function probes(bytes, w, h, d) {
   return field
 }
 export function lighting(scene, camera, state, mobile, hall, type, walk) {
-  // The desk retains a static wall wash. All moving light now originates
-  // from the four physical fixtures on the two trusses.
+  // The desk retains a static wall wash. The hall shades its own rig.
   state.raveLights = state.raveLights.filter(({ light, type }, i) => {
     if (type === 'rect' && [0, 2, 4, 8].includes(i)) return true
     scene.remove(light)
@@ -48,6 +47,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     time: { value: 0 },
     eye: { value: camera.position },
     cue: hall.cue,
+    stage: hall.stage,
     kick: hall.kick,
     clubTime: hall.time,
     showClub: { value: 0 },
@@ -118,10 +118,15 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     const daylight = T.MathUtils.smoothstep(-camera.position.x, 57, 78)
     // The figures and keys lie close to the vignette in the chair.
     // Ease the shading and scan lines back while the visitor is seated.
-    const seated = state.isIntro || state.trip || state.isEmergencyStopped ? 0 : walk.seat
+    const seated = state.isIntro || state.isEmergencyStopped ? 0 : walk.seat
+    // Let the CRT give way to a full frame as we rise out of the chair.
+    // Apply the same lens distortion to hits on the active canvas.
+    const open = uniforms.showClub.value * (1 - seated) * (1 - daylight) * (1 - (state.trip?.onset ?? 0))
+    crt.uniforms.openView.value = open
+    crt.uniforms.curve.value = .2 * (1 - daylight) * (1 - open)
     crt.uniforms.reading.value = text ? 1 : Math.max(.93 * daylight,.63 * seated)
     crt.uniforms.daylight.value = daylight
-    bloom.strength = text ? .105 : .68 - .53 * daylight
+    bloom.strength = text ? .105 : .68 - .53 * daylight - .17 * open
     const detail = text || daylight > .3 || seated > .6
     if (detail !== pass.reading) {
       pass.reading = detail
@@ -143,8 +148,8 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
       this.hdr = new T.WebGLRenderTarget(1, 1, {
         type,
         depthTexture: new T.DepthTexture(1, 1),
-        minFilter: T.NearestFilter,
-        magFilter: T.NearestFilter,
+        minFilter: T.LinearFilter,
+        magFilter: T.LinearFilter,
       })
       this.haze = new T.WebGLRenderTarget(1, 1, {
         type,
@@ -187,8 +192,8 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     setPixelSize(size) {
       this.pixelSize = size
       const scale = Math.min(
-        (this.reading ? 1.5 : 1.32) / size,
-        Math.sqrt((this.reading ? 2073600 : 1280000) / (this.width * this.height)),
+        (this.reading ? 1.5 : mobile ? 1.35 : 1.5) / size,
+        Math.sqrt((this.reading ? 2073600 : mobile ? 1280000 : 1600000) / (this.width * this.height)),
       )
       const w = Math.max(1, Math.floor(this.width * scale)),
         h = Math.max(1, Math.floor(this.height * scale))
@@ -223,6 +228,8 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
   const crt = new ShaderPass({ ...CRTShader, fragmentShader: finish })
   crt.uniforms.reading = { value: 0 }
   crt.uniforms.daylight = { value: 0 }
+  crt.uniforms.openView = { value: 0 }
+  crt.uniforms.curve = { value: .2 }
   crt.uniforms.lid = { value: 0 }
   const pass = new DeskPass()
   return { shade, pass, bloom, crt, day }

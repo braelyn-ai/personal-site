@@ -2,7 +2,14 @@
 // the floor, suspended particles and the people moving through the light.
 uniform vec4 source[4],optics[4];
 uniform vec3 aim[4],radiance[4];
+uniform vec3 stage;
 uniform sampler2D blockers;
+
+// Diffuse bounce from the upstage drape, fading down the room.
+vec3 backlight(vec3 world){
+    vec3 q=world-vec3(0.,-9.,109.);
+    return .16*stage/(1.+dot(q*q,vec3(.003,.007,.006)));
+}
 
 float visibility(int i,vec3 ray,float h){
     if(h<15.) return 1.;

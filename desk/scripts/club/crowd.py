@@ -182,7 +182,7 @@ def torso():
             strand([(s*.47,11.64,-.17),(s*.59,11.39,.69),(0,10.61,1.09)],.045,alloy,'spine')
         box(0,10.48,1.08,.18,.32,.04,alloy,'spine')
 
-def arms(s, tag):
+def arms(s, tag, mixer=False):
     fore,hand='forearm'+tag,'hand'+tag
     long=idx in (0,3,7)
     def weight(p):
@@ -194,10 +194,10 @@ def arms(s, tag):
         box(s*2.293,6.59,.38,.06,.105,.15,ink,fore)
     elif not long:
         rings([(6.66,s*2,.37,.325,.388),(6.98,s*1.97,.34,.338,.41)],ink,fore)
-    hands.fingers(anatomy,piece,s,tag,skin,weight,False)
+    hands.fingers(anatomy,piece,s,tag,skin,weight,False,mixer)
 
 
-def top():
+def top(resident=False):
     name='top'+str(idx)
     vertices=anatomy[name]/2048.
     polygons=anatomy[name+'Faces']
@@ -209,6 +209,22 @@ def top():
     colors=(face_color@[65536,256,1]).tolist()
     # Fit a close crop to the actual shape of each dancer's cranium.
     for i,(x,y,z) in enumerate(vertices):
+        if resident:
+            side = abs(x)
+            # A close fade, a slightly uneven hairline and dark stubble.
+            texture = sin(48*y+27*z)*sin(21*x-113*z)
+            line = 12.62+.59*z+.18*max(0,z-.46)-.23*side
+            if y>12.2 and y>line+.025*texture and (z<.48 or y>13.01):
+                length = max(0,min(1,(y-line)*5))
+                vertices[i]+=[.065*x*length, (.075+.026*texture)*length, .059*z*length]
+                colors[i]=0x211e21 if texture<.17 else 0x31282a
+            elif .38<z and y>11.64:
+                lip = 12.23-.48*side
+                if y<11.967+.87*side and (side>.226 or y<12.046) or (side<.245 and lip<y<lip+.079):
+                    colors[i]=0x493436 if texture>.17 else 0x37292a
+                if 12.848-.19*side < y < 12.904-.13*side and .145<side<.49 and z>.72:
+                    colors[i]=hair
+            continue
         if z<.97 and y>12.86+.44*z-.25*abs(x) and (z<.4 or abs(x)>.52 or y>13.33):
             colors[i]=hair
         if idx==2 and z>.53 and 11.83<y<12.15+abs(x)*.25:
@@ -248,6 +264,8 @@ def top():
                     poly.append(b)
             cut.extend([[poly[0],poly[j],poly[j+1]] for j in range(1,len(poly)-1)])
     piece(verts,cut,colors,tuple(weights))
+    if resident:
+        return
     for s in (-1,1):
         if idx in (1,3):
             cord((.679*s,12.39,.17),(.67*s,12.141,.163),.03,alloy,'head')
@@ -328,8 +346,8 @@ def top():
 def headphones():
     # Split sprung headband, swivels, aluminium rings and padded ear cups.
     for z in (-.26,.005):
-        strand([(1.102*cos(i*pi/20),12.78+1.67*sin(i*pi/20),z)
-                for i in range(21)],.092,ink,'head',7)
+        hands.wire(piece,[(1.096*cos(i*pi/26),12.78+1.24*sin(i*pi/26),z)
+                         for i in range(27)],.078,ink,'head',8)
     for s in (-1,1):
         oval(.91*s,12.644,.034,.224,.552,.518,sole,'head',12)
         oval(1.08*s,12.644,.034,.153,.515,.476,alloy,'head',12)
@@ -337,6 +355,9 @@ def headphones():
         oval(1.27*s,12.644,.034,.047,.211,.207,charcoal,'head',10)
         box(1.114*s,13.16,-.08,.157,.56,.317,charcoal,'head')
         cord((1.22*s,13.164,-.14),(1.22*s,13.164,.02),.043,ivory,'head')
+        hands.wire(piece,hands.loop(24,lambda a: (s*1.263,12.644+.312*sin(a),.034+.276*cos(a))),
+                   .018,0xa73729,'head',5)
+        box(s*1.316,12.644,.034,.016,.04,.203,alloy,'head')
 
 
 rig = skeleton()
@@ -450,6 +471,15 @@ for idx,(shirt,pants,skin,hair) in enumerate(outfits):
     far.modifiers.move(1,0)
 
 points,faces,groups,paints=[],[],[],[]
+idx=5
+shirt,pants,skin,hair=0x1d1d21,0x27272c,0xcf9775,0x272123
+torso()
+top(resident=True)
+for s,tag in [(-1,'.L'),(1,'.R')]:
+    legs(s,tag)
+    arms(s,tag,mixer=True)
+skinned_part('Resident')
+points,faces,groups,paints=[],[],[],[]
 headphones()
 skinned_part('Headphones')
 points,faces,groups,paints=[],[],[],[]
@@ -469,13 +499,13 @@ bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animatio
                          export_skins=True,export_influence_nb=2)
 # In the editable file give each outfit its own armature and put the lineup
 # next to each other. The runtime binds the same rig to every instance.
-for i in range(9):
+for i in range(10):
     individual=rig.copy()
     individual.data=rig.data.copy()
     bpy.context.collection.objects.link(individual)
     individual.location.x=(i-3.5)*6.8
-    models=['Visitor'] if i==8 else ['Dancer'+str(i),'Distant'+str(i)]
-    for name in models+(['Headphones'] if i==5 else ['Keys'] if i==4 else []):
+    models=['Resident','Headphones'] if i==9 else ['Visitor'] if i==8 else ['Dancer'+str(i),'Distant'+str(i)]
+    for name in models+(['Keys'] if i==4 else []):
         model=bpy.data.objects[name]
         model.modifiers['Pose'].object=individual
         model.parent=individual

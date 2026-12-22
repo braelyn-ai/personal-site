@@ -72,7 +72,7 @@ export async function fillFloor(
         return mesh
     }
     const outfits = Array.from({length:8}, (_,i) => {
-        const n = people.filter(p => p.outfit === i).length
+        const n = people.filter(p => p.outfit === i && p.role !== 'dj').length
         return ['Dancer','Distant'].map(prefix => {
             const name = prefix+i
             const model = scene.getObjectByName(name) as THREE.SkinnedMesh
@@ -82,6 +82,7 @@ export async function fillFloor(
     const visitor = batch('Visitor',restMesh(scene.getObjectByName('Visitor') as THREE.SkinnedMesh),personal,1)
     const keys = batch('Keys',restMesh(scene.getObjectByName('Keys') as THREE.SkinnedMesh),material,2)
     const headphones = batch('Headphones',restMesh(scene.getObjectByName('Headphones') as THREE.SkinnedMesh),material,1)
+    const resident = batch('Resident',restMesh(scene.getObjectByName('Resident') as THREE.SkinnedMesh),material,1)
     const shade = batch('Foot contact',new THREE.PlaneGeometry(6.6,6).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
         vertexShader: `
@@ -127,8 +128,8 @@ export async function fillFloor(
     visitor.setColorAt(0,new THREE.Color(self,people[self].tint,1))
     visitor.count = 1
     passage.add(visitor,contact)
-    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge'||'activity' in p).length)
-    const batches = [...outfits.flat(),headphones,keys,shade,footfalls]
+    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge'||p.role==='balcony'||'activity' in p).length)
+    const batches = [...outfits.flat(),resident,headphones,keys,shade,footfalls]
     const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion()
     const position = new THREE.Vector3(), scale = new THREE.Vector3()
     const sphere = new THREE.Sphere(new THREE.Vector3(),9.2)
@@ -253,8 +254,9 @@ export async function fillFloor(
             const edge = role==='edge'
             const dancing = role==='floor' || edge
             const dj = role === 'dj'
-            const ground = role==='gallery' ? gallery.floor : dj ? -23.66 : -27
-            const mask = casting && (dancing || role==='pillar' || role==='gallery') ?
+            const upstairs = role==='gallery' || role==='balcony'
+            const ground = upstairs ? gallery.floor : dj ? -23.66 : -27
+            const mask = casting && (dancing || role==='pillar' || upstairs) ?
                 shadows.affects(x,z,ground+7) : 0
             sphere.center.set(x,ground+7,z)
             const visible = frustum.intersectsSphere(sphere)
@@ -289,7 +291,7 @@ export async function fillFloor(
                 clearance = THREE.MathUtils.smoothstep(distance,3.4,6.8)
             }
             position.set(x+shift.x,ground,z+shift.y)
-            const mesh = outfits[dancer.outfit][dj || distance < detail ? 0 : 1]
+            const mesh = dj ? resident : outfits[dancer.outfit][distance < detail ? 0 : 1]
             if (!posed.has(i)) {
                 palette.pose(i,dancer,beat,clearance)
                 changed = true
@@ -311,7 +313,7 @@ export async function fillFloor(
                 keys.setColorAt(keys.count,tint)
                 keys.setMatrixAt(keys.count++,matrix)
             }
-            if (edge || 'activity' in dancer) {
+            if (edge || upstairs || 'activity' in dancer) {
                 for (let foot=0;foot<2;foot++) {
                     footPosition(i,foot,matrix)
                     boot.y = ground+.048

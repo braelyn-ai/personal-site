@@ -81,7 +81,7 @@ export function setupInteractions(
         pointer.set((clientX - rect.x) * 2 / rect.width - 1, 1 - (clientY - rect.y) * 2 / rect.height)
         // The CRT curves the source image before displaying it. Sample exactly
         // the same point when picking paper rows, controls and small objects.
-        if (crtPass.enabled) pointer.multiplyScalar(1 + .2 * (1 - crtPass.uniforms.daylight.value) * (pointer.length() * .5) ** 2.5)
+        if (crtPass.enabled) pointer.multiplyScalar(1 + crtPass.uniforms.curve.value * (pointer.length() * .5) ** 2.5)
         raycaster.setFromCamera(pointer, camera)
     }
 

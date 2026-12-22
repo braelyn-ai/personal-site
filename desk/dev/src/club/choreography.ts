@@ -19,7 +19,7 @@ export type Dancer = {
     energy: number
     style: number
     tint: number
-} & ({ role: 'floor' | 'edge' | 'dj' | 'visitor' | 'corner' } | Guest)
+} & ({ role: 'floor' | 'edge' | 'balcony' | 'dj' | 'visitor' | 'corner' } | Guest)
 
 export function crowdLayout(): Dancer[] {
     let seed = 1989
@@ -58,6 +58,18 @@ export function crowdLayout(): Dancer[] {
         phase:random()*16, energy:1.45+random()*.14, tint:random(),
     })
     for (const person of guests) people.push({...person})
+    // Keep an arm's length behind the people on the rail. The two
+    // returns over the stairs have a clear sight line to the booth.
+    for (const [x,z,yaw,style,outfit,energy] of [
+        [-39.4,46.6,.68,3,7,1.12], [39.9,52.4,-.57,1,6,.94],
+        [-40.3,58.4,.74,0,1,.91], [37.8,66.1,-.93,2,2,1.19],
+        [-37.6,76.8,1.24,2,4,1.08], [-41.2,88.4,.44,5,3,.97],
+        [40.7,80.8,-.83,6,0,1.15], [37.8,90.3,-1.34,4,7,1.08],
+        [-38.2,110.8,1.71,1,5,1.16], [39.3,101.2,-1.42,3,4,.93],
+    ]) people.push({
+        x,z,yaw,style,outfit,energy, role:'balcony', size:.94+random()*.08, breadth:.9+random()*.09,
+        phase:random()*16, tint:random(),
+    })
     people.push({ x:-42, z:156.1, yaw:1.04, size:.966, breadth:.94, style:0, phase:0, tint:.7, energy:.22, outfit:4, role:'corner' })
     people.push({ x:-37.2, z:160.6, yaw:-2.61, size:1.045, breadth:1, style:0, phase:7, tint:.54, energy:.18, outfit:2, role:'corner' })
     people.push({ x: 0, z: 105.7, yaw: PI, size: 1.025, breadth: 1, style: 0, phase: 5, tint: .6, energy: .63, outfit: 5, role: 'dj' })
@@ -76,7 +88,7 @@ const phrases = [
 
 export function phrase(dancer: Dancer, beats: number) {
     const { role, phase, style, tint } = dancer
-    if (role !== 'floor' && role !== 'edge') return { from: style, to: style, mix: 0 }
+    if (role !== 'floor' && role !== 'edge' && role !== 'balcony') return { from: style, to: style, mix: 0 }
     const pattern = phrases[style]
     const length = (role==='edge' ? 8 : 12) + 4*(Math.floor(phase*7)%4)
     const count = beats + 4*Math.floor(tint*length/4)
@@ -284,7 +296,7 @@ export function choreographer(count: number) {
         if ('activity' in dancer) return guestPose(dancer,beats)
         const { energy, phase, role } = dancer
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
-        const edge = role === 'edge', floor = edge || role==='floor'
+        const edge = role === 'edge', floor = edge || role==='floor' || role==='balcony'
         const { from, to, mix } = phrase(dancer,beats)
         const amount = (n: number) => (from===n ? 1-mix : 0)+(to===n ? mix : 0)
         const nod = amount(0)+amount(6)
@@ -351,8 +363,9 @@ export function choreographer(count: number) {
             rotate(1,0,waist,player ? .01+lean*.19*dance+.062*speed+.013*breath+(driving ? .026 : .102)*seat : lean,
                 -turn*.74*(1-idle)+.15*armSwing+twist,roll)
             const glance = floor ? .63*(smoothstep(sin(.37*long+phase),.51,.94))*lead : 0
+            const lookUp = dj ? smoothstep(cos(long*.25-.84),.55,.97) : 0
             const nodPhase = floor ? 2*shoulder-.32 : 2*step-.59
-            rotate(2,1,neck,lean+(.09+.16*push)*cos(nodPhase)+(dj ? .46 : .013),
+            rotate(2,1,neck,lean+(.09+.16*push)*cos(nodPhase)+(dj ? .29-.76*lookUp : .013),
                 .34*sin(long*.5)-.75*turn+glance,.078*sin(step+.14)*push-.36*roll)
         }
         for (let side = 0; side < 2; side++) {
@@ -430,9 +443,12 @@ export function choreographer(count: number) {
                 const listen = side ? smoothstep(sin(long*.36), .12, .64) : 0
                 const eq = smoothstep(sin(long*.48+s*1.7),-.54,.55)
                 const travel = 4*listen*(1-listen)
-                const channel = MathUtils.lerp(side ? .57 : 1.12,1.08,eq)
+                // Channels one and four. Lift over the cue switches,
+                // then settle the index and thumb around the low EQ.
+                const channel = MathUtils.lerp(side ? .52 : 1.12,side ? .62 : 1.185,eq)
                 start.copy(shoulder).applyMatrix4(matrices[1])
-                goal.set(s*(channel+.19),10.02+.14*eq+.024*sin(step),3.22+.12*sin(long)+1.22*eq)
+                goal.set(s*(channel+.237),9.811-.041*eq+.28*eq*(1-eq)+.009*sin(step),
+                    (side ? 3.32 : 3.15)+.025*sin(long)+1.64*eq)
                 dest.set(1.43,11.93,.19).applyMatrix4(matrices[2])
                 goal.lerp(dest,listen)
                 goal.x += .87*travel

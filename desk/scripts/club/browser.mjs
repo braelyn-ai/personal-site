@@ -8,7 +8,7 @@ import { createServer } from 'vite'
 async function checkAcoustics(page) {
     const levels = await page.evaluate(async () => {
         const { acoustics } = await import('/dev/src/club/acoustics.ts')
-        const render = async (x, z, fullLevel = false) => {
+        const render = async (x, z, fullLevel = false, height = -14) => {
             const rate = 48000
             const ctx = new OfflineAudioContext(2,rate*2,rate)
             const bus = ctx.createGain(), spatial = ctx.createGain()
@@ -23,7 +23,7 @@ async function checkAcoustics(page) {
             reflection.gain.value = .25
             bus.connect(reflection).connect(spatial)
             const mix = acoustics(bus,spatial,ctx.destination)
-            mix(x,z)
+            mix(x,z,height)
             const audio = ctx.createBuffer(2,rate*2,rate)
             const left = audio.getChannelData(0), right = audio.getChannelData(1)
             for(let i=0;i<left.length;i++) {
@@ -47,12 +47,20 @@ async function checkAcoustics(page) {
             })
         }
         return { podium:await render(0,31), front:await render(0,90),
+            centre:await render(0,62), edge:await render(27,45),
+            gallery:await render(-27,16,false,4), aisle:await render(40,84),
             wc:await render(0,145), stack:await render(23,93,true) }
     })
     for (const {error} of [...levels.podium,...levels.front]) assert.ok(error<.0001, JSON.stringify(levels))
     assert.ok(levels.wc[0].rms>.1 && levels.wc[1].rms<.001,JSON.stringify(levels))
-    assert.ok(levels.stack[1].peak>.7 && levels.stack[1].peak<.95,JSON.stringify(levels))
-    console.log('Verified both channels at the front and rear, stack headroom and the bass-only washroom feed.',levels)
+    for (const spot of [levels.centre,levels.edge,levels.gallery,levels.aisle]) {
+        spot.forEach(({rms,error},i) => {
+            assert.ok(Math.abs(20*Math.log10(rms/levels.front[i].rms)) < 1.65,JSON.stringify(spot))
+            assert.ok(error>.002 && error<.088,JSON.stringify(spot))
+        })
+    }
+    assert.ok(levels.stack[1].peak>.46 && levels.stack[1].peak<.54,JSON.stringify(levels))
+    console.log('Verified stereo coverage across the hall, stack headroom and the bass-only washroom feed.',levels)
 }
 
 async function checkSwipes(page, isChromium) {

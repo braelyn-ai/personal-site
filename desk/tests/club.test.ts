@@ -35,6 +35,26 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
 
+test('both balconies have dancers moving to the beat behind the people on the rail', () => {
+    const dancers = crowdLayout().filter(person=>person.role==='balcony')
+    const { pose, data } = choreographer(1)
+    for (const sign of [-1,1]) {
+        const group=dancers.filter(person=>sign*person.x>0)
+        expect(group.length).toBeGreaterThanOrEqual(4)
+        for (const dancer of group) {
+            const hands=[],head=[]
+            for(let beat=0;beat<16;beat+=.25) {
+                pose(0,dancer,beat)
+                hands.push(point(data,0,'handR',2,6.52,.38).y)
+                head.push(point(data,0,'head',0,12.7,.45).y)
+            }
+            expect(Math.max(...hands)-Math.min(...hands)).toBeGreaterThan(.56)
+            expect(Math.max(...head)-Math.min(...head)).toBeGreaterThan(.31)
+            expect(Math.abs(dancer.x)).toBeGreaterThan(36)
+        }
+    }
+})
+
 test('fixed guests stay planted and lean on the actual rail or pillar', () => {
     const guests = crowdLayout().filter(person=>'activity' in person)
     expect(guests.filter(p=>p.role==='gallery')).toHaveLength(9)
@@ -174,7 +194,7 @@ test('the hands go up several rows before reaching the front stereo feed', () =>
     expect(frontDance(4,77)).toBeTrue()
     expect(frontDance(7,77)).toBeFalse()
     expect(frontDance(0,68)).toBeFalse()
-    expect(roomMix(0,77).direct).toBe(0)
+    expect(roomMix(0,77).direct).toBeGreaterThan(.94)
     expect(roomMix(0,90).direct).toBe(1)
 })
 
@@ -315,8 +335,8 @@ test('the podium hears the unfiltered feed and both bathroom entrances lose treb
         let last=0
         for(let z=96;z<137;z+=.125) {
             const { throughWall,direct,hall } = roomMix(x,z)
-            expect(direct).toBe(0)
-            expect(hall+throughWall).toBeCloseTo(1)
+            expect(direct).toBeCloseTo((1-throughWall)*roomMix(x,96).direct,1)
+            expect(hall+direct+throughWall).toBeCloseTo(1)
             expect(throughWall).toBeGreaterThanOrEqual(last)
             expect(throughWall-last).toBeLessThan(.012)
             last=throughWall
@@ -325,7 +345,21 @@ test('the podium hears the unfiltered feed and both bathroom entrances lose treb
     }
 })
 
-test('the front centre has the full feed at ear height and fades sideways to the stacks', () => {
+test('the record stays wide from either end of the floor to both sides of the gallery', () => {
+    let quietest = 1
+    for (let x=-44; x<=44; x+=2) for (let z=0; z<=104; z+=2) {
+        const height = z<23 ? 4 : -14
+        const { direct, hall, throughWall } = roomMix(x,z,height)
+        expect(direct+hall).toBeCloseTo(1)
+        expect(throughWall).toBe(0)
+        expect(direct).toBeGreaterThan(height===4 ? .83 : .87)
+        quietest = Math.min(quietest,direct)
+    }
+    expect(quietest).toBeLessThan(.88)
+    expect(roomMix(0,54,-14,1).direct).toBe(0)
+})
+
+test('the front centre and booth get the full mix and more room sound towards the stacks', () => {
     for (const z of [85,90,92.25,95]) {
         expect(roomMix(0,z,-14)).toEqual({ direct:1, throughWall:0, hall:0 })
     }
@@ -338,10 +372,11 @@ test('the front centre has the full feed at ear height and fades sideways to the
             expect(last-direct).toBeLessThan(.05)
             last=direct
         }
-        expect(last).toBe(0)
+        expect(last).toBeGreaterThan(.95)
+        expect(last).toBeLessThan(.99)
     }
-    expect(roomMix(0,94.2,-4.5).direct).toBe(0) // Leaning over the mixer.
-    expect(roomMix(0,78,-14).direct).toBe(0)
+    expect(roomMix(0,94.2,-4.5).direct).toBe(1)
+    expect(roomMix(0,78,-14).direct).toBeGreaterThan(roomMix(0,51,-14).direct)
 })
 
 test('the pose atlas keeps knees joined, one boot down and the DJ above the deck', () => {
@@ -363,11 +398,13 @@ test('the pose atlas keeps knees joined, one boot down and the DJ above the deck
                     const wrist = point(data,i,'hand'+tag,s*2,6.52,.38)
                     // Lowest fingertips in the DJ's curved hand, relative
                     // to the Xone faceplate and its raised controls.
-                    const tips = [[1.82,5.29,.55],[1.362,5.174,.635],[1.52,5.201,.904]]
+                    const tips = [[1.7095,5.446,.0701],[1.4818,5.3298,.333],[1.64,5.0737,.6431],
+                        [1.6362,5.1693,.8753],[1.6125,5.1772,.9036]]
                     expect(wrist.y*person.size-23.66).toBeGreaterThan(-14.67)
                     for (const [x,y,z] of tips) {
                         const finger = point(data,i,'hand'+tag,s*x,y,z)
                         expect(finger.y*person.size-23.66).toBeGreaterThan(-15.08)
+                        if (s<0 && z===.9036) expect(finger.y*person.size-23.66).toBeLessThan(-14.9)
                     }
                 }
             }

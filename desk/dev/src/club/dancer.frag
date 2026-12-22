@@ -32,18 +32,26 @@ void main(){
     float height=smoothstep(-26.,-14.,world.y);
     vec3 rim=normalize(vec3(-world.x*.027,.5,1.));
     float rear=max(dot(n,rim),0.);
-    float side=max(dot(n,normalize(vec3(sign(world.x),.4,-.23))),0.);
+    float lateral=smoothstep(-3.,3.,world.x);
+    float side=mix(max(0.,dot(n,normalize(vec3(-1.,.4,-.23)))),
+                   max(0.,dot(n,normalize(vec3(1.,.4,-.23)))),lateral);
     vec3 red=vec3(1.,.049,.011), cold=vec3(.39,.55,1.);
     vec3 ambient=vec3(.012,.012,.021)+cue*.047+cold*.034*max(0.,n.y);
-    vec3 contour=cue*rear*.47+cold*.094*side+red*.062*side;
+    vec3 contour=cue*rear*.47+cold*.125*side+red*.062*side;
+    vec3 key=backlight(world);
+    vec3 lamps=normalize(vec3(mix(-14.6,14.6,lateral),16.75,world.z+7.)-world);
+    vec3 fill=vec3(.21,.32,.50)*max(0.,dot(n,lamps));
+    contour+=key*(.26+1.36*rear)+fill*.19;
     float sheen=pow(max(0.,dot(n,normalize(rim+eye))),18.);
-    float fibre=.92+.08*sin(world.y*169.+world.x*15.);
-    vec3 c=paint*(ambient+contour+light*2.7)*fibre;
+    vec3 c=paint*(ambient+contour+light*2.7)*.91;
     c+=light*(edge*.18+.055);
     c+=(edge*.53+sheen*.13)*contour*(.83+.24*energy+.16*kick);
     // Narrow highlights pick out jewellery and the grain of black leather.
     float glint=pow(max(0.,dot(n,normalize(eye+vec3(.83,.57,.21)))),43.);
     c+=glint*(.027+.48*smoothstep(.16,.42,paint.b))*cold;
+    float reflected=pow(max(dot(n,normalize(lamps+eye)),0.),31.);
+    c+=vec3(.47,.67,1.)*reflected*(.029+.019*energy)*(.34+.68*edge);
+    c+=key*edge*(.31+rear*.76);
     c*=.14+.86*height;
     // Warm practicals under the side galleries catch a back or a wrist
     // between sweeps of the four stage lights.
@@ -58,14 +66,18 @@ void main(){
         // of a forearm dark where it folds over the rail.
         vec3 window=normalize(vec3(world.x*.035,.35,-.84));
         float wash=max(0.,dot(n,window));
-        c+=cold*(paint*(.093+.49*wash)+edge*(.031+.24*wash));
+        c+=cold*(paint*(.093+.49*wash)+edge*(.047+.28*wash));
+        vec3 behind=normalize(vec3(sign(world.x)*2.,.83,1.4));
+        c+=vec3(.98,.44,.17)*(.19*paint+.17*edge)*max(0.,dot(n,behind));
     }
     if(world.z>99. && world.y<-9.){
         // The small work lamps on the decks catch the mixer, hands and
         // bottom of the headphones, even between sweeps of the rig.
-        vec3 lamp=vec3(sign(world.x)*7.9,-13.31,101.)-world;
-        c+=paint*vec3(.69,.46,.32)*(.25+.75*max(0.,dot(n,normalize(lamp))))/(1.+dot(lamp,lamp)*.014);
-        c+=vec3(.15,.16,.2)*(.09+edge*.2)*max(0.,n.y);
+        for(int i=0;i<2;i++){
+            vec3 lamp=vec3(i==0 ? -10.14 : 10.14,-13.46,101.15)-world;
+            c+=paint*vec3(1.,.77,.57)*(.24+.87*max(0.,dot(n,normalize(lamp))))/(1.+dot(lamp,lamp)*.014);
+        }
+        c+=vec3(.15,.16,.2)*(.07+edge*.17)*max(0.,n.y);
     }
     gl_FragColor=vec4(c,1.);
 }

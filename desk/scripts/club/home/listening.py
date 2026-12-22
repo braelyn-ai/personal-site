@@ -41,40 +41,30 @@ def monitor():
 
 
 def direct_drive():
-    with group('Turntable',(-.203,.741,.06)):
-        for x in (-.19,.19):
-            for z in (-.14,.14):
-                tube((x,0,z),(x,.028,z),.027,tyre,RUBBER)
-        box(0,.051,0,.47,.061,.387,ink,PAINT,.009)
-        box(0,.082,0,.463,.021,.38,alloy,STEEL,.003)
-        box(-.176,.095,.154,.059,.009,.038,steel,CHROME,.003)
-        tube((-.204,.093,.092),(-.204,.126,.092),.019,ink,STEEL,14)
-        ball((-.187,.114,.092),(.006,.006,.006),0xff3316,LED)
-        for i in range(2):
-            box(-.111+i*.031,.096,.155,.026,.006,.019,iron,STEEL)
-            box(-.111+i*.031,.1,.155,.011,.002,.003,0x6ab7ea if i==0 else steel,LED)
-        box(.197,.094,.049,.004,.002,.16,ink)
-        box(.197,.1,.041,.036,.013,.012,graphite,PAINT,.002)
-        for i in range(17):
-            box(.205,.094,.046+.009*i-.069,.007,.002,.001,graphite)
-        # Tonearm, counterweight and headshell.
-        lathe((.143,.093,-.104),Y,[(0,.039),(.009,.039),(.026,.021),(.054,.021)],graphite,STEEL,20)
-        tube((.128,.148,-.094),(.162,.148,-.159),.016,steel,CHROME,16)
-        curve([(.147,.15,-.115),(.114,.155,-.027),(.129,.151,.03),(.11,.141,.077),
-               (.065,.136,.099)],.004,bright,CHROME,8)
-        with group(None,(.062,.137,.099),-.623):
-            box(0,0,0,.02,.012,.033,tyre,RUBBER,.002)
-            box(-.004,-.009,.008,.01,.01,.023,orange,PAINT)
-            tube((-.004,-.013,.009),(-.004,-.02,.009),.001,steel)
+    from turntable import player, record
+
+    def mm(p):
+        return ((p[0]-226)*.001,p[1]*.001,(p[2]-176)*.001)
+
+    def case(x,y,z,w,h,d,color,plate=False,led=False):
+        finish = FACEPLATE if plate else LED if led else STEEL
+        box(*mm((x,y,z)),w*.001,h*.001,d*.001,color,finish,.0005 if h>2 else 0)
+
+    def part(a,b,r,color,n,r2=None,led=False):
+        finish = LED if led else STEEL
+        if r==164:
+            finish=STROBE
+        if r==150:
+            finish=RECORD
+        tube(mm(a),mm(b),r*.001,color,finish,n,r2*.001 if r2 else None)
+
+    with group('Turntable',(-.203,.833,.054)):
+        player(case,part,drop=92)
+    # Rotates about the spindle, independent of the parked cartridge.
     with group('Platter',(-.249,.833,.054)):
-        lathe(origin,Y,[(0,.153),(.004,.164),(.023,.164),(.024,.158)],steel,CHROME,48)
-        for j in range(3):
-            ring((0,.006+j*.006,0),Y,.164,.0014,graphite,STEEL,44,4)
-        tube((0,.024,0),(0,.031,0),.153,tyre,RUBBER,48)
-        tube((0,.031,0),(0,.034,0),.15,0x131318,RECORD,48)
-        tube((0,.034,0),(0,.035,0),.047,0xdb5568,MATTE,32)
-        placard((0,.036,0),.092,.092,(1350,802,220,220),tilt=-pi/2)
-        tube((0,.032,0),(0,.05,0),.004,alloy,CHROME,10)
+        with group(None,(.046,0,0)):
+            record(part,0xdb5568)
+        placard((0,.0296,0),.092,.092,(1350,802,220,220),tilt=-pi/2)
 
 
 def stereo():

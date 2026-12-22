@@ -16,12 +16,11 @@ vec3 develop(vec2 uv,vec3 roomColor){
     vec3 blocks=mix(cell(uv,size,width),cell(uv,size,width*2.),smoothstep(.12,.95,fract(level)));
     vec3 c=mix(roomColor,blocks,smoothstep(0.,.21,onset));
     float luminance=dot(c,vec3(.29,.57,.14));
-    float blue=smoothstep(.22,.96,onset);
-    // Take the reds down to indigo first, keeping the phosphor and
-    // bright paper cyan while the shadows fill up with deep blue.
-    vec3 printColor=vec3(.037,.29,2.74)*luminance + vec3(.001,.009,.071)*onset;
-    printColor+=vec3(.044,.69,.78)*smoothstep(.12,.88,luminance);
-    return mix(c,printColor,.95*blue);
+    // Bleach the highlights first. Keep a little shape in the desk
+    // as white fog fills the shadows before the first blink.
+    float bleach=smoothstep(.06,.68,onset);
+    float paper=1.48*luminance+.24*sqrt(max(luminance,0.))+.18*onset;
+    return mix(c,vec3(paper),bleach);
 }
 // A slow bank of smoke that picks up the colour of the nearest light.
 float veil(vec2 p,float t){
@@ -55,9 +54,16 @@ void main(){
             for(int i=1;i<=6;i++){
                 smoke+=texture2D(room,uv-smear*(float(i)/6.)).rgb;
             }
-            plate=mix(plate,smoke/6.,.59*drift);
-            plate+=vec3(.011,.028,.082)*drift*(.48+veil(p,onset*4.));
+            vec3 trail=smoke/6.;
+            trail=mix(trail,vec3(dot(trail,vec3(.29,.57,.14))),onset);
+            plate=mix(plate,trail,.59*drift);
+            plate+=vec3(.065)*drift*(.48+veil(p,onset*4.));
         }
+        // Keep the shapes moving in the whiteout. Only push the entire
+        // frame above bloom threshold as the eyelids seal on the cut.
+        float bank=veil(.86*p,onset*6.+t*.67);
+        float field=pow(onset,5.)*(.205+.31*bank);
+        plate+=vec3(field+1.09*smoothstep(.1,.61,onset)*smoothstep(.02,.44,amount));
         if(amount<=0.){
             gl_FragColor=vec4(plate,1.);
             return;

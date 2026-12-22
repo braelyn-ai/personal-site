@@ -29,7 +29,7 @@ float smoke(vec3 p){
     vec3 q=p*vec3(.096,.169,.087)+vec3(.15,-.084,.062)*clubTime;
     float a=mist(q);
     float b=mist(q.zyx*2.7+vec3(a,-a,a)*.88-vec3(.23,.05,-.27)*clubTime);
-    return .34+.94*smoothstep(.09,.91,a)+.47*b;
+    return .31+1.01*smoothstep(.16,.83,a)+.39*b;
 }
 // Closest approach in the rotating shutter's coordinates. The two
 // refracted images diverge from the same aperture, even in a side view.
@@ -48,12 +48,15 @@ float scatter(int i,vec3 dir,float depth,mat2x3 lens,float offset) {
     float d=length(ro+rd*t)/w;
     if(d>3.4 || h<0.) return 0.;
     float core=1.-smoothstep(.35,1.04,d);
-    float soft=exp(-1.83*d);
+    float soft=exp(-1.57*d);
     float limit=smoothstep(.03,.6,h)*smoothstep(0.,w,t)*smoothstep(0.,w,depth-t+w*.47);
     float falloff=exp(-t*.012)/(1.+h*.028);
     float forward=1.+1.27*pow(max(0.,-c),8.);
-    float air=smoke(eye+t*dir);
-    float energy=(.34*core+.17*soft)*limit*falloff*forward*air;
+    vec3 hit=eye+t*dir;
+    float air=smoke(hit);
+    // Fine, turbulent eddies are visible only where a head cuts through.
+    float curl=mist(hit.yzx*.46+air+vec3(-.14,.28,.036)*clubTime);
+    float energy=(.29*core+.235*soft)*limit*falloff*forward*air*(.64+.71*curl);
     energy*=clamp(inversesqrt(den),.52,2.1);
     return energy*mix(.09,1.,visibility(i,q+t*dir,h));
 }
@@ -117,15 +120,22 @@ void main(){
             float bay=abs(mod(p.z-7.+12.,24.)-12.);
             float air=smoke(p);
             float low=1.-smoothstep(-15.,12.,p.y);
-            float density=(.009+.022*low)*smoothstep(19.,42.,p.z)*air;
+            // A band of suspended haze builds at the height of the trusses.
+            // Let denser banks drift over the crowd between sweeps.
+            float layer=exp(-.094*abs(p.y-2.+air*5.));
+            float banked=smoothstep(.61,1.52,air)*layer;
+            float density=(.0105+.0235*low+.027*banked)*smoothstep(19.,40.,p.z)*air;
             float transmission=exp(-density*ds);
             float wash=exp(-abs(p.z-92.)*.041);
-            vec3 color=vec3(.004,.006,.012)+cue*(.019+.039*wash+.007*kick);
+            vec3 color=vec3(.003,.005,.009)+cue*(.010+.021*wash+.006*kick);
+            color+=(vec3(.009,.011,.016)+cue*.051)*banked;
             // Indirect light in the smoke around the booth, floor and windows.
-            color+=vec3(.19,.32,.6)*.52*exp(-bay*.25-abs(side-44.+(12.-p.y)*.45)*.15);
-            color+=vec3(.28,.047,.013)*exp(-abs(p.y+14.)*.19-abs(side-31.)*.29);
+            color+=vec3(.17,.28,.46)*.43*exp(-bay*.25-abs(side-44.+(12.-p.y)*.45)*.15);
+            color+=vec3(.23,.026,.006)*exp(-abs(p.y+14.)*.19-abs(side-31.)*.29);
             float bank=length(vec2(side-15.,p.z-92.));
-            color+=vec3(.175,.053,.019)*exp(-bank*.097-abs(p.y+7.)*.073);
+            color+=(stage*.083+vec3(.036,.019,.014))*exp(-bank*.089-abs(p.y+7.)*.094);
+            color+=stage*.29*exp(-abs(p.z-108.)*.144-abs(p.y+6.)*.059-side*.047);
+            color+=(vec3(.036,.049,.067)+.031*stage)*exp(-abs(p.y-15.)*.33-.35*abs(mod(p.z-36.45,17.9)-8.95));
             fog+=color*trans*(1.-transmission);
             trans*=transmission;
         }

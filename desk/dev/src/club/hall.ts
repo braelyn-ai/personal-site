@@ -13,13 +13,13 @@ import { clubRig, stillBeat } from './rig'
 import { crowdShadows } from './shadows'
 import beams from './beams.glsl?raw'
 import { dust } from './dust'
-import { mixerPrint } from './decks'
+import { mixerPrint, turntablePrint } from './decks'
 import { addPosters } from './posters'
 import { flyposting, signature } from './flyposting'
 import { sightlines } from './sightlines'
 import { passage } from '../home/plan'
 
-const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn', 'Console']
+const finishes = ['Iron', 'Stone', 'Floor', 'Window', 'Amber', 'Ruby', 'Lens', 'Signal', 'Horn', 'Console', 'Batten', 'Deck']
 const street = ['Facade','Street','Apartment','Tower','Beacon','Tarmac','Sky']
 const washroom = ['Enamel','Inox','Partition','Bottle','Fixture']
 
@@ -55,6 +55,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const uniforms = {
         grain: { value: noise() },
         panel: { value: mixerPrint() },
+        deck: { value: turntablePrint() },
         palms: { value: [new THREE.Vector3(),new THREE.Vector3()] },
         signature: { value: signature() },
         blockers: { value: shadows.texture },

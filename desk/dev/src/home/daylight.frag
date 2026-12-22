@@ -1,6 +1,6 @@
 varying vec3 world, point, face, paint;
 varying vec2 surface;
-uniform sampler2D grain, sunlight, atlas, contact;
+uniform sampler2D grain, sunlight, atlas, contact, deck;
 uniform mat4 toSun;
 uniform float time, spin, lightSize, lock, height, fridgeLight, headlights;
 uniform vec3 sunDirection;
@@ -348,6 +348,19 @@ void main(){
         float power=kind==11?2.45:(kind==12?4.7:1.35);
         gl_FragColor=vec4(col*power,1.);
         return;
+    }else if(kind==40){
+        vec2 plate=vec2(-p.z-2.977,p.x+8.884);
+        col=texture2D(deck,plate/vec2(.452,.352)+.5).rgb;
+        rough=.46; reflectivity=.067;
+    }else if(kind==41){
+        vec2 rim=vec2(-p.z-2.931,p.x+8.884);
+        float row=(p.y-.839)/.00325;
+        float phase=(atan(rim.y,rim.x)+spin)*.159155*(143.+7.*floor(row));
+        float dotSize=length((fract(vec2(phase,row))-.5)*vec2(1.7,1.));
+        float fleck=mix(1.-smoothstep(.19,.42,dotSize),.18,smoothstep(.35,1.1,fwidth(phase)));
+        col=vec3(.012+fleck*.55);
+        col+=vec3(.83,.03,.008)*fleck*exp(-25.*length(rim-vec2(-.153,.104)));
+        rough=.33; reflectivity=.12;
     }else if(kind==13){
         vec2 radial=p.xz-vec2(-8.884,-2.931);
         float rad=length(radial);

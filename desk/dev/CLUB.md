@@ -1,6 +1,6 @@
 # The desk and the club
 
-The steel door still opens onto Braelyn’s desk. Turn around and the muffled music has a source. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to a packed dance floor between two [Funktion-One Dance Stacks](https://funktion-one.com/ranges/dance-stack/). Four moving heads sweep through the haze. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
+The steel door still opens onto Braelyn’s desk. Press Space and turn around to see where the music comes from. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to a packed dance floor between two [Funktion-One Dance Stacks](https://funktion-one.com/ranges/dance-stack/). Four moving heads sweep through the haze. A stereo feed covers the floor, with a quiet directional return on the stairs and either side of the stacks. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
 
 ## Run locally
 
@@ -40,7 +40,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - Walk up to the couch and Ellie glances up once, then goes back to typing. Walk around to see the different tattoos on her arms. Select her or the MacBook to open [ellie.wtf](https://ellie.wtf).
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ booth.
 - The monitor opens xterm and a sandbox on demand. Scroll or swipe for history. Mobile keys send Tab, Esc, arrow keys and Ctrl+C. A physical Escape leaves the monitor.
-- Tap the booth to lean over the Xone:96 and watch the DJ mix. Tap again to leave. The oscilloscope on the desk selects the next light show for 30 seconds. The Berlin prints on the gallery and the shutter say **WHY THIS**. Both open [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html).
+- Tap the booth to lean over the Xone:96 and two [Audio-Technica AT-LP140XP decks](https://docs.audio-technica.com/eu/AT-LP140XP_UM_162501390_V1_EN_web_190413.pdf#page=5). Tap again to leave. The oscilloscope on the desk selects the next light show for 30 seconds. The Berlin prints on the gallery and the shutter say **WHY THIS**. Both open [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html).
 - The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Light trails and haze follow the tunnel and figure, with a fresh exposure at each cut. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 

@@ -4,6 +4,7 @@ import type { AppState } from '../types'
 import vertexShader from './daylight.vert?raw'
 import fragmentShader from './daylight.frag?raw'
 import { entrance } from './plan'
+import { turntablePrint } from '../club/decks'
 import { listener } from '../sound'
 import { mechanisms } from './mechanisms'
 import { graphics } from './graphics'
@@ -26,6 +27,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     const uniforms = {
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
+        deck: { value: turntablePrint() },
         relaxHair: { value: interactive.relaxHair },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 },
         spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },

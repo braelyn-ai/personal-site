@@ -52,8 +52,8 @@ def blend_wrist(s, u,v,w):
     return (s*x,6.52-v,z)
 
 
-def fingers(anatomy, piece, s, tag, skin, weight, player):
-    name='handR' if player else 'handR_lod'
+def fingers(anatomy, piece, s, tag, skin, weight, player, mixer=False):
+    name='handR' if player or mixer else 'handR_lod'
     v=anatomy[name]*.0001
     f=anatomy[name+'Faces']
     if s>0:
@@ -70,12 +70,23 @@ def fingers(anatomy, piece, s, tag, skin, weight, player):
         v[:,1]+=extension**2*.12
     else:
         paint=skin
-        curl=.86+.13*s
-        # The crowd's relaxed grip, curved at the knuckles.
-        for p in v:
-            a=max(0,p[1]-.78)
-            p[1]-=a*(1-cos(a*curl))
-            p[2]-=a*sin(a*curl)*.63
+        # Rotate the phalanges around their hinge lines. Shortening an
+        # entire digit by its local bend angle also flattens the fingertip.
+        for point in v:
+            u,reach,back=point
+            grip=min(1.,max(0.,(.143-u)*9))
+            if mixer:
+                reach*=.93
+                curl=.23+.66*grip
+            else:
+                curl=.53+.13*s+.18*grip
+            for joint,portion in [(1.15,.42),(.91,.58)]:
+                t=min(1.,max(0.,.5+(reach-joint)*6.7))
+                angle=t*t*(3-2*t)*curl*portion
+                x,y=reach-joint,back+.096
+                reach=joint+x*cos(angle)+y*sin(angle)
+                back=-.096-x*sin(angle)+y*cos(angle)
+            point[1],point[2]=reach,back
     points = [blend_wrist(s,*p) for p in v]
     if player:
         return points, list(f), paint

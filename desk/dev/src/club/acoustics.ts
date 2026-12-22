@@ -1,19 +1,25 @@
 import { MathUtils } from 'three'
-import { frontMix, podiumHeight } from './path'
+import { doorZ, frontMix, podiumHeight } from './path'
 
 // Hard panning can sum both stereo channels on one side. Leave room
 // for that sum and the wet return without limiting the direct feed.
 export const hallLevel = .38
 
-// The threshold at z=119 opens on either side of the stacks. Once
-// behind the wall there is no direct line of sight to the horns.
-export function roomMix(x: number, z: number, height = -14) {
-    // The closed entrance on the upper gallery is directly over the podium.
-    // At the front, leave the signal path through the mixer intact when
-    // the camera rises to inspect the filter and lighting controls.
-    const direct = z>80 ? frontMix(x,z)*MathUtils.smoothstep(-height,6,11) :
-        height<0 && z>=25 && z<41 ? MathUtils.smoothstep(podiumHeight(x,z),0,5) : 0
+// The club has distributed fills. Keep the record in stereo everywhere
+// and let a little of the PA and its reflections locate us in the room.
+// Only the entrance, partition and visual sequence can close the dry bus.
+export function roomMix(x: number, z: number, height = -14, effect = 0) {
+    const fade = MathUtils.smoothstep
+    const distance = Math.hypot(x, 97-z)
+    const platform = fade(podiumHeight(x,z),0,5)*fade(-height,2,8)
+    const sweetSpot = Math.max(platform,frontMix(x,z))
+    const reflection = .023 + .079*fade(distance,7,90) +
+        .026*fade(Math.abs(x),10,44) + .022*fade(height,-9,4)
+    // The closed leaf is above the podium and just beyond the walkable
+    // gallery rail. A listener right up against that rail is still inside.
+    const closedDoor = fade(z,doorZ+2.25,doorZ+7)*fade(height,-2,3)*(1-fade(z,30,39))
     const throughWall = MathUtils.smootherstep(z,104,126)
+    const direct = (1-throughWall)*(1-closedDoor)*(1-effect)*(1-reflection*(1-sweetSpot))
     return { direct, throughWall, hall: Math.max(0, 1-direct-throughWall) }
 }
 
@@ -51,8 +57,8 @@ export function acoustics(bus: GainNode, spatial: GainNode, master: AudioNode) {
     bass.connect(panel).connect(filter('bandpass',318,5.4)).connect(trim).connect(wall)
 
     let previous = -1, last = -1
-    return (x: number, z: number, height?: number) => {
-        const levels = roomMix(x,z,height)
+    return (x: number, z: number, height?: number, effect?: number) => {
+        const levels = roomMix(x,z,height,effect)
         if (levels.direct === previous && levels.throughWall === last) return
         previous = levels.direct
         last = levels.throughWall

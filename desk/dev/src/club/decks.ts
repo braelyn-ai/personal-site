@@ -1,4 +1,4 @@
-import { CanvasTexture } from 'three'
+import { CanvasTexture, SRGBColorSpace } from 'three'
 
 // Screen printing between the knobs. Coordinates match console.py in mm,
 // seen from the DJ's side. All controls, tracks' caps and LEDs are geometry.
@@ -113,4 +113,97 @@ export function mixerPrint() {
     const surface = new CanvasTexture(paper)
     surface.anisotropy = 4
     return surface
+}
+
+// One screen print for both booths and the hi-fi. The paper labels are
+// packed beneath the platter on the same texture. See turntable.py.
+let deck: CanvasTexture | undefined
+export function turntablePrint() {
+    if (deck) return deck
+    const paper = document.createElement('canvas')
+    paper.width = 1356
+    paper.height = 1056
+    const c = paper.getContext('2d')!
+    c.scale(3,3)
+    const ink = '#e6e5e2'
+    c.textAlign = 'center'
+    c.fillStyle = '#36383d'
+    c.fillRect(0,0,452,352)
+    function text(label: string, x: number, y: number, size = 3.6, color = ink) {
+        c.fillStyle = color
+        c.font = 'bold ' + size + 'px Arial, sans-serif'
+        c.fillText(label,x,y)
+    }
+    function recess(x:number, z:number, r:number) {
+        const shadow = c.createRadialGradient(x+2,z+2,r-.8,x,z,r+7)
+        shadow.addColorStop(0,'rgba(1,1,6,.86)')
+        shadow.addColorStop(1,'rgba(1,1,6,0)')
+        c.fillStyle = shadow
+        c.fillRect(x-r-9,z-r-9,2*r+18,2*r+18)
+    }
+    for (const [x,z,r] of [[180,176,168],[385,94,50],[29,324,19],[27,280,15],[37,36,22],
+                             [378,302,9],[413,181,9],[260,334,9],[317,29,6],[384,163,6]]) recess(x,z,r)
+    text('OFF     ON',26,260,3.8)
+    text('START / STOP',29,349,3.4)
+    text('RPM',83,324)
+    text('33',73,344)
+    text('45',97,344)
+    text('78',85,349,3.2)
+    text('REVERSE',413,168)
+    text('QUARTZ',376,317)
+    text('PITCH ADJUST',415,193)
+    text('± 8',401,347)
+    text('± 16',427,347)
+    text('TEMPO RANGE',415,326)
+    for (let i=-8; i<=8; i++) {
+        const y = 258 + i*7.16
+        const w=i%2 ? 3 : 6
+        c.fillStyle = i ? '#c1c2c7' : '#3fafff'
+        c.fillRect(400-w,y-.4,w,.8)
+        if (!(i%2)) text((i>0?'+':'')+i,389,y+1.5,4)
+        c.fillRect(425,y-.33,w,.67)
+    }
+    c.strokeStyle = ink
+    c.lineWidth = .55
+    c.beginPath()
+    c.arc(328,337,5.3,0,Math.PI*2)
+    c.moveTo(324,340)
+    c.lineTo(328,332)
+    c.lineTo(332,340)
+    c.lineTo(329.4,340)
+    c.lineTo(328,337)
+    c.lineTo(326.7,340)
+    c.closePath()
+    c.stroke()
+    text('audio-technica',356,339.6,6.1)
+    text('AT-LP140XP',337,347,3.65)
+    text('DIRECT DRIVE',365,347,3.1)
+    for (const i of [0,1]) {
+        c.save()
+        c.translate(123+i*114,176)
+        c.fillStyle = i ? '#90c8c0' : '#dc552a'
+        c.fillRect(-53,-53,106,106)
+        c.fillStyle = '#171a20'
+        for(let k=0;k<8;k++) c.fillRect(-47,-38+k*2,48+(k%4)*6,1)
+        c.fillRect(-43,-9,20,1.3)
+        text(i?'B':'A',-33,5,14,'#171a20')
+        text(i?'142':'128',30,1,6,'#171a20')
+        text('BPM',30,7,5,'#171a20')
+        text(i?'SPHINX':'AFTERHOURS',0,25,i?14:10,'#171a20')
+        text(i?'DAX J':'BERLIN',0,32,5.1,'#171a20')
+        c.lineWidth = .5
+        c.strokeStyle = '#171a20'
+        for(const r of [12,43,45]) {
+            c.beginPath()
+            c.arc(0,0,r,0,Math.PI*2)
+            c.stroke()
+        }
+        c.restore()
+    }
+    deck = new CanvasTexture(paper)
+    deck.name = 'AT-LP140XP · screen print and vinyl labels'
+    deck.colorSpace = SRGBColorSpace
+    deck.anisotropy = 4
+    deck.flipY = false
+    return deck
 }
