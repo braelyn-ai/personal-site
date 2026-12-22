@@ -86,3 +86,14 @@ This project uses PostgreSQL and Alembic for database migrations.
     ```bash
     uv run alembic revision --autogenerate -m "description of changes"
     ```
+
+## Club analytics
+
+Run the Alembic migrations with the same database configuration as the API. The existing admin token unlocks the Club tab at `/admin#club`. The report starts with visits collected after deployment.
+
+- `POST /api/club/visit` accepts a JSON snapshot of one visit. Plain text bodies work with the page-hide beacon. The client sends an initial snapshot, cumulative updates and a final report when possible. A random page key and increasing sequence number let the server ignore repeats and out-of-order reports.
+- `GET /api/admin/club?days=30&device=all` returns the combined totals by UTC day, map cell, area, action and discovery. Use 0 for all days. The other device choices are `desktop` and `touch`. The endpoint requires the same bearer token as the existing dashboard.
+- The club tables contain half-metre cell totals, counter names from a fixed list and time and distance totals. They exclude IPs, browser strings, terminal input, files and account identifiers. The collector ignores bot traffic, GPC and DNT. The older page-view and terminal systems have separate storage.
+- The maintenance loop combines visits older than two full UTC days into day and device totals in batches of 500 and deletes the source rows in the same transaction. The admin endpoint reads pending visits and combined totals together. Map IDs and action names must agree with `desk/dev/src/club/places.ts`.
+
+For local testing run the frontend at `http://localhost:5173/dev/` and the API on port 8000. Set `CLUB_TEST_DATABASE_URL` to an isolated PostgreSQL test database to include the persistence, rollup and legacy overview checks when running `uv run --with pytest --with httpx pytest -q test_club.py`. The database tests use temporary tables.

@@ -627,6 +627,19 @@ def lift():
                     placard((0,2.732,.172*j),.818,.146,(16,527,744,131),yaw=0 if j>0 else pi,roll=pi/2)
                 box(.129,1.661,0,.015,2.89,.142,deep,STEEL)
                 placard((.139,2.751,0),.818,.127,(16,527,744,131),yaw=pi/2,roll=pi/2)
+        # Magnetic photo prints on the rear-facing flat of the hydraulic
+        # post, clear of the pump, cable and the travel of the lift arms.
+        for name, y, roll, region, h in (
+                ('DriverPrint',1.731,.037,(1184,352,192,144),.224),
+                ('HoodPrint',1.425,-.049,(1392,360,192,128),.252)):
+            with group(name,(-1.547,y,-.283),pi,roll=roll):
+                box(0,-.006,.002,.192,h+.034,.004,0xfff8ea,MATTE,.001)
+                # The two images share a strip in the graphics atlas.
+                placard((0,0,.0054),h,.168,region,roll=pi/2)
+                for x in (-.067,.067):
+                    v=h/2+.005
+                    tube((x,v,.004),(x,v,.010),.008,0x535558,STEEL,14)
+                    tube((x,v,.010),(x,v,.011),.007,0xb7b8b2,CHROME,14)
         with group('LiftPanel',(1.714,1.367,-.12),pi/2):
             box(0,0,0,.246,.451,.122,0xc0beba,STEEL,.018)
             box(0,.096,.065,.187,.18,.012,ink)

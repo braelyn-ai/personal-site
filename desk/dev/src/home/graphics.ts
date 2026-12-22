@@ -2,6 +2,8 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
 import mosaic from '../club/assets/print.webp?url'
 import cover from '../club/assets/cold-earth.jpg?url'
 import discovery from '../club/assets/orbiter.png?url'
+import driver from '../club/assets/lift-driver-print.webp?url'
+import hood from '../club/assets/lift-hood-print.webp?url'
 
 // The bottom 1024 px hold the larger reproductions. Coordinates match
 // placard() and the Print UVs in scripts/club/home/mesh.py.
@@ -11,7 +13,7 @@ export async function graphics() {
     sheet.height = 3072
     const c = sheet.getContext('2d')!
     c.imageSmoothingQuality = 'high'
-    const prints = [mosaic,cover,discovery].map(async src => {
+    const prints = [mosaic,cover,discovery,driver,hood].map(async src => {
         const art = new Image()
         art.src = src
         try {
@@ -287,7 +289,17 @@ export async function graphics() {
     type('KTM',418,1862,189,55,paper,'900 100px Arial',.46)
     type('Husqvarna',416,1945,303,43,paper,'900 100px Arial')
 
-    const [print,jacket,orbiter] = await Promise.all(prints)
+    const [print,jacket,orbiter,driverPrint,hoodPrint] = await Promise.all(prints)
+    // Mounting the small previews sideways fits both in the existing atlas.
+    // The full-size photographs are fetched only after a click.
+    for (const [i,photo] of [driverPrint,hoodPrint].entries()) {
+        if (!photo) continue
+        c.save()
+        c.translate(i ? 1584 : 1376, i ? 360 : 352)
+        c.rotate(Math.PI/2)
+        c.drawImage(photo,0,0)
+        c.restore()
+    }
     if (print) c.drawImage(print,16,710,608,874)
     if (jacket) c.drawImage(jacket,1472,2080,552,552)
     else {

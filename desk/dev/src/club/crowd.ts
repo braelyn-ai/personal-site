@@ -52,6 +52,10 @@ export async function fillFloor(
         uniforms: { ...uniforms, poses: { value: texture } }, vertexColors: true, vertexShader,
         fragmentShader: beams + fragmentShader,
     })
+    const monitors = new THREE.ShaderMaterial({
+        uniforms: material.uniforms, vertexColors: true, vertexShader,
+        defines: { MONITORS: 1 }, fragmentShader: beams + fragmentShader,
+    })
     const personal = new THREE.ShaderMaterial({
         uniforms: { ...material.uniforms, ink: { value: markings() }, beat: { value: 0 },
             dance: { value: 0 }, driving: { value: 0 }, daylight: { value: 0 } },
@@ -60,7 +64,7 @@ export async function fillFloor(
     function batch(name: string, geometry: THREE.BufferGeometry, mat: THREE.Material, max: number) {
         const mesh = new THREE.InstancedMesh(geometry, mat, max)
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-        if (mat === material || mat === personal) {
+        if (mat === material || mat === personal || mat === monitors) {
             mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max*3),3)
             mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
         }
@@ -81,7 +85,7 @@ export async function fillFloor(
     })
     const visitor = batch('Visitor',restMesh(scene.getObjectByName('Visitor') as THREE.SkinnedMesh),personal,1)
     const keys = batch('Keys',restMesh(scene.getObjectByName('Keys') as THREE.SkinnedMesh),material,2)
-    const headphones = batch('Headphones',restMesh(scene.getObjectByName('Headphones') as THREE.SkinnedMesh),material,1)
+    const headphones = batch('Headphones',restMesh(scene.getObjectByName('Headphones') as THREE.SkinnedMesh),monitors,1)
     const resident = batch('Resident',restMesh(scene.getObjectByName('Resident') as THREE.SkinnedMesh),material,1)
     const shade = batch('Foot contact',new THREE.PlaneGeometry(6.6,6).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,

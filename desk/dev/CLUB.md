@@ -30,10 +30,11 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - On touchscreens, tap **stand** in place of the left stick. Move with that stick while looking with the other thumb. Tap objects to interact.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
 - Look down anywhere to see your outfit, boots, tattoo and jewellery. Stop anywhere on the dance floor or on the rear platform to dance. In the front centre or on the platform, tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
-- To hear the direct stereo feed, stand in the centre about five feet from the DJ or on the rear platform. The sound opens back into the room when you step away.
-- Watch people leaning on the balcony rails and pillars. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
+- The stereo mix stays clear across the dance floor. Walk from the speakers to the rear platform to hear the room reflections change slightly. The stairwells, WC and warehouse each sound different.
+- Watch the dancers behind the people leaning on the balcony rails. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway. Both sliding doors open as you approach. Walk back through **Club** to return.
 - Tap the RX-7 body to open or close both headlights. Select the windshield or an open side window to sit behind the wheel. Move the mouse or swipe on a touchscreen to look around. Click, tap or press Escape to get out. Tap either post to raise or lower the lift.
+- On the post opposite the lift controls, select a photo to enlarge it. Select the photo again or press Escape to return. Only the small prints load with the room.
 - Find the KTM 500 EXC-F and Husqvarna FE 501s beside the tyre rack. The Yamaha MT-10 SP, KTM 1290 Super Duke and helmets are under the far windows. Select a bike or helmet, drag to turn and click or tap again to step back.
 - Walk under the raised shutter to reach the kitchen. Look for the [Discovery drawing](https://www.nasa.gov/space-shuttle-recordation/recordation-drawings/) and tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the pastel red walls, pendant, sheer black drapes, makeup vanity and the open wardrobe beside the bathroom.
 - Follow the drum and bass to the record player. Tap the platter or the coral [Cold Earth EP](https://integralrecords.bandcamp.com/album/int043-cold-earth-ep) sleeve to pause or continue [“Spiralled” by Mohican Sun](https://integralrecords.bandcamp.com/track/spiralled). “Daybreak” is the fallback record. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser. Tap the coral sleeve to switch back to “Spiralled.”
@@ -44,6 +45,14 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - The powder by the keyboard leads through the monitor. You can still walk and look around at a slower pace. Steer through the visuals with the same controls. Light trails and haze follow the tunnel and figure, with a fresh exposure at each cut. Each blink brings the floor or podium into view for eight beats. Tap the picture or press Escape to return early.
 - Ctrl+P toggles the development orbit camera and raw render. Ctrl+L changes the light show outside the shell.
 
+## Visits and discoveries
+
+Open [the Club tab](https://braelyn.ai/admin#club) with the existing admin token. Choose a UTC reporting period and a device type, then select the club, warehouse or upstairs plan. Switch between active time, passes and visits. A pass counts each entry into a square. A visit counts once in that square, however often the visitor returns. Use Grid to see the raw 0.5 m squares. Select a square to pin its totals or move with the arrow keys. The export contains the filtered aggregates.
+
+Each loaded page starts a visit. Visible time pauses on a hidden tab. Active time also pauses after a minute without input or movement. The map follows the visitor’s feet, so leaning in to see the decks does not leave a trail over the mixer. The visit report contains cell totals, area transitions, named actions and discoveries. The club skips analytics when Global Privacy Control or Do Not Track is active. See [the API notes](../../api/README.md#club-analytics) for storage and testing.
+
+The original twelve eggs are shared with the homepage. Seven more belong to the club. The new discoveries include getting in the car, visiting Ellie, dancing a full bar on the podium, opening the fridge, inspecting all four bikes, viewing both lift photos and visiting both the DJ booth and home turntable. Combinations can be completed in either order during one visit. Discoveries stay in local storage when available and work with analytics turned off.
+
 ## Edit the room
 
 [Blender](https://www.blender.org/) builds the hall. Three.js renders the exported geometry, lights, interactive surfaces, audio and effects. The homepage loads `src/main.ts` and the club preview loads `dev/src/main.ts`. Both reuse the original desk loaders, lights, scope and shaders. All paths in this table start at `desk/`.
@@ -52,13 +61,13 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 | --- | --- |
 | `scripts/club/hall.py`, `console.py`, `dev/src/club/decks.ts` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
 | `scripts/club/alley.py`, `washroom.py` | Service streets, fire escapes, stalls, plumbing and stainless steel fixtures |
-| `scripts/club/crowd.py`, `hands.py`, `outfit.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones, keys, first-person arms, jewellery, harness and boots |
+| `scripts/club/crowd.py`, `hands.py`, `outfit.py`, `monitors.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
 | `dev/src/club/guests.ts` | Positions, gestures and clearance around the pillars, railings and washroom |
 | `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
-| `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | Blue pixelation, the original striped GIF, particle choreography and two glimpses of the club |
+| `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | White pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
 | `scripts/club/home/bedroom.py`, `exhaust.py` | Upstairs furniture, drapes and lighting, the Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |

@@ -16,6 +16,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.insert(0,str(Path(__file__).parent))
 import hands
+from monitors import monitors
 import outfit
 
 anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
@@ -343,21 +344,6 @@ def top(resident=False):
         box(0,13.194,-.821,.318,.156,.064,ivory,'head')
 
 
-def headphones():
-    # Split sprung headband, swivels, aluminium rings and padded ear cups.
-    for z in (-.26,.005):
-        hands.wire(piece,[(1.096*cos(i*pi/26),12.78+1.24*sin(i*pi/26),z)
-                         for i in range(27)],.078,ink,'head',8)
-    for s in (-1,1):
-        oval(.91*s,12.644,.034,.224,.552,.518,sole,'head',12)
-        oval(1.08*s,12.644,.034,.153,.515,.476,alloy,'head',12)
-        oval(1.17*s,12.644,.034,.124,.458,.412,ink,'head',12)
-        oval(1.27*s,12.644,.034,.047,.211,.207,charcoal,'head',10)
-        box(1.114*s,13.16,-.08,.157,.56,.317,charcoal,'head')
-        cord((1.22*s,13.164,-.14),(1.22*s,13.164,.02),.043,ivory,'head')
-        hands.wire(piece,hands.loop(24,lambda a: (s*1.263,12.644+.312*sin(a),.034+.276*cos(a))),
-                   .018,0xa73729,'head',5)
-        box(s*1.316,12.644,.034,.016,.04,.203,alloy,'head')
 
 
 rig = skeleton()
@@ -480,8 +466,9 @@ for s,tag in [(-1,'.L'),(1,'.R')]:
     arms(s,tag,mixer=True)
 skinned_part('Resident')
 points,faces,groups,paints=[],[],[],[]
-headphones()
-skinned_part('Headphones')
+fixed = monitors(piece,box,blend,points)
+sockets = skinned_part('Headphones').data.attributes.new('_socket','FLOAT','POINT')
+sockets.data.foreach_set('value',fixed)
 points,faces,groups,paints=[],[],[],[]
 hands.keys(piece,box,cord)
 skinned_part('Keys')

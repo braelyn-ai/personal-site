@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import httpx
@@ -18,6 +19,7 @@ from botocore.config import Config
 from session_manager import session_manager
 from database import SessionLocal
 from models import Event
+import club
 import geo
 import ua as ua_parser
 
@@ -121,6 +123,10 @@ async def cleanup_task():
     while True:
         await asyncio.sleep(60)  # Run every minute
         await session_manager.cleanup_expired()
+        try:
+            await run_in_threadpool(club.compact)
+        except Exception:
+            logger.exception("Could not roll up club visit totals")
 
 
 @asynccontextmanager
@@ -136,6 +142,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Personal Site API", version="1.0.0", lifespan=lifespan)
+
+app.include_router(club.router)
+app.get("/api/admin/club", dependencies=[Depends(require_admin)])(club.report)
 
 # Add CORS middleware
 app.add_middleware(
@@ -361,9 +370,14 @@ async def get_admin_traffic(days: int = 30):
         site = f.coalesce(Event.site, case(*[(Event.path.like(p + "%"), "blog.braelyn.ai") for p in BLOG_PREFIXES], else_=""))
         page = f.concat(site, Event.path)
 
-        # Time on page and scroll depth come from the page_leave event
-        engagement = {p: (round(s or 0), round(sc or 0)) for p, s, sc in leaves.with_entities(
-            page, f.avg(Event.duration_s), f.avg(Event.scroll_pct)).group_by(page).all()}
+        # /dev sends cumulative visible time when hidden and again after a
+        # return. Count one page load, retaining the longest update even if
+        # the beacons arrive out of order. Legacy rows stand on their own.
+        view = case((Event.event_data.like("view:%"), Event.event_data), else_=f.concat("row:", Event.id))
+        times = leaves.with_entities(page.label("page"), f.max(Event.duration_s).label("duration"),
+                                     f.max(Event.scroll_pct).label("depth")).group_by(page, view).subquery()
+        engagement = {p: (round(s or 0), round(sc or 0)) for p, s, sc in db.query(
+            times.c.page, f.avg(times.c.duration), f.avg(times.c.depth)).group_by(times.c.page).all()}
         pages = top(page, 50)
         for p in pages:
             p["avg_seconds"], p["avg_scroll"] = engagement.get(p["key"], (None, None))
@@ -383,7 +397,7 @@ async def get_admin_traffic(days: int = 30):
                 "views": views.count(),
                 "visitors": views.with_entities(f.count(distinct(Event.visitor_id))).scalar(),
                 "sessions": views.with_entities(f.count(distinct(Event.session_id))).scalar(),
-                "avg_seconds": round(leaves.with_entities(f.avg(Event.duration_s)).scalar() or 0),
+                "avg_seconds": round(db.query(f.avg(times.c.duration)).scalar() or 0),
                 "bot_views_excluded": bots,
             },
             "daily": [{"date": str(d), "views": v, "visitors": u} for d, v, u in daily],

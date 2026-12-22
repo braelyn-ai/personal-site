@@ -379,6 +379,26 @@ test('the front centre and booth get the full mix and more room sound towards th
     expect(roomMix(0,78,-14).direct).toBeGreaterThan(roomMix(0,51,-14).direct)
 })
 
+test('the DJ keeps the cupped palm on the ear pad through a moving cue', () => {
+    const dj = crowdLayout().find(p => p.role==='dj')!
+    const { pose, data } = choreographer(1)
+    let samples = 0
+    for (let frame=0; frame<128*12; frame++) {
+        const beat=frame/12
+        if (Math.sin((beat+dj.phase)*Math.PI*.09)<.64) continue
+        pose(0,dj,beat)
+        const pad=point(data,0,'head',1.074,12.58,.033)
+        const palm=point(data,0,'handR',1.84,5.84,.38)
+        const wrist=point(data,0,'handR',2,6.52,.38)
+        const arm=wrist.clone().sub(point(data,0,'forearmR',1.88,8.61,.12)).normalize()
+        const fingers=point(data,0,'handR',2,5.52,.38).sub(wrist)
+        expect(palm.distanceTo(pad)).toBeLessThan(.05)
+        expect(arm.dot(fingers)).toBeGreaterThan(.45)
+        samples++
+    }
+    expect(samples).toBeGreaterThan(300)
+})
+
 test('the pose atlas keeps knees joined, one boot down and the DJ above the deck', () => {
     const people = crowdLayout()
     const { pose, data } = choreographer(people.length)

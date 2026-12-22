@@ -1,5 +1,8 @@
 varying vec3 world, face, paint;
 varying float energy;
+#ifdef MONITORS
+varying vec3 rest;
+#endif
 uniform vec3 cue;
 uniform float time,kick;
 void main(){
@@ -79,5 +82,19 @@ void main(){
         }
         c+=vec3(.15,.16,.2)*(.07+edge*.17)*max(0.,n.y);
     }
+#ifdef MONITORS
+    // Machined edges catch narrow strips of light. The dark surfaces
+    // have a much broader response and fine grain stable in rest space.
+    float machined=smoothstep(.047,.23,paint.b);
+    vec3 r=reflect(-eye,n);
+    float line=smoothstep(.77,1.,r.y)*.65+pow(max(0.,1.-abs(r.y-.13)),18.);
+    vec3 incident=mix(vec3(.44,.55,.72),vec3(.97,.79,.64),.5+.5*r.x);
+    vec3 seed=fract(rest*vec3(57.16,49.19,42.41));
+    seed+=dot(seed,seed.yzx+19.49);
+    float grain=fract((seed.x+seed.y)*seed.z)-.5;
+    c+=incident*(.019+.21*machined)*line*(.35+edge);
+    c+=cue*(.11+.22*machined)*pow(max(0.,dot(n,normalize(vec3(-.2,.9,-.3)+eye))),62.);
+    c*=1.+grain*.103*(1.-smoothstep(.004,.016,length(fwidth(rest))));
+#endif
     gl_FragColor=vec4(c,1.);
 }

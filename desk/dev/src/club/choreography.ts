@@ -117,6 +117,9 @@ export const joints = ['hips', 'spine', 'head',
     'thighR', 'shinR', 'bootR', 'armR', 'forearmR', 'handR']
 
 const pelvis = new V(0,7.36,0), waist = new V(0,8.35,0), neck = new V(0,11.72,0)
+// In head space the wrist sits just ahead of the jaw. The palm presses
+// the cup, with the fingers curving over the far side of the swivel.
+const cupGrip = new Quaternion().setFromEuler(new Euler(2.12,.018,-.115,'YXZ'))
 const palm = new V(), fingers = new V(), lateral = new V(), basis = new Matrix4()
 // Local -Y runs along the fingers, local +Z towards the thumb. Unlike a
 // shortest-arc rotation this frame stays continuous through a vertical arm.
@@ -141,7 +144,7 @@ export function choreographer(count: number) {
     const q = new Quaternion(), euler = new Euler()
     const radial = new V(), reach = new V(), aim = new V(), upperArm = new V()
     const first = new Vector4(), second = new Vector4()
-    const swing = new Quaternion()
+    const swing = new Quaternion(), cue = new Quaternion()
     let row = 0
     function joint(index: number, anchor: Vector3, to: Vector3, orientation: Quaternion) {
         const matrix = matrices[index].makeRotationFromQuaternion(orientation)
@@ -180,7 +183,7 @@ export function choreographer(count: number) {
         segment(at,a,b,start,hinge)
         segment(at+1,b,c,hinge,goal)
     }
-    function finishHand(at: number, side: number, roll: number, dx: number, dy: number, dz: number, player=false) {
+    function finishHand(at: number, side: number, roll: number, dx: number, dy: number, dz: number, player=false, listen=0) {
         const { s,shoulder,elbow,wrist,upper,unroll } = limbs[side]
         reach.subVectors(goal,hinge).normalize()
         // Share the bend plane between both links. A world-space up
@@ -198,7 +201,9 @@ export function choreographer(count: number) {
         aim.set(dx,dy,dz).normalize()
         if (player) aim.lerp(reach,.24).normalize()
         swing.setFromUnitVectors(reach,aim)
-        joint(at+5,wrist,goal,q.premultiply(swing))
+        q.premultiply(swing)
+        if (listen) q.slerp(cue.setFromRotationMatrix(matrices[2]).multiply(cupGrip),smoothstep(listen,.28,.97))
+        joint(at+5,wrist,goal,q)
     }
 
     // These guests are planted. Movement comes from a shift of weight,
@@ -449,13 +454,15 @@ export function choreographer(count: number) {
                 start.copy(shoulder).applyMatrix4(matrices[1])
                 goal.set(s*(channel+.237),9.811-.041*eq+.28*eq*(1-eq)+.009*sin(step),
                     (side ? 3.32 : 3.15)+.025*sin(long)+1.64*eq)
-                dest.set(1.43,11.93,.19).applyMatrix4(matrices[2])
+                dest.set(1.31,12.228,0.612).applyMatrix4(matrices[2])
                 goal.lerp(dest,listen)
                 goal.x += .87*travel
                 goal.z += .53*travel
-                reachGoal(at+3,shoulder,elbow,wrist,s*.92,-1,-.28)
+                radial.set(s*.92,-1,-.28)
+                if (listen) radial.lerp(aim.set(0.34,-0.6,0.98).transformDirection(matrices[2]),listen)
+                reachGoal(at+3,shoulder,elbow,wrist,radial.x,radial.y,radial.z)
                 finishHand(at,side,s*(1.25-.77*listen),-.08*s-.31*listen,
-                    -.79+1.66*listen,.68+.23*eq-.92*listen)
+                    -.79+1.66*listen,.68+.23*eq-.92*listen,false,listen)
                 continue
             }
 

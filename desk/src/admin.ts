@@ -1,6 +1,8 @@
 import './admin.css';
+import { clubDashboard, mountClub, type ClubReport, type Device } from './clubDashboard';
 
-// Two endpoints feed this page:
+// /api/admin/club holds anonymous movement and interaction totals for /dev.
+// Site traffic uses two separate endpoints.
 //   /api/admin/traffic: page views (with visitor, source, place, device), filtered by range
 //   /api/admin/stats:   the older event counters (link clicks, raw events), all time
 
@@ -47,6 +49,10 @@ const RANGES: [number, string][] = [[0, 'All time'], [365, '1 year'], [90, '90 d
 // OnlyFans clicks that came through the old zaap.bio link page, before this site tracked them
 const ZAAP_ONLYFANS_CLICKS = 4329;
 
+let isClub = location.hash === '#club';
+let device: Device = 'all';
+let club: ClubReport | null = null;
+let loading = 0;
 let traffic: Traffic | null = null;
 let stats: Stats | null = null;
 let days = 0; // 0 = all time
@@ -90,20 +96,27 @@ function when(iso: string | null): string {
 async function load(): Promise<void> {
   if (!memToken) { state = 'locked'; render(); return; }
   const headers = { Authorization: `Bearer ${memToken}` };
+  const request = ++loading;
   try {
-    const [t, s] = await Promise.all([
+    const [t, s] = isClub ? [await fetch(`${API_URL}/api/admin/club?days=${days}&device=${device}`, { headers }), null] : await Promise.all([
       fetch(`${API_URL}/api/admin/traffic?days=${days}`, { headers }),
       fetch(`${API_URL}/api/admin/stats`, { headers }),
     ]);
-    if (t.status === 401 || s.status === 401) {
+    if (request !== loading) return;
+    if (t.status === 401 || s?.status === 401) {
+      club = null; traffic = null; stats = null;
       state = 'locked'; message = "That token didn't work."; render(); return;
     }
     if (t.status === 503) throw new Error('ADMIN_TOKEN isn’t set on the API service yet.');
     if (!t.ok) throw new Error(`The API returned ${t.status}.`);
-    traffic = await t.json();
-    stats = s.ok ? await s.json() : null;
+    const primary = await t.json();
+    const extra = s?.ok ? await s.json() : null;
+    if (request !== loading) return;
+    if (isClub) club = primary;
+    else { traffic = primary; stats = extra; }
     state = 'ready'; message = ''; updated = new Date();
   } catch (e) {
+    if (request !== loading) return;
     state = 'error';
     message = e instanceof TypeError ? 'Couldn’t reach the API.' : (e as Error).message;
   }
@@ -288,39 +301,63 @@ function render(): void {
         <button type="submit">Unlock</button>
         ${message ? `<p class="err">${esc(message)}</p>` : '<p class="muted">The <code>ADMIN_TOKEN</code> set on the API service.</p>'}
       </form>`;
-  } else if (state === 'error' && !traffic) {
+  } else if (state === 'error' && !(isClub ? club : traffic)) {
     body = `<p class="err">${esc(message)} <button class="link" data-act="refresh">Try again</button></p>`;
-  } else if (traffic) {
+  } else if (isClub && club) {
+    body = clubDashboard(club);
+  } else if (!isClub && traffic) {
     body = dashboard(traffic);
   } else {
     body = '<p class="muted">Loading…</p>';
   }
 
   app.innerHTML = `
-    <main>
+    <main class="${isClub && state !== 'locked' ? 'club-admin' : ''}">
       <header>
         <h1>Analytics</h1>
         <button class="link theme" data-act="theme">${theme() === 'dark' ? 'Light mode' : 'Dark mode'}</button>
         ${state === 'locked' ? '' : `
-        <nav class="range">${RANGES.map(([d, l]) => `<button data-days="${d}" ${d === days ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</nav>
+        <nav class="range" aria-label="Period">${(isClub ? [...RANGES, [1, 'Today']] : RANGES).map(([d, l]) => `<button data-days="${d}" ${d === days ? 'aria-current="true"' : ''}>${l}</button>`).join('')}</nav>
         <span class="status">${state === 'error' ? `<span class="err">${esc(message)}</span>` : updated ? `Updated ${updated.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : ''}
           <button class="link" data-act="refresh">Refresh</button></span>`}
       </header>
+      ${state === 'locked' ? '' : `<nav class="report-tabs" aria-label="Analytics reports">
+        <a href="#traffic" ${!isClub ? 'aria-current="page"' : ''}>Site traffic</a>
+        <a href="#club" ${isClub ? 'aria-current="page"' : ''}>Club &amp; warehouse</a>
+      </nav>`}
       ${body}
     </main>`;
+  if (isClub && club && state !== 'locked') mountClub(app, club);
 
   // Tag each <details> with a stable key, then reopen the ones that were open
   app.querySelectorAll('details').forEach((d, i) => {
-    const k = d.classList.contains('raw') ? 'raw' : d.querySelector('.label')?.textContent ?? String(i);
+    const k = d.dataset.k ?? (d.classList.contains('raw') ? 'raw' : d.querySelector('.label')?.textContent ?? String(i));
     d.setAttribute('data-k', k);
     if (open.has(k)) d.open = true;
   });
 }
 
+function changeReport() {
+  updated = null;
+  message = '';
+  state = 'loading';
+  if (isClub) club = null;
+  else traffic = null;
+  void load();
+  render();
+}
+
+window.addEventListener('hashchange', () => {
+  isClub = location.hash === '#club';
+  if (days === 1 && !isClub) days = 7;
+  changeReport();
+});
+
 document.addEventListener('click', (e) => {
   const el = (e.target as HTMLElement).closest('button');
   if (!el) return;
-  if (el.dataset.days) { days = Number(el.dataset.days); load(); render(); }
+  if (el.dataset.days) { days = Number(el.dataset.days); changeReport(); }
+  else if (el.dataset.device) { device = el.dataset.device as Device; changeReport(); }
   else if (el.dataset.toggle) { const k = el.dataset.toggle; shown.has(k) ? shown.delete(k) : shown.add(k); render(); }
   else if (el.dataset.act === 'refresh') load();
   else if (el.dataset.act === 'theme') {

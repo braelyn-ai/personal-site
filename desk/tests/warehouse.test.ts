@@ -168,7 +168,7 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     home.mount(scene)
     const near = at(.32,-9.6)
     const actions = home.nearby(new Vector3(near.x,-14,near.y))
-    expect(actions).toHaveLength(7)
+    expect(actions).toHaveLength(9)
     for (const [i,bike] of motorcycles.entries()) {
         const part = shells[i]
         const world = () => part.getWorldPosition(new Vector3())
@@ -195,6 +195,22 @@ test('inspection stays on the clear side of each bike and returns each helmet to
         expect(view.eye.distanceTo(start)).toBeGreaterThan(2*entrance.units)
         view.turn(10)
         expect(view.eye.distanceTo(start)).toBeLessThan(1e-5)
+    }
+})
+
+test('both prints on the rear post can be viewed without activating the lift', () => {
+    const state = {} as AppState
+    const home = mechanisms(state,{} as AudioListener)
+    const spot = at(2.42,-7.75)
+    expect(walkable(spot.x,spot.y)).toBeTrue()
+    const eye = new Vector3(spot.x,-14,spot.y)
+    for (const [i,id] of (['driver','hood'] as const).entries()) {
+        const photos = home.nearby(eye).filter(a => a.label.startsWith('View the photo'))
+        expect(photos).toHaveLength(2)
+        photos[i].run()
+        expect(state.photo).toBe(id)
+        expect(home.nearby(eye)).toHaveLength(0)
+        state.photo = undefined
     }
 })
 

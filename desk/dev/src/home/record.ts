@@ -1,3 +1,4 @@
+import { interact } from '../easterEggs'
 import type { AudioListener, Camera } from 'three'
 import { MathUtils, Vector3 } from 'three'
 import vinylUrl from '../club/assets/spiralled.mp3?url'
@@ -155,6 +156,7 @@ export function record(listener: AudioListener, camera: Camera) {
             stopFile()
             const audio = new Audio(URL.createObjectURL(source))
             file = audio
+            audio.addEventListener('playing', () => interact('local_record'), { once: true })
             audio.loop = true
             input = ctx.createMediaElementSource(audio)
             input.connect(filter)

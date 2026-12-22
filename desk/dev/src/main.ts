@@ -1,6 +1,7 @@
 import { doorZ } from './club/path'
 import { colorType, createRenderBudget } from './utils/renderBudget'
 import './style.css'
+import { startVisit } from './club/analytics'
 import { trackPageview } from './utils/trackEvent'
 import * as THREE from 'three'
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
@@ -239,4 +240,5 @@ function start(renderer: THREE.WebGLRenderer) {
     animate()
 
     trackPageview()
+    startVisit(state, walk, IS_MOBILE)
 }

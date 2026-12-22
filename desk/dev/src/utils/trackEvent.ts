@@ -5,6 +5,8 @@
  * (the same keys the blog uses).
  */
 
+import { analyticsAllowed } from './privacy'
+
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 interface TrackEventOptions {
@@ -26,8 +28,8 @@ function storedId(scope: 'localStorage' | 'sessionStorage', key: string): string
   }
 }
 
-const visitorId = storedId('localStorage', 'bb_vid')
-const sessionId = storedId('sessionStorage', 'bb_sid')
+const visitorId = analyticsAllowed() ? storedId('localStorage', 'bb_vid') : null
+const sessionId = analyticsAllowed() ? storedId('sessionStorage', 'bb_sid') : null
 const params = new URLSearchParams(location.search)
 
 function context() {
@@ -48,6 +50,7 @@ function context() {
 
 // Plain text so it can go as a beacon without a CORS preflight
 function send(body: object, beacon = false): void {
+  if (!analyticsAllowed()) return
   const data = JSON.stringify(body)
   if (beacon && navigator.sendBeacon?.(`${API_BASE}/slurp`, new Blob([data], { type: 'text/plain' }))) return
   fetch(`${API_BASE}/slurp`, {
@@ -82,19 +85,25 @@ export function trackEvent({ eventType, eventData }: TrackEventOptions): void {
  * Record the page view now, and time on page when the visitor leaves or switches away.
  */
 export function trackPageview(): void {
+  if (!analyticsAllowed()) return
   trackEvent({ eventType: 'pageview' })
+  // Page visibility can toggle repeatedly in one visit. Send cumulative
+  // time and let the traffic report keep the highest value for this page.
+  const key = crypto.randomUUID ? 'view:' + crypto.randomUUID() : null
   let visibleMs = 0
   let shownAt: number | null = document.visibilityState === 'visible' ? Date.now() : null
-  let left = false
   const leave = () => {
-    if (shownAt) { visibleMs += Date.now() - shownAt; shownAt = null }
-    if (left) return
-    left = true
-    send({ ...context(), event_type: 'page_leave', duration_s: Math.round(visibleMs / 1000) }, true)
+    if (shownAt === null) return
+    visibleMs += Date.now() - shownAt
+    shownAt = null
+    send({ ...context(), event_type: 'page_leave', event_data: key, duration_s: Math.round(visibleMs / 1000) }, true)
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') leave()
-    else if (!shownAt) shownAt = Date.now()
+    else if (shownAt === null) shownAt = Date.now()
   })
   window.addEventListener('pagehide', leave)
+  window.addEventListener('pageshow', () => {
+    if (!document.hidden && shownAt === null) shownAt = Date.now()
+  })
 }

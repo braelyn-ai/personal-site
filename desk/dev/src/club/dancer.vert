@@ -2,6 +2,10 @@ uniform highp sampler2D poses;
 attribute vec4 skinIndex,skinWeight;
 varying vec3 world, face, paint;
 varying float energy;
+#ifdef MONITORS
+attribute float _socket;
+varying vec3 rest;
+#endif
 #ifdef VISITOR
 varying vec3 rest;
 attribute float _shade;
@@ -45,8 +49,17 @@ void main() {
     }
 #endif
     vec3 local=vec4(vertex,1.)*pose;
+#ifdef MONITORS
+    // The DJ moves in place. The far end of the coiled lead and plug
+    // remain in booth space while the head and shoulders move above it.
+    rest=position;
+    local=mix(local,position,_socket);
+#endif
     world=(instanceMatrix*vec4(local,1.)).xyz;
     face=mat3(instanceMatrix)*(vec4(direction,0.)*pose);
+#ifdef MONITORS
+    face=mix(face,mat3(instanceMatrix)*direction,_socket);
+#endif
     float tone=instanceColor.g;
 #ifdef VISITOR
     paint=color.rgb;

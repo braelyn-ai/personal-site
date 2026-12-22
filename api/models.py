@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime, Boolean
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, Date, JSON, Uuid
 from sqlalchemy.sql import func
 from database import Base
 
@@ -49,3 +49,21 @@ class Event(Base):
     browser = Column(String, nullable=True)
     os = Column(String, nullable=True)
     is_bot = Column(Boolean, nullable=True)
+
+
+class ClubVisit(Base):
+    __tablename__ = "club_visits"
+
+    visit = Column(Uuid, primary_key=True)
+    day = Column(Date, index=True, nullable=False)
+    device = Column(String(8), nullable=False)
+    sequence = Column(Integer, nullable=False)
+    snapshot = Column(JSON, nullable=False)
+
+
+class ClubDaily(Base):
+    __tablename__ = "club_daily"
+
+    day = Column(Date, primary_key=True)
+    device = Column(String(8), primary_key=True)
+    totals = Column(JSON, nullable=False)

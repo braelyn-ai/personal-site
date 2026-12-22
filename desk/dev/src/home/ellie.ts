@@ -1,3 +1,4 @@
+import { interact } from '../easterEggs'
 import * as T from 'three'
 import { across, coffeeTable, depth, entrance } from './plan'
 
@@ -8,7 +9,10 @@ const damp = T.MathUtils.damp
 
 export const website = {
     label: 'visit ellie.wtf',
-    run: () => { window.open('https://ellie.wtf','_blank','noopener,noreferrer') },
+    run() {
+        interact('ellie')
+        window.open('https://ellie.wtf','_blank','noopener,noreferrer')
+    },
 }
 
 export function bySofa(position: T.Vector3) {

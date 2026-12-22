@@ -1,14 +1,17 @@
+import { interact } from '../easterEggs'
+import { periodOf } from './rhythm'
 import * as THREE from 'three'
 import type { AppState } from '../types'
 import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, routeToFloor, routeToPodium,
     seatedPitch, stepDistance } from './path'
 
 export function inspecting(s: AppState) {
-    return !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
+    return !!s.photo || !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
         s.isFocusingOnButton || s.isFocusingOnBike || s.isFocusingOnCar
 }
 
 export function clearFocus(s: AppState) {
+    s.photo = undefined
     s.helmet = undefined
     s.vehicle = undefined
     s.isFocusingOnBooth = s.isFocusingOnScreen = s.isTypingOnScreen = s.isFocusingOnNotepad = false
@@ -54,6 +57,8 @@ export class Walk {
     readonly gait = { phase: 0, weight: 0, forward: 0, lateral: 0, slope: 0, breath: 0 }
     private previous = new THREE.Vector2()
     private upper = false
+    private dancingAt = ''
+    private dancingTime = 0
     private velocity = new THREE.Vector2()
     private delta = new THREE.Vector2()
 
@@ -119,6 +124,7 @@ export class Walk {
 
     raiseHands() {
         if (!this.enabled || !this.handsSpot || this.motion.matches || this.touring) return false
+        interact('hands')
         this.accent = performance.now()
         return true
     }
@@ -151,6 +157,7 @@ export class Walk {
 
     stand() {
         if (!this.atDesk || !this.enabled) return false
+        interact('stand')
         this.stop()
         this.atDesk = false
         const side = this.yaw > .25 ? 1 : -1
@@ -160,6 +167,7 @@ export class Walk {
     }
 
     private sit(view: ReturnType<typeof deskView>) {
+        interact('sit')
         this.stop()
         this.atDesk = true
         this.transfer = { start:this.position.clone(), end:new THREE.Vector2(view.x, view.z),
@@ -213,6 +221,7 @@ export class Walk {
     // and grabbing the camera or using a movement key immediately takes over.
     descend(side?: number) {
         if (!this.enabled || this.downstairs || this.atDesk || this.transfer) return
+        interact('stairs')
         this.stop()
         if (this.motion.matches) {
             this.atDesk = this.touring = false
@@ -234,6 +243,7 @@ export class Walk {
 
     toPodium() {
         if (!this.enabled || !this.onFloor || this.onPodium) return
+        interact('podium')
         this.stop()
         this.reveal = 0
         this.atDesk = false
@@ -409,7 +419,20 @@ export class Walk {
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
         // Stop anywhere on the floor to pick up the beat. Keep hands
         // lower in the crowd and reach up near the DJ and on the podium.
-        const active = (this.onFloor || this.shot) && this.enabled && !this.motion.matches && !this.touring && speed < .1
+        const stopped = this.enabled && !this.touring && speed < .1
+        const active = (this.onFloor || this.shot) && stopped && !this.motion.matches
+        // Stay for a bar. A pass through the podium during the visual
+        // sequence does not count. Reduced motion keeps the same timing.
+        const place = stopped && this.velocity.lengthSq() < .01 && this.onFloor && !this.state.pixelationAnimationStartTime
+            ? (this.onPodium ? 'dance_podium' : 'dance') : ''
+        if (place !== this.dancingAt) {
+            this.dancingAt = place
+            this.dancingTime = 0
+        }
+        if (place && this.dancingTime < 4) {
+            this.dancingTime += dt / periodOf(this.state.track)
+            if (this.dancingTime >= 4) interact(place)
+        }
         this.armLift = THREE.MathUtils.damp(this.armLift, this.handsSpot || this.shot ? 1 : 0, 7, dt)
         const dance = this.state.dance = THREE.MathUtils.damp(this.state.dance, active ? 1 : 0, 5, dt)
         if (dance > .001) {

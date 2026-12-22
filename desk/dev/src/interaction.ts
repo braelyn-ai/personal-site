@@ -6,7 +6,7 @@ import type { Notepad } from './meshes/Notepad'
 import type { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
 import { setupAudio } from './sound'
 import { trackEvent } from './utils/trackEvent'
-import { markFound } from './easterEggs'
+import { interact } from './easterEggs'
 import { ensureBackroomsLoaded } from './objects/Backrooms'
 import { gestures, mountControls } from './club/controls'
 import { mouseLook } from './club/mouseLook'
@@ -16,6 +16,7 @@ import { isMobileDevice } from './mobile'
 import { cycleShow } from './animations/raveLights'
 import { unavailable } from './club/entry'
 import type { Warehouse } from './home/room'
+import { photoViewer } from './home/photos'
 
 export function setupInteractions(
     camera: THREE.PerspectiveCamera,
@@ -40,6 +41,7 @@ export function setupInteractions(
         void startMusic()
         if (state.doorKnockSound && !state.doorKnockSound.isPlaying) state.doorKnockSound.play()
         trackEvent({ eventType: 'door_enter' })
+        interact('enter')
         state.introGlitchStartTime = Date.now()
         document.body.style.cursor = ''
     }
@@ -95,12 +97,14 @@ export function setupInteractions(
     }
 
     function openDoorLink(link: THREE.Object3D) {
+        interact('social')
         trackEvent({ eventType: 'social_click', eventData: link.name })
         window.open(link.userData.url, '_blank', 'noopener,noreferrer')
     }
 
     function openPost(row: number) {
         const post = notepad.blogPosts[row]
+        interact('article')
         trackEvent({ eventType: 'blog_post_click', eventData: post?.slug ?? 'archive' })
         window.open(post ? notepad.getPostUrl(post.slug) : 'https://blog.braelyn.ai/posts/', '_blank', 'noopener')
     }
@@ -164,10 +168,10 @@ export function setupInteractions(
         if (walk.inPassage) return home.hit(raycaster)?.run
         const link = clubObject()
         if (link) {
-            if (link.object.userData.url) return () => { window.open(link.object.userData.url, '_blank', 'noopener') }
+            if (link.object.userData.url) return () => { interact('poster'); window.open(link.object.userData.url, '_blank', 'noopener') }
             if (link.object.userData.stairs) return () => walk.descend(Math.sign(link.point.x))
             if (link.object.userData.podium) return () => walk.toPodium()
-            return () => { state.isFocusingOnBooth = true }
+            return () => { state.isFocusingOnBooth = true; interact('booth') }
         }
         const hit = hitDesk()
         if (hit) return () => activate(hit)
@@ -251,50 +255,52 @@ export function setupInteractions(
                     state.untilKick = (Math.ceil(state.beat)-state.beat)*state.tripPeriod
                     if (state.sniffSound?.buffer && !state.sniffSound.isPlaying) state.sniffSound.play()
                     trackEvent({ eventType: 'power_pile_click' })
-                    markFound('powder')
+                    interact('powder')
                 }
                 break
             case 'screen':
                 state.isFocusingOnScreen = true
                 terminal.setFocused(true)
                 trackEvent({ eventType: 'computer_click' })
-                markFound('terminal')
+                interact('terminal')
                 break
             case 'paper':
                 state.isFocusingOnNotepad = true
                 trackEvent({ eventType: 'notepad_click' })
-                markFound('notepad')
+                interact('notebook')
                 break
             case 'octocat':
                 trackEvent({ eventType: 'octocat_click' })
-                markFound('octocat')
+                interact('github')
                 window.open('https://github.com/braelyn-ai/personal-site', '_blank', 'noopener')
                 break
             case 'bagel':
                 trackEvent({ eventType: 'bagel_click' })
-                markFound('bagel')
+                interact('bagel')
                 window.open('https://goldenboy.pizza/bagel-ratings', '_blank', 'noopener')
                 break
             case 'ipod':
                 state.isFocusingOnIpod = true
                 trackEvent({ eventType: 'ipod_click' })
-                markFound('ipod')
+                interact('ipod')
                 break
             case 'bike':
                 state.isFocusingOnBike = true
                 trackEvent({ eventType: 'bike_click' })
-                markFound('r1')
+                interact('r1')
                 break
             case 'car':
                 state.isFocusingOnCar = true
                 trackEvent({ eventType: 'car_click' })
-                markFound('rx7')
+                interact('rx7')
                 break
             case 'scope':
                 cycleShow(state)
+                interact('scope')
                 break
             case 'button':
                 state.isFocusingOnButton = true
+                interact('button')
                 trackEvent({ eventType: 'emergency_button_focus' })
                 void ensureBackroomsLoaded()
         }
@@ -310,7 +316,7 @@ export function setupInteractions(
     async function emergency() {
         const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
         trackEvent({ eventType: 'emergency_button_activate' })
-        markFound('backrooms')
+        interact('emergency')
         const ready = ensureBackroomsLoaded()
         state.isEmergencyStopped = true
         state.emergencyButtonPressTime = Date.now()
@@ -364,6 +370,7 @@ export function setupInteractions(
     }
 
     const mouse = mouseLook(canvas, walk, state, centerTarget, close)
+    const updatePhoto = photoViewer(state, close)
     gestures(canvas, walk, state, terminal, tap, hover, close, mouse.looking)
     const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
@@ -371,5 +378,6 @@ export function setupInteractions(
         updateActions()
         updateControls()
         mouse.update()
+        updatePhoto()
     }
 }

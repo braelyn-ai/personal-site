@@ -1,3 +1,4 @@
+import { interact } from '../easterEggs'
 import type { Object3D } from 'three'
 import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
@@ -71,7 +72,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             add('rear steps', () => walk.toPodium())
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
-            if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true })
+            if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true; interact('booth') })
         }
     }
 }

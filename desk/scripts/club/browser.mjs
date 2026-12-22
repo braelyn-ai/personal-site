@@ -5,6 +5,29 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
 import { createServer } from 'vite'
 
+async function observeVisit(page) {
+    const reports = []
+    await page.route('**/api/club/visit', route => {
+        const payload = JSON.parse(route.request().postData())
+        reports.push(payload)
+        return route.fulfill({ status: 204 })
+    })
+    return async () => {
+        const before = reports.length
+        await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+        for (let i=0; i<100 && reports.length === before; i++) await delay(50)
+        assert.ok(reports.length > before, 'a pagehide flushes the last visit interval')
+        const latest = reports.sort((a,b) => b.sequence-a.sequence)[0]
+        assert.ok(reports.every(r => r.visit === latest.visit))
+        assert.ok(latest.visible_ms >= latest.active_ms && latest.active_ms > 0)
+        assert.equal(latest.active_ms, Object.values(latest.zones).reduce((a,b) => a+b,0))
+        assert.ok(latest.cells.some(([cell]) => cell < 2000))
+        assert.ok(!JSON.stringify(latest).match(/echo 140|braelyn@|post-|^http|visitor_id|bb_sid|referrer/))
+        assert.ok(latest.actions.enter && latest.actions.stand && latest.actions.stairs)
+        return latest
+    }
+}
+
 async function checkAcoustics(page) {
     const levels = await page.evaluate(async () => {
         const { acoustics } = await import('/dev/src/club/acoustics.ts')
@@ -130,6 +153,7 @@ async function desktop(browser, url) {
     page.setDefaultTimeout(60_000)
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
+    const report = await observeVisit(page)
     await page.route('**/slurp', r => r.fulfill({ json: {} }))
     await page.route('**/api/blog/posts.json', r => r.fulfill({ json: [] }))
     await page.route('**/api/lastfm/now-playing', r => r.fulfill({ json: {} }))
@@ -177,6 +201,7 @@ async function desktop(browser, url) {
     assert.ok(!await dot.isVisible())
     assert.match(await canvas.evaluate(c => getComputedStyle(c).cursor), /pointer\.png/)
     assert.deepEqual(errors, [])
+    assert.equal((await report()).device, 'desktop')
     await page.close()
     console.log('Passed desktop Space, mouse look, E on the stairs, and cursor restoration.')
 }
@@ -223,6 +248,7 @@ async function touch(browser) {
         if (/VALIDATE_STATUS|GL_INVALID|shader error|performers unavailable/i.test(message.text())) errors.push(message.text())
     })
     await page.route('**/api/blog/posts.json', route => route.fulfill({ json: posts }))
+    const report = await observeVisit(page)
     await page.route('**/slurp', route => route.fulfill({ json: {} }))
     await page.route('**/api/lastfm/now-playing', route =>
         route.fulfill({ json: { track: 'Test', artist: 'Offline' } }))
@@ -378,6 +404,12 @@ async function touch(browser) {
     await page.locator('.home').tap()
     await decks.getByText('notebook').waitFor({ state: 'attached' })
     assert.deepEqual(errors, [])
+    const visit = await report()
+    assert.equal(visit.device, 'touch')
+    assert.ok(visit.cells.some(([id]) => id >= 2000 && id < 4000))
+    assert.equal(visit.actions.article, 6)
+    assert.equal(visit.actions.booth, 2)
+    assert.ok(visit.eggs.includes('terminal') && visit.eggs.includes('powder'))
     console.log('Passed the mobile entrance, paper links, terminal, rotation, powder, booth, podium, warehouse and return to desk.')
     await page.close()
 }

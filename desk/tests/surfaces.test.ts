@@ -153,6 +153,7 @@ test('each dancer has two detail levels rigged for the same pose texture', async
         expect(node?.skin).toBeDefined()
         const mesh = asset.meshes[node.mesh].primitives[0]
         if (accessory==='Visitor') expect(mesh.attributes._SHADE).toBeDefined()
+        if (accessory==='Headphones') expect(mesh.attributes._SOCKET).toBeDefined()
         for (const attribute of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL']) {
             expect(mesh.attributes[attribute]).toBeDefined()
         }
@@ -169,6 +170,7 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
         'LiftArms_Solid','Posts_Solid','LiftPanel_Solid','SuperDuke_Solid','MT10_Solid','LockLever_Solid',
         'SuperDuke_Detail','MT10_Detail','ShoeiBlue_Detail',
         'EXC500_Solid','EXC500_Print','FE501_Solid','FE501_Print',
+        'DriverPrint_Print','HoodPrint_Print','DriverPrint_Solid','HoodPrint_Solid',
         'ShoeiBlue_Solid','ShoeiBlue_Print','ShoeiOrange_Solid','ShoeiOrange_Print',
         'ColdStore_Solid','Cheese_Solid','Cheese_Detail','Cheese_Glass','FridgeDoor_Solid','FridgeDoor_Detail','FridgeDoor_Glass',
         'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass','Wardrobe_Solid',

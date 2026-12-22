@@ -1,3 +1,4 @@
+import { interact } from '../easterEggs'
 import * as T from 'three'
 import type { AppState } from '../types'
 import { seatedPitch } from '../club/path'
@@ -114,6 +115,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const raise = {
         label: 'raise or lower the lift',
         run() {
+            interact('lift')
             lift = lift > .45 ? .052 : 1.24
             click(190,.16)
         },
@@ -121,17 +123,19 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const headlights = {
         label: 'cycle RX-7 pop-up headlights',
         run() {
+            interact('lights')
             raised = !raised
             click(337,.12)
         },
     }
     const cabin = {
         label: 'look inside the RX-7',
-        run() { state.vehicle = cabinView(carriage.position.y) },
+        run() { state.vehicle = cabinView(carriage.position.y); interact('cabin') },
     }
     const bedroom = {
         label: 'try bedroom door · locked',
         run() {
+            interact('bedroom')
             lock = .47
             click(769,.118)
             click(452,.09,.16)
@@ -141,27 +145,31 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         get label() { return opened ? 'close fridge' : 'open fridge' },
         run() {
             opened = !opened
+            if (opened) interact('fridge')
             click(opened ? 278 : 132,.137)
         },
     }
     const sleeve = {
         label: 'Moon Palace · TeeBee & Noisia',
-        run: () => state.vinyl?.moonPalace(),
+        run() { interact('moon_palace'); state.vinyl?.moonPalace() },
     }
     const coldEarth = {
         label: 'Spiralled · Mohican Sun',
-        run: () => state.vinyl?.coldEarth(),
+        run() { interact('cold_earth'); state.vinyl?.coldEarth() },
     }
     const player = {
         get label() { return 'play or pause vinyl · '+(state.vinyl?.title ?? 'Spiralled · Mohican Sun') },
-        run: () => state.vinyl?.toggle(),
+        run() { interact('vinyl'); state.vinyl?.toggle() },
     }
     const identity = new T.Quaternion()
     const bikes = [...motorcycles,...enduros].map(bike => ({
         mesh: bike.mesh,
         action: {
             label: 'inspect '+bike.name,
-            run() { state.vehicle = bikeView(bike) },
+            run() {
+                state.vehicle = bikeView(bike)
+                interact(bike.mesh === 'MT10' ? 'mt10' : bike.mesh === 'SuperDuke' ? 'duke' : bike.mesh === 'EXC500' ? 'exc500' : 'fe501')
+            },
         },
     }))
     const helmets = ['Blue','Orange'].map(color => {
@@ -180,13 +188,22 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             run() {
                 const center = pivot.parent!.localToWorld(pivot.position.clone().setY(helmet.base+rise-.016))
                 const eye = center.clone().add(new T.Vector3(.65,.097,-.024).multiplyScalar(entrance.units))
+                interact(color === 'Blue' ? 'blue' : 'orange')
                 state.helmet = { pivot, center, eye, width: .472*entrance.units, height: .438*entrance.units }
             },
         }
         const helmet = { name:'Shoei'+color, pivot, inner, upright, rise, action, base:0, amount:0, previous:0 }
         return helmet
     })
-    const bayActions = [headlights,raise,cabin]
+    const driverPrint = {
+        label: 'View the photo in the driver’s seat',
+        run() { state.photo = 'driver' },
+    }
+    const hoodPrint = {
+        label: 'View the photo on the RX-7',
+        run() { state.photo = 'hood' },
+    }
+    const bayActions = [headlights,raise,cabin,driverPrint,hoodPrint]
     const road = bikes.slice(0,motorcycles.length)
     const trail = bikes.slice(motorcycles.length).map(bike => bike.action)
     const bikesOnly = [...helmets.map(h => h.action),...road.map(bike => bike.action)]
@@ -213,6 +230,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.inner.attach(child)
             const action = name.startsWith('Ellie') ? website :
+                name === 'DriverPrint' ? driverPrint :
+                name === 'HoodPrint' ? hoodPrint :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
@@ -232,7 +251,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function nearby(position: T.Vector3): Action[] {
-        if (state.helmet || state.vehicle) return []
+        if (state.helmet || state.vehicle || state.photo) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
