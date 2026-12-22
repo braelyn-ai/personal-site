@@ -65,7 +65,7 @@ function drawing(plan: Plan) {
       ${rect(-17,-44,34,88,7)}${rect(-15,-24,30,42,4)}
       <path d="M-15-9H15M-15 9H15M-30 0H30"/>${rect(-34,-6,5,12)}${rect(29,-6,5,12)}
     </g>${label(235,258,'RX-7')}
-    ${[302,318].map((y,i)=>`<g transform="translate(${331+i*7} ${y}) rotate(104)">${rect(-4,-21,8,42,2)}
+    ${[304,319].map((y,i)=>`<g transform="translate(${335+i*7} ${y}) rotate(104)">${rect(-4,-21,8,42,2)}
       <path d="M-8 9H8"/></g>`).join('')}
     ${rect(246,354,72,12)}${rect(334,343,39,14)}
     ${label(329,290,'Supermotos')}${label(192,356,'Entry')}`;

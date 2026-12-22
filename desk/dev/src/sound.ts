@@ -4,6 +4,7 @@ import { periodOf, secondsPerBeat } from './club/rhythm'
 import { records } from './club/records'
 import { acoustics, hallLevel, roomMix } from './club/acoustics'
 import { crossfade, record } from './home/record'
+import { rotary } from './home/rotary'
 import { assetUrl } from '../../src/utils/assetUrl'
 
 // Put music, the entrance and the hidden effects on one master volume.
@@ -98,6 +99,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     sound.setVolume(hallLevel)
     const mix = acoustics(bus,sound.gain,listener.getInput())
     const vinyl = state.vinyl = record(listener,camera)
+    const engine = rotary(listener.context, listener.getInput())
     state.analyser = new THREE.AudioAnalyser(sound,256)
     let period = secondsPerBeat
     let last = 1
@@ -107,7 +109,9 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         const z = feet?.y ?? camera.position.z
         const height = camera.position.y
         const { hall,house } = crossfade(x)
-        vinyl.update(x,z,house)
+        const driving = state.vehicle?.kind === 'cabin'
+        state.engineRpm = engine.update(driving,house>0)
+        vinyl.update(x,z,house,driving)
         if (last !== hall) {
             bus.gain.setTargetAtTime(hall,listener.context.currentTime,.045)
             last = hall
@@ -144,6 +148,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         state.isAudioPlaying = false
         playlist.pause()
         vinyl.pause()
+        state.engineRpm = engine.update(false,false)
     }
 
     // Give a suspended context 1.5s or a buffering stream 3.5s, then try the
@@ -206,7 +211,10 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     }
     window.addEventListener('online', resumeMusic)
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) playlist.pause()
+        if (document.hidden) {
+            playlist.pause()
+            engine.suspend()
+        }
         else resumeMusic()
     })
 

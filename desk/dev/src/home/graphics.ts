@@ -61,7 +61,8 @@ export async function graphics() {
         c.restore()
     }
     c.restore()
-    type('momo',1030,169,161,53,gold,undefined,.03)
+    type('momo',1034,168,157,39,'#eeeae8','900 100px Arial',.1)
+    type('I T A L Y',1061,216,103,10,'#ed4a31')
     type('RX-7',1266,265,299,69,ink,'900 100px Arial',.22)
     fill(1265,312,71,13,ink)
     type('RE',558,277,204,88,carbon,undefined,.22)
@@ -85,6 +86,28 @@ export async function graphics() {
     c.rotate(-Math.PI*.5)
     type('WANKELSHOP',16,6,764,47,paper,'bold 100px Arial',.18)
     c.restore()
+
+    // Workshop stock label, tucked under the pair of 13B rotors.
+    fill(535,403,440,89,paper)
+    fill(543,410,73,75,'#9b2516')
+    type('13B',549,419,60,31,paper,'900 100px Arial',.08)
+    type('ROTARY',550,458,59,15,paper)
+    type('spare apex seals',624,417,334,47,ink,'bold 100px Arial')
+    fill(632,477,324,2,ink)
+
+    // The bottles share four small curved, two-colour labels.
+    const stocks = [[paper,'#763421','ROSSO'],['#25352c','#efd795','OLIO'],
+        ['#f3d9ac','#262126','ACETO'],['#872923',paper,'BIANCO']]
+    for (const [i,[base,foil,word]] of stocks.entries()) {
+        const x=741+i*94
+        fill(x-4,1955,92,80,base)
+        for (const y of [1964,2024]) fill(x,y,84,2,foil)
+        circle(x+42,1980,10,foil)
+        circle(x+42,1980,8,base)
+        type('B',x+38,1975,8,10,foil,'bold 100px Georgia')
+        type(word,x+10,1996,64,13,foil,'bold 100px Georgia')
+        fill(x+29,2016,26,2,foil)
+    }
 
     fill(2,261,508,250,ink)
     type('C A L I F O R N I A',120,286,277,37,gold)

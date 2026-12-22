@@ -2,7 +2,7 @@ varying vec3 world, point, face, paint;
 varying vec2 surface;
 uniform sampler2D grain, sunlight, atlas, contact, deck;
 uniform mat4 toSun;
-uniform float time, spin, lightSize, lock, height, fridgeLight, headlights;
+uniform float time, spin, lightSize, lock, height, fridgeLight, headlights, rpm;
 uniform vec3 sunDirection;
 const vec3 warmth=vec3(1.,.51,.19);
 const vec3 skylight=vec3(.69,.85,1.04);
@@ -218,6 +218,19 @@ void main(){
             }
         }
         if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
+            // Same centre and arc as the 0–9k dial in details.ts. Draw
+            // just the needle here so the large atlas stays immutable.
+            vec2 dial=surface*2048.-vec2(1418.,1375.);
+            if(dot(dial,dial)<10609.) {
+                float a=-2.29+4.58*rpm/9000.;
+                vec2 dir=vec2(sin(a),-cos(a));
+                float along=dot(dial,dir);
+                float d=abs(dot(dial,vec2(dir.y,-dir.x)))-3.4+.023*along;
+                float aa=max(.81,.57*fwidth(surface.y*2048.));
+                float blade=1.-smoothstep(-aa,aa,max(d,max(-4.-along,along-96.)));
+                col=mix(col,vec3(.26,.25,.24),1.-smoothstep(8.-aa,8.+aa,length(dial)));
+                col=mix(col,vec3(1.,.79,.54),blade);
+            }
             gl_FragColor=vec4(col*.76,1.);
             return;
         }
@@ -310,6 +323,19 @@ void main(){
         col*=.74+fade*((1.5*over-.63)*twill-.17);
         rough=.23;
         reflectivity=.078+fade*twill*over*.043;
+    }else if(kind==42){
+        // Two angular coordinates around the leather and the wheel.
+        // Fade the tiny perforations when a pixel spans a full row.
+        vec2 car=mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75))-vec2(.369,-.072);
+        vec2 yz=mat2(.867819,-.49688,.49688,.867819)*vec2(p.y-height-.836,car.y);
+        float u=atan(yz.x,abs(car.x)), w=atan(yz.y,length(vec2(car.x,yz.x))-.164);
+        vec2 holes=vec2(u*44.,w*5.);
+        float fade=1.-smoothstep(.42,1.2,max(fwidth(holes.x),fwidth(holes.y)));
+        holes.x+=.5*mod(floor(holes.y),2.);
+        float d=length(fract(holes)-.5);
+        col*=(.73+.47*detail+.13*fine)*(1.-.88*fade*(1.-smoothstep(.12,.25,d)));
+        rough=.49-.12*detail;
+        reflectivity=.082;
     }else if(kind==33){
         col*=.75+.42*detail+.146*fine;
         col+=edge*.023;

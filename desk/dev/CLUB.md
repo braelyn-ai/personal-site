@@ -33,10 +33,10 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - The stereo mix stays clear across the dance floor. Walk from the speakers to the rear platform to hear the room reflections change slightly. The stairwells, WC and warehouse each sound different.
 - Watch the dancers behind the people leaning on the balcony rails. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway. Both sliding doors open as you approach. Walk back through **Club** to return.
-- Tap the RX-7 body to open or close both headlights. Select the windshield or an open side window to sit behind the wheel. Move the mouse or swipe on a touchscreen to look around. Click, tap or press Escape to get out. Tap either post to raise or lower the lift.
+- Tap the RX-7 body to open or close both headlights. Select the windshield or an open side window to sit behind the wheel. The starter catches once, then the tachometer follows the rotary idle. Move the mouse or swipe on a touchscreen to look around. Click, tap or press Escape to get out. Tap either post to raise or lower the lift.
 - On the post opposite the lift controls, select a photo to enlarge it. Select the photo again or press Escape to return. Only the small prints load with the room.
-- Find the KTM 500 EXC-F and Husqvarna FE 501s beside the tyre rack. The Yamaha MT-10 SP, KTM 1290 Super Duke and helmets are under the far windows. Select a bike or helmet, drag to turn and click or tap again to step back.
-- Walk under the raised shutter to reach the kitchen. Look for the [Discovery drawing](https://www.nasa.gov/space-shuttle-recordation/recordation-drawings/) and tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the pastel red walls, pendant, sheer black drapes, makeup vanity and the open wardrobe beside the bathroom.
+- Find the KTM 500 EXC-F and Husqvarna FE 501s on 17-inch supermoto wheels beside the tyre rack. Follow the open aisle around the lift to the spare apex seals under the rotors. The Yamaha MT-10 SP, KTM 1290 Super Duke and helmets are under the far windows. Select a bike or helmet, drag to turn and click or tap again to step back.
+- Walk under the raised shutter to reach the kitchen. Look for the [Discovery drawing](https://www.nasa.gov/space-shuttle-recordation/recordation-drawings/) and tap the fridge to see the cheese. The floating stairs lead to a gallery outside the bedroom. Try the locked door or walk along the windows to see the pastel red walls, pendant, sheer black drapes, makeup vanity and industrial goth wardrobe beside the bathroom.
 - Follow the drum and bass to the record player. Tap the platter or the coral [Cold Earth EP](https://integralrecords.bandcamp.com/album/int043-cold-earth-ep) sleeve to pause or continue [“Spiralled” by Mohican Sun](https://integralrecords.bandcamp.com/track/spiralled). “Daybreak” is the fallback record. Tap the orange sleeve to open the official player for [“Moon Palace” by TeeBee & Noisia](https://www.youtube.com/watch?v=cBD_3YC8v6U). The player needs a network connection and may ask you to sign in. You can also play a local audio file from the sleeve. The file stays in your browser. Tap the coral sleeve to switch back to “Spiralled.”
 - Walk up to the couch and Ellie glances up once, then goes back to typing. Walk around to see the different tattoos on her arms. Select her or the MacBook to open [ellie.wtf](https://ellie.wtf).
 - Tap objects to inspect them. Drag the bike and car to turn them. The notebook opens the five latest posts and the archive. Tab reaches the door links, desk, blog rows and DJ booth.
@@ -61,7 +61,7 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | --- | --- |
 | `scripts/club/hall.py`, `console.py`, `dev/src/club/decks.ts` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
 | `scripts/club/alley.py`, `washroom.py` | Service streets, fire escapes, stalls, plumbing and stainless steel fixtures |
-| `scripts/club/crowd.py`, `hands.py`, `outfit.py`, `monitors.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
+| `scripts/club/crowd.py`, `hands.py`, `outfit.py`, `resident.py`, `monitors.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
@@ -71,6 +71,7 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
 | `scripts/club/home/bedroom.py`, `exhaust.py` | Upstairs furniture, drapes and lighting, the Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
+| `scripts/club/rotary.py`, `dev/src/home/rotary.ts`, `details.ts` | Two-rotor exhaust synthesis, cabin playback and the orange-lit gauge cluster |
 | `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
 | `dev/src/home/plan.ts`, `mechanisms.ts`, `mirror.ts` | Routes, sliding doors, record player, lift, headlights, vehicle views, fridge, bedroom lock and vanity reflection |
 | `scripts/club/home/ellie.py`, `dev/src/home/ellie.ts`, `ellieArt.ts`, `ellieInk.ts` | Ellie’s model, gaze, typing, MacBook and wrapped tattoo artwork |
@@ -98,7 +99,9 @@ node scripts/club/prints.mjs
 
 The print script reads four photos under `../blog/assets/` using Sharp. It also refreshes `recentPosts.json` from the blog. This local sheet keeps five links available while the live feed loads or if the request fails. The build script keeps the monitor screen and hinge geometry intact, simplifies the original scope around its live UVs, and optimizes the wall and desk miniatures. It also runs `textures.mjs` to cap static texture sizes on phones. These copies mirror the source paths inside `dev/src/club/assets/mobile/`. The live CRT and notebook keep their full canvas textures.
 
-The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code and the reference photos stay out of the web bundle.
+Run `python scripts/club/rotary.py` from `desk/` with NumPy, SciPy and FFmpeg to regenerate `rotary.mp3` and `rotary.json` together. The sound and the 25 Hz tachometer samples share one ignition timeline. The starter runs once per entry. After 14.4 seconds the audio loops back to 2.4 seconds. The playhead pauses while the tab is hidden.
+
+The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code. The two photos on the lift ship as small prints with separate WebP enlargements fetched on demand.
 
 The dancers change moves after three to six bars, each on their own schedule. Wrist and foot targets blend over two beats before the inverse kinematics solve. The kick comes from the current record’s playback position. The tag on the stair pier and the washroom tiles shares a hand-traced alpha mask in `flyposting.ts`.
 

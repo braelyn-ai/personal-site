@@ -448,20 +448,23 @@ def cabin():
             box(.718*s,.485,.083-j*.017,.028,.083,.005,ink,RUBBER)
     box(0,.677,.453,1.45,.248,.373,tyre,RUBBER,.042)
     box(0,.797,.52,1.465,.074,.38,dark,FABRIC,.024)
-    box(.361,.775,.318,.506,.19,.228,ink,RUBBER,.043)
-    box(.365,.801,.305,.532,.161,.219,0x2d2b2e,RUBBER,.049)
-    # Recessed dash from the left-hand-drive car, small stacked gauges
-    # beside the orange tach and 180 mph speedometer.
-    with group(None,(.379,.766,.181),pi,tilt=-.164):
-        box(0,0,-.013,.456,.179,.035,0x15151a,RUBBER,.013)
-        placard((0,0,.0055),.418,.157,(1068,1244,716,268),kind=DETAIL)
-        for x,y,r in ((-.17,.038,.034),(-.17,-.038,.034),(-.046,0,.072),(.113,0,.071)):
-            ring((x,y,.006),Z,r+.002,.002,0x24262b,RUBBER,28,5)
-            tube((x,y,.006),(x,y,.011),r*.061,0x39393f,STEEL,9)
-        box(.222,.008,.011,.014,.042,.019,0x8f161f,PAINT,.004)
-        box(.223,.01,.021,.006,.007,.002,ink)
-        for s in (-1,1):
-            box(.199*s,-.073,.016,.027,.009,.019,ink)
+    # Recessed silver plate with four auxiliary gauges on the left,
+    # 9k tach in the middle and 160 mph speedometer on the right.
+    box(.367,.772,.369,.477,.202,.18,0x211e21,RUBBER,.036)
+    box(.367,.814,.345,.489,.145,.159,0x2d2b2e,RUBBER,.041)
+    with group(None,(.369,.754,.236),pi,tilt=-.31):
+        box(0,0,-.021,.424,.169,.054,0x15151a,RUBBER,.016)
+        # Project the binnacle a little further over the upper lip.
+        box(0,.086,-.013,.406,.011,.078,tyre,RUBBER,.004)
+        box(0,-.076,.005,.403,.012,.029,ink,RUBBER,.004)
+        placard((0,0,.0078),.366,.137,(1068,1244,716,268),kind=DETAIL)
+        for u,v,r in ((70,80,48),(70,186,48),(175,80,48),(175,186,48),
+                      (350,131,105),(576,143,105)):
+            ring(((u-358)*.366/716,(134-v)*.137/268,.008),Z,(r+1)*.366/716,.0012,ink,RUBBER,36,4)
+        tube((.058,-.063,.008),(.058,-.063,.023),.0042,tyre,RUBBER,9)
+        tube((.058,-.063,.023),(.058,-.063,.026),.0048,iron,RUBBER,9)
+        box(.199,-.011,.011,.014,.042,.019,0x8f161f,PAINT,.004)
+        box(.199,-.011,.021,.006,.007,.002,ink)
     for s in (-1,1):
         box(.641*s,.749,.26,.091,.075,.059,ink,STEEL,.009)
         for k in range(5): box(.641*s,.72+k*.011,.228,.076,.002,.003,graphite)
@@ -509,28 +512,57 @@ def cabin():
         ball((.022,-.021,.009),(.014,.028,.008),ink,RUBBER)
     curve([(.26,.64,.041),(.173,.618,.068),(.116,.559,.076),(.084,.473,.031),(.026,.464,-.066),
            (.021,.462,-.119),(.081,.468,-.041),(.096,.468,.029),(.12,.593,.042),(.251,.64,.044)],.006,tyre,FABRIC)
-    # MOMO wheel with drilled spokes.
-    tube((.37,.656,.283),(.37,.757,-.083),.058,ink,RUBBER)
-    with group(None,(.369,.759,-.077),pi,tilt=-.348):
-        ring(origin,Z,.164,.017,ink,RUBBER,52,10)
-        for s in (-1,1):
-            grip=[(s*.164*cos(.14+i*.051),.164*sin(.14+i*.051),0) for i in range(9)]
-            curve(grip,[.0178,.0196,.0204,.02,.0195,.019,.0188,.0185,.0178],tyre,RUBBER,11)
-            for x in (.141,.151):
-                curve([(s*x,.015,.008),(s*x,.039,.008),(s*x*.97,.051,.002)],.0035,tyre,RUBBER)
-        ring(origin,Z,.155,.0011,0x696764,FABRIC,48,4)
-        for a in (0,-1.571,1.571):
-            with group(None,roll=a):
-                strip([[(x,y,z) for x,z in ((-w,0),(w,0),(w,-.007),(-w,-.007),(-w,0))]
-                       for w,y in ((.041,-.028),(.022,-.096),(.034,-.157))],alloy,CHROME)
-                for i in range(3):
-                    tube((0,-.071-i*.023,.001),(0,-.071-i*.023,.003),.0055,ink,MATTE,8)
-                box(0,-.139,.001,.056,.044,.026,tyre,RUBBER,.008)
-        tube((0,0,-.027),(0,0,.014),.049,steel,CHROME,18)
-        tube((0,0,.014),(0,0,.03),.033,ink)
-        placard((0,0,.031),.046,.016,(1024,176,178,61))
+    # The column runs below the cluster. The tilted three-spoke rim
+    # clears the six dials from the seated eye point in home/plan.ts.
+    tube((.369,.613,.276),(.369,.831,-.066),.034,ink,RUBBER,20)
+    with group(None,(.369,.836,-.072),pi,tilt=-.52):
+        lathe(origin,Z,[(-.12,.032),(-.118,.052),(-.063,.054),(-.042,.044),
+                        (-.016,.043),(-.006,.051)],tyre,RUBBER,32)
+        # Taper the perforated sections into the smoother leather
+        # and pick out the stitched joins at the thumb rests.
+        for j in range(4):
+            side=j%2==0
+            arc=.617 if side else pi/2-.617
+            with group(None,roll=pi*j/2):
+                count=20 if side else 30
+                angles=[-arc+2*arc*i/count for i in range(count+1)]
+                pts=[(.164*cos(t),.164*sin(t),0) for t in angles]
+                radius=[.017+.003*cos(t/arc*pi/2)**2 for t in angles] if side else .017
+                curve(pts,radius,0x212125 if side else 0x1b1b1f,PERFORATED if side else HIDE,14)
+                ring(pts[0],(-sin(arc),-cos(arc),0),.0171,.00085,0x4c4946,HIDE,16,5)
+                for t in angles[1:-1]:
+                    curve([(.15*cos(t+d),.15*sin(t+d),.012 if side else .0099)
+                           for d in (-.019,.019)],.00075,0x716966,FABRIC,4)
+        # Dished brushed alloy, with a rolled edge on each spoke and
+        # a stitched return of the grip onto the metal.
+        for angle in (0,-pi/2,pi/2):
+            with group(None,roll=angle):
+                for edge,paint,finish in ((False,0xcac9c6,SATIN),(True,0x222326,HIDE)):
+                    section = ((.025,.039,.015),(.038,.034,.013),(.055,.029,.01),(.075,.026,.008),
+                               (.105,.024,.004),(.136,.028,0)) if not edge else (
+                              (.103,.025,.004),(.107,.025,.005),(.126,.03,.004),
+                              (.138,.043,.002),(.148,.052,.001),(.156,.059,0))
+                    h=.0118 if edge else .0045
+                    rows=[]
+                    for length,w,z in section:
+                        rows.append([(x*w,-length,z+d*h) for x,d in
+                            ((-.9,-1),(-1,-.65),(-1,.37),(-.9,.76),(-.5,.97),
+                             (0,1),(.5,.97),(.9,.76),(1,.37),(1,-.65),(.9,-1),(-.9,-1))])
+                    strip(rows,paint,finish,True)
+                    if edge:
+                        mesh(rows[0][:-1],[tuple(range(11))],paint,HIDE)
+                        curve([(x*.025,-.108,.005+h*d) for x,d in
+                               ((-.96,.69),(-.75,.91),(0,1.02),(.75,.91),(.96,.69))],
+                              .0009,iron,HIDE,4)
+        lathe(origin,Z,[(-.007,.048),(.016,.047),(.02,.044),(.023,.037),(.022,.027)],alloy,SATIN,40)
+        ring((0,0,.022),Z,.026,.0018,steel,CHROME,32,5)
+        lathe(origin,Z,[(.019,.026),(.024,.026),(.028,.023),(.029,.019)],ink,HIDE,36)
+        placard((0,0,.030),.036,.012,(1024,168,178,61))
         for i in range(6):
-            tube((.04*cos(i*pi/3),.04*sin(i*pi/3),.014),(.04*cos(i*pi/3),.04*sin(i*pi/3),.017),.004,ink,STEEL,6)
+            with group(None,roll=i*pi/3):
+                tube((0,.037,.021),(0,.037,.0235),.0056,graphite,STEEL,14)
+                tube((0,.037,.0235),(0,.037,.0246),.0047,steel,SATIN,12)
+                tube((0,.037,.0246),(0,.037,.0252),.0026,ink,STEEL,6)
     # Mirror and the no-pistons air freshener.
     beam((0,1.143,-.052),(0,1.192,.048),.023,.022,ink,RUBBER)
     box(0,1.145,-.057,.211,.065,.044,ink,RUBBER,.012)

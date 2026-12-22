@@ -28,7 +28,10 @@ def monitors(piece, box, blend, points):
     # Real thickness across the crown, with a folded welt on either side.
     # The cushion touches the short hair along the top of the head.
     def arch(a, r, z):
-        return ((.933+r)*cos(a),12.596+(1.293+r)*sin(a),z+.033-.092*sin(a))
+        # A little more padding at the centre where the skull flattens.
+        # The outer spring and the sliders retain their original curvature.
+        cushion=.061*sin(a)**32*min(1,max(0,(-r-.018)*17.))
+        return ((.933+r)*cos(a),12.596+(1.293+r)*sin(a)-cushion,z+.033-.092*sin(a))
 
     def band(start, profile, color):
         angles = [start+(pi-2*start)*i/32 for i in range(33)]

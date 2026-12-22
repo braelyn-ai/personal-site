@@ -1,6 +1,6 @@
-"""The two enduros against the window. Y up, +Z forward, dimensions in metres.
+"""The two supermotos against the window. Y up, +Z forward, dimensions in metres.
 The EXC-F and FE share running gear, with different chassis, bodywork,
-exhausts and graphics. The tall front wheels pivot with the forks.
+exhausts and graphics. The front wheels pivot with the forks.
 """
 from mesh import *
 from bikes import cowl, rotor
@@ -12,58 +12,79 @@ nose = V((0,.352,.744))
 rear = V((0,.337,-.744))
 
 
-def tread(radius,width):
-    # Stagger the centre paddle and shoulder rows. A shared, tapered
-    # footprint on the tyre body gives each lug five exposed faces.
-    for j in range(48):
-        for lane in ((0,-.8,.8) if j%2==0 else (-.395,.395)):
-            angle=(j+abs(lane)*.26)*tau/48
-            pts=[]
-            for height,scale in ((-.019,1),(.0,.85)):
-                for dx,dz in ((-1,-1),(1,-1),(1,1),(-1,1)):
-                    x=lane+dx*.244*scale
-                    y=radius+height-.021*x*x
-                    z=scale*(dz*.013+dx*.005*lane)
-                    pts.append((x*width,y*cos(angle)-z*sin(angle),z*cos(angle)+y*sin(angle)))
-            mesh(pts,[(4,7,6,5),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],tyre,RUBBER)
+def road_tyre(front):
+    # 120/70 and 160/60 on 17" beads. Follow the actual tyre crown for
+    # both the carcass and the fine alternating rain cuts on its shoulders.
+    r,w = (.300,.060) if front else (.312,.080)
+    profile = [(.79,0),(.928,.157),(1,.419),(.984,.555),(.919,.701),
+               (.807,.8),(.601,.905),(.36,.968),(.19,.991),(0,1)]
+    bead=.216
+    lathe(origin,X,[(x*w,bead+h*(r-bead)) for x,h in
+                    [(-x,h) for x,h in profile]+profile[-2::-1]],0x18181a,RUBBER,72,False)
+    for i in range(24):
+        for s in (-1,1):
+            # Leave a slick centre strip. Reverse the chevrons at the front.
+            cuts=[]
+            a=(i+s*.15)*tau/24
+            for (x,h),offset,half in zip(profile[-2:3:-1],(0,.039,.096,.134,.151),
+                                         (.002,.006,.009,.006,.001)):
+                angle=a+offset*(-1 if front else 1)
+                rad=bead+(r-bead)*h+.00064
+                cuts.append([(s*x*w,rad*cos(b),rad*sin(b)) for b in (angle-half,angle+half)])
+            strip(cuts[(i+(s>0))%2:],0x070709,RUBBER)
+    for s in (-1,1):
+        for i in (1,2):
+            x,h=profile[i]
+            ring((s*x*w,0,0),X,bead+h*(r-bead),.0014,0x2a292c,RUBBER,48,4)
 
 
-def wheel(front):
+def wheel(front,exc):
     hub = nose if front else rear
-    inner = .273 if front else .235
-    radius = hub.y
-    width = .046 if front else .063
+    finish = orange if exc else 0x1957b7
     with group(None,hub):
-        profile=[(-.61,inner),(-1,inner+.025),(-1,radius-.043),
-                 (-.83,radius-.028),(-.39,radius-.016),(0,radius-.014)]
-        lathe(origin,X,[(x*width,y) for x,y in profile+[(-x,y) for x,y in profile[-2::-1]]],
-              0x19191b,RUBBER,48,False)
-        tread(radius,width)
-        w=.024 if front else .032
-        lathe(origin,X,[(-w,inner+.012),(-w-.003,inner+.004),(-w,inner-.007),
-                       (-w*.5,inner-.015),(w*.5,inner-.015),(w,inner-.007),
-                       (w+.003,inner+.004),(w,inner+.012)],graphite_rim,STEEL,40,False)
-        lathe(origin,X,[(-.069,.018),(-.043,.032),(-.034,.037),(-.022,.025),
-                       (.021,.025),(.034,.037),(.043,.032),(.068,.018)],alloy,STEEL,12)
+        road_tyre(front)
+        # Wide black drop-centre rims with anodised edges, valve and
+        # flanged hubs. Alternate leading and trailing spokes on each side.
+        w=.048 if front else .065
+        lathe(origin,X,[(x*w,r) for x,r in ((-1,.221),(-1,.207),(-.68,.204),
+                       (-.52,.194),(.52,.194),(.68,.204),(1,.207),(1,.221))],
+              graphite_rim,STEEL,48,False)
+        for s in (-1,1):
+            lathe((s*w,0,0),s*X,[(.001,.218),(.001,.211)],finish,PAINT,48,False)
+            ring((s*w,0,0),X,.208,.001,steel,STEEL,48,4)
+        tube((0,.195,0),(0,.169,0),.005,ink,RUBBER,7)
+        tube((0,.169,0),(0,.16,0),.0056,alloy,STEEL,7)
+        lathe(origin,X,[(-.07,.02),(-.042,.029),(-.039,.042),(-.031,.042),(-.025,.025),
+                       (.025,.025),(.031,.042),(.039,.042),(.042,.029),(.07,.02)],finish,STEEL,20)
         for i in range(36):
             s = 1 if i%2 else -1
-            a = i*tau/36
+            a = (i+.5)*tau/36
             b = a + (.879 if i%4<2 else -.879)
-            start = V((s*.036,.031*cos(b),.031*sin(b)))
-            end = V((s*.007,(inner-.012)*cos(a),(inner-.012)*sin(a)))
+            start = V((s*.036,.035*cos(b),.035*sin(b)))
+            end = V((s*.009,.197*cos(a),.197*sin(a)))
             tube(start,end,.0016,nickel,STEEL,4,caps=False)
-            tube(end.lerp(start,.063),end,.0037,steel,STEEL,4,caps=False)
-        # One disc on the left front and one on the right rear.
+            tube(end.lerp(start,.084),end,.0037,steel,STEEL,5,caps=False)
+        # A floating 320 mm front disc and radial four-piston caliper.
         s = 1 if front else -1
-        rotor(.056*s,.13 if front else .11,s)
+        radius=.16 if front else .11
+        rotor(.056*s,radius,s)
+        tube((s*.049,0,0),(s*.058,0,0),.048,iron,STEEL,16)
+        for i in range(6):
+            with group(None,tilt=i*tau/6):
+                tube((s*.057,.034,0),(s*.062,.034,0),.005,alloy,STEEL,6)
         tube((-.119,0,0),(.119,0,0),.014,alloy,CHROME,9)
         for sign in (-1,1):
             tube((sign*.115,0,0),(sign*.126,0,0),.019,steel,STEEL,6)
             tube((sign*.126,0,0),(sign*.127,0,0),.009,ink,STEEL,7)
-        with group(None,(s*.054,.063,-.099 if front else .076),tilt=-.58 if front else .67):
-            box(0,0,0,.051,.056,.074,gunmetal,STEEL,.01)
-            for z in (-.017,.017):
-                tube((s*.021,0,z),(s*.028,0,z),.015,alloy,STEEL,7)
+        if front:
+            beam((.09,.018,-.015),(.08,.095,-.112),.028,.018,steel,STEEL)
+        with group(None,(s*.06,.081 if front else .063,-.121 if front else .076),
+                   tilt=-.972 if front else .88):
+            box(0,0,0,.048,.057,.091 if front else .073,gunmetal,STEEL,.009)
+            for z in (-.021,.021):
+                tube((s*.02,0,z),(s*.029,0,z),.02 if front else .014,nickel,STEEL,10)
+                tube((s*.029,0,z),(s*.03,0,z),.012,graphite,STEEL,9)
+            box(s*.028,.005,0,.009,.012,.05,finish,PAINT,.002)
 
 
 def transmission(exc):
@@ -200,9 +221,10 @@ def chassis(exc):
         for y,z in ((.371,-.16),(.454,-.175),(.53,-.154)):
             tube((s*.144,y,z),(s*.176,y,z),.014,ink,STEEL,9)
             tube((s*.176,y,z),(s*.178,y,z),.009,nickel,STEEL,6)
-    curve([(.149,.418,-.14),(.177,.327,-.167),(.247,.112,-.223),(.274,.028,-.268)],
+    pad=.06084 if exc else .06168
+    curve([(.149,.418,-.14),(.177,.327,-.167),(.253,.112,-.223),(.274,pad+.005,-.268)],
           [.017,.014,.011,.014],steel,STEEL,7)
-    with group(None,(.274,.028,-.268),roll=.082):
+    with group(None,(.274,pad,-.268),tilt=-.015,roll=.082):
         box(0,0,0,.065,.014,.058,steel,STEEL,.003)
     tube((.17,.339,-.129),(.239,.171,-.193),.009,alloy,CHROME,6)
     # Brake and gear levers either side of the footpegs.
@@ -378,13 +400,13 @@ def fork(exc):
         # Crown on the shallow bevel at the end of the front mudguard.
         placard((0,.897,.937),.058,.061,(1472,2896,154,154),tilt=-1.227,color=navy)
     # Rising brake line bows above the mask, held by clips at the strut.
-    curve([(.063,.411,.657),(.103,.443,.648),(.13,.62,.55),(.12,.79,.495),
+    curve([(.066,.434,.623),(.103,.467,.623),(.13,.62,.55),(.12,.79,.495),
            (.129,.922,.478),(.131,1.091,.414),(.14,1.234,.384),(.105,1.306,.326),
            (.044,1.31,.298),(-.078,1.201,.296),(-.218,1.249,.243)],.0055,tyre,RUBBER,5)
 
 
 def bars(exc):
-    # These are set up for dirt, with full-width grips and wraparound guards.
+    # Full-width grips and wraparound hand guards.
     for s in (-1,1):
         curve([(0,1.199,.319),(s*.108,1.199,.319),(s*.162,1.242,.293),
                (s*.223,1.258,.269),(s*.417,1.25,.214)],.014,ink,STEEL,9)
@@ -466,13 +488,13 @@ def headlight(exc):
 
 
 def build_enduros():
-    for exc,x,z,yaw,steer in ((True,7.42,-2.61,-1.826,.187),
-                              (False,7.05,-3.331,-1.795,.109)):
+    for exc,x,z,yaw,steer in ((True,7.593,-2.556,-1.826,.187),
+                              (False,7.235,-3.295,-1.795,.109)):
         # Steering the front wheel on the lean changes the contact point.
         # Pitch around the axles until both tyres and the foot meet the slab.
-        height,pitch=(.00325,-.0043) if exc else (.002,-.0025)
+        height,pitch=(-.03492,.01397) if exc else (-.03622,.01572)
         with group('EXC500' if exc else 'FE501',(x,height,z),yaw,tilt=pitch,roll=-.082):
-            wheel(False)
+            wheel(False,exc)
             transmission(exc)
             powerplant(exc)
             chassis(exc)
@@ -480,7 +502,7 @@ def build_enduros():
             pivot=V((0,1.03,.319))
             with group(None,pivot,yaw=steer):
                 with group(None,-pivot):
-                    wheel(True)
+                    wheel(True,exc)
                     fork(exc)
                     headlight(exc)
                     bars(exc)

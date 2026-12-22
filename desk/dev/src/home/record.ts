@@ -176,7 +176,7 @@ export function record(listener: AudioListener, camera: Camera) {
         if (document.hidden) panel.pause()
     })
     let lastGain = -1, lastFilter = -1, lastPan = 2
-    function update(x: number,z: number,level: number) {
+    function update(x: number,z: number,level: number,cabin = false) {
         if (level || (x < -34 && z > 52 && z < 94)) prepare()
         if (!level && !range) return
         range = level
@@ -187,7 +187,8 @@ export function record(listener: AudioListener, camera: Camera) {
         const metres = Math.hypot(across(z)+8.64,depth(x)+3.18)
         const distance = MathUtils.smoothstep(metres,3.8,17)
         const now = ctx.currentTime
-        const levelHere = .57*level*(1-.46*distance)
+        // A little space for the exhaust without touching playback time.
+        const levelHere = .57*level*(1-.46*distance)*(cabin ? .82 : 1)
         const frequency = 190+level**2*(20500-13800*distance)
         const right = offset.copy(cabinet).sub(camera.position).normalize().transformDirection(camera.matrixWorldInverse).x
         const balance = right*(.15+.41*distance)

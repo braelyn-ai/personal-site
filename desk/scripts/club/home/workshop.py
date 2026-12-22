@@ -144,6 +144,29 @@ def rotor():
             box(.067,0,.033,.014,.006,.02,steel,STEEL)
 
 
+def apex_seals():
+    # Folded metal shelf hooked into the pegboard under the two rotors.
+    box(0,0,0,.652,.013,.254,steel,STEEL,.003)
+    box(0,.015,-.122,.654,.043,.009,steel,STEEL)
+    for s in (-1,1):
+        x=s*.313
+        beam((x,.124,-.124),(x,.005,.089),.008,.012,graphite)
+        tube((x,.124,-.14),(x,.124,-.11),.009,alloy,STEEL,7)
+    # Kraft stock, paper band and a printed parts label. Leave one packet
+    # open, with the three sliding seals from one rotor lying on the lid.
+    with group(None,(-.023,.007,.006),-.038):
+        box(0,.076,0,.479,.152,.206,beige,MATTE,.003)
+        box(0,.156,0,.487,.037,.211,0xd1a674,MATTE,.003)
+        box(0,.137,0,.481,.004,.207,0x795b43)
+        box(-.176,.176,0,.054,.003,.209,0xb28152)
+        box(-.176,.155,.106,.054,.038,.003,0xb28152)
+        placard((0,.073,.105),.427,.081,(541,409,428,78),roll=-.009)
+        with group(None,(.073,.176,.015),-.216):
+            box(0,0,0,.165,.003,.084,cream)
+            for i in (-1,0,1):
+                box(i*.008,.005,i*.016,.083,.005,.003,graphite,STEEL)
+
+
 def bench():
     with group('Bench',(6.129,0,-12.493)):
         for x in (-2.72,-1.69,1.77,2.733):
@@ -182,6 +205,7 @@ def bench():
         with group(None,(.643,1.81,-.267),roll=.278): ratchet()
         for x in (1.016,1.398):
             with group(None,(x,1.797,-.241)): rotor()
+        with group(None,(1.216,1.375,-.19)): apex_seals()
         placard((1.21,2.086,-.298),.58,.116,(1352,1170,291,71))
         for j in range(6):
             with group(None,(-.28+j*.344,1.218,-.244)):
@@ -220,7 +244,7 @@ def bench():
 
 
 def trolley():
-    with group('ToolCart',(4.839,0,-4.144),-.616):
+    with group('ToolCart',(3.88,0,-11.532),-.14):
         for i in (-1,1):
             for j in (-1,1):
                 x,z = i*.416,j*.21
@@ -243,7 +267,7 @@ def trolley():
                for y,z in ((1.041,.166),(1.041,.298),(1.016,.321),(.894,.333),(.767,.354))],0x367eb1,FABRIC,True)
 
 def jack():
-    with group(None,(1.267,0,-8.397),2.65):
+    with group(None,(5.19,0,-11.54),-1.339):
         for s in (-1,1):
             box(s*.117,.09,0,.028,.108,.672,enamel,STEEL,.007)
             for x,z,r in ((.126,.297,.049),(.138,-.264,.038)):
@@ -258,7 +282,7 @@ def jack():
 
 
 def toolbox():
-    with group(None,(-.291,.007,-5.911),.558):
+    with group(None,(8.09,.007,-9.6),-1.87):
         box(0,.054,0,.629,.103,.371,0x245084,STEEL,.016)
         box(0,.109,0,.583,.016,.32,tyre,RUBBER)
         box(0,.054,.209,.204,.039,.049,ink,STEEL,.007)

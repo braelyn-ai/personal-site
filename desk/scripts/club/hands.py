@@ -52,6 +52,18 @@ def blend_wrist(s, u,v,w):
     return (s*x,6.52-v,z)
 
 
+def close_cuff(points,s,indices):
+    # The resident has the full hand and a separate forearm. Match the
+    # twenty vertices on each open boundary before the wrist is bent.
+    def angle(i):
+        x,y,z=points[i]
+        return atan2((z-.351)*.821,x*s-1.989)
+    assert len(indices)==20
+    for k,i in enumerate(sorted(indices,key=angle)):
+        a=(k+.55)*pi/10-pi
+        points[i]=(s*(1.988+.202*cos(a)),6.747,.354+.234*sin(a))
+
+
 def fingers(anatomy, piece, s, tag, skin, weight, player, mixer=False):
     name='handR' if player or mixer else 'handR_lod'
     v=anatomy[name]*.0001
@@ -88,6 +100,9 @@ def fingers(anatomy, piece, s, tag, skin, weight, player, mixer=False):
                 back=-.096-x*sin(angle)+y*cos(angle)
             point[1],point[2]=reach,back
     points = [blend_wrist(s,*p) for p in v]
+    if mixer:
+        edges={(i,j) for a,b,c in f for i,j in ((a,b),(b,c),(c,a))}
+        close_cuff(points,s,[a for a,b in edges if (b,a) not in edges])
     if player:
         return points, list(f), paint
     piece(points,f,paint,weight)

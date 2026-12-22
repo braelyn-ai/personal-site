@@ -196,50 +196,103 @@ export async function details() {
     type('N',899,1323,86,87,'#73f69c')
     for (let i=0;i<5;i++) fill(866+25*i,1457,19,24,'#7eb0bf')
     type('12:47',771,1323,86,29,'#accbe3')
-    // Analog cluster, stereo and climate controls in the FC.
+    // FC cluster. The four small gauges read from the left with their
+    // pivots on the right. Only the tach needle moves (see daylight.frag).
     c.save()
     c.translate(1068,1244)
-    fill(0,0,716,268,'#333339')
-    const face = '#101016', orange = '#fc8658', silver = '#efede4'
-    function dial(x: number,y: number,r: number,values: string[],caption: string,needle = 0) {
-        circle(x,y,r+3,'#06070a')
-        circle(x,y,r,face)
+    const plate = c.createLinearGradient(0,0,0,268)
+    plate.addColorStop(0,'#26262b')
+    plate.addColorStop(.38,'#737077')
+    plate.addColorStop(1,'#49464b')
+    c.fillStyle = plate
+    c.fillRect(-2,-2,720,272)
+    const orange = '#ff8b56', silver = '#fbe9ce'
+    function face(x: number,y: number,r: number) {
+        circle(x,y,r+3,'#211d20')
+        circle(x,y,r+1,'#0e0e11')
+        circle(x,y+1,r-2,'#19191e')
         c.save()
         c.translate(x,y)
-        const major = values.length-1, steps = major*5
-        const start = major>3 ? 4.06 : 5.54
-        const arc = major>3 ? 4.46 : -1.71
-        for(let j=0;j<=steps;j++) {
-            const a = start+arc*j/steps
-            c.save()
-            c.rotate(a)
-            const mark = j%5===0, w = mark ? 4 : 1.7
-            fill(-w/2,-.97*r,w,r*(mark ? .126 : .061),orange)
-            if (caption==='×1000 r/min' && j>34) fill(-1.9,-.939*r,3.8,.103*r,'#ff4324')
-            c.restore()
-            if(mark && values[j/5]) {
-                const t = values[j/5], width = (.087*t.length+.037)*r
-                type(t,.71*r*Math.sin(a)-width/2,-.71*r*Math.cos(a)-.059*r,width,.115*r,orange)
-            }
-        }
-        // Long, pale needles point to the parked readings.
+    }
+    function pointer(x: number,y: number,angle: number,length: number) {
         c.save()
-        c.rotate(start+arc*needle)
-        fill(-2,-.907*r,4,.93*r,silver)
-        c.restore()
-        circle(0,0,r*.089,'#26262c')
-        circle(0,0,r*.065,'#08080a')
-        const span = (caption.length>4 ? .71 : .3)*r
-        type(caption,-span/2,r*.292,span,r*.078,orange)
+        c.translate(x,y)
+        c.rotate(angle)
+        circle(0,0,9,'#08080a')
+        circle(0,0,6,'#888383')
+        c.scale(1,length/100)
+        shape('M-3 5 L-1 -100 H1 L3 5Z',silver)
         c.restore()
     }
-    dial(66,69,57,['F','','E'],'FUEL',.16)
-    dial(66,198,57,['H','','C'],'TEMP',.93)
-    dial(280,134,123,Array.from('0123456789'),'×1000 r/min')
-    dial(551,134,121,Array.from({length:10},(_,i) => String(i*20)),'MPH')
-    fill(507,90,88,21,'#2c282c')
-    type('0 7 9 2 4 3',514,94,74,13,silver)
-    type('UNLEADED FUEL ONLY',168,22,82,9,'#f3bb66')
+    function auxiliary(x: number,y: number,values: string[],label: string,angle: number) {
+        face(x,y,48)
+        for (const [j,value] of values.entries()) {
+            const a = -1+2*j/(values.length-1)
+            c.save()
+            c.rotate(a)
+            fill(-45,-2,9,4,orange)
+            c.restore()
+            type(value,-30*Math.cos(a)-value.length*3,-30*Math.sin(a)-4,value.length*6,8,orange)
+        }
+        type(label,12-label.length*3,25,label.length*6,7,orange)
+        pointer(24,2,angle,62)
+        c.restore()
+    }
+    auxiliary(70,80,['0','30','60','110'],'OIL',-1.33)
+    auxiliary(175,80,['E','','F'],'FUEL',-1.61)
+    auxiliary(70,186,['8','12','16'],'VOLTS',-1.36)
+    auxiliary(175,186,['C','','H'],'TEMP',-1.64)
+    function gauge(x: number,y: number,tach: boolean) {
+        face(x,y,105)
+        const major = tach ? 9 : 8
+        const steps = major*(tach ? 5 : 10)
+        const start = -2.29, sweep = 4.58
+        for (let j=0;j<=steps;j++) {
+            const a = start+sweep*j/steps
+            c.save()
+            c.rotate(a)
+            const mark = j%(steps/major)===0
+            const red = tach && j>=35
+            const w = mark ? 4.6 : red ? 7.7 : 2
+            fill(-w/2,-102,w,mark || red ? 14 : 7,red ? '#ff4b22' : orange)
+            c.restore()
+            if (mark) {
+                const value = String(tach ? j/5 : j*2)
+                const width = tach ? 15 : value.length*10
+                type(value,76*Math.sin(a)-width/2,-76*Math.cos(a)-6,width,13,orange,undefined,.1)
+            }
+        }
+        if (tach) {
+            type('X 1000 RPM',-38,-48,76,9,orange)
+        } else {
+            for(let k=1;k<=12;k++) {
+                const a = start+sweep*k/12.875
+                type(String(20*k),52*Math.sin(a)-6,-52*Math.cos(a)-2,12,5,'#b4acaa')
+            }
+            type('km/h',-11,49,22,6,'#ababaa')
+            type('MPH',-16,59,32,9,orange)
+            for (const [y,digits] of [[-36,'222802'],[21,'0000']] as const) {
+                for (const [index,digit] of Array.from(digits).entries()) {
+                    const x=(index-digits.length/2)*12
+                    const trip=y>0 && index===3
+                    fill(x,y,11.5,15,trip ? '#c9895f' : '#080809')
+                    type(digit,x+2,y+2,8,11,trip ? ink : silver)
+                }
+            }
+            pointer(0,0,start,97)
+        }
+        c.restore()
+    }
+    gauge(350,131,true)
+    gauge(576,143,false)
+    type('UNLEADED FUEL ONLY',234,248,81,7,'#dca55c')
+    for (const s of [-1,1]) {
+        c.save()
+        c.translate(350+s*88,28)
+        c.scale(s,1)
+        shape('M-9 -4H0V-9L11 0 0 9V4H-9Z','#252729')
+        c.restore()
+    }
     c.restore()
     c.save()
     c.translate(1796,1244)

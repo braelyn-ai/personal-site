@@ -17,8 +17,8 @@ export const motorcycles = [
 // Match build_enduros(). Stagger the front wheels so that the bars clear
 // one another. Each camera arc follows the outside of its own bike.
 export const enduros = [
-    { mesh: 'EXC500', name: 'KTM 500 EXC-F', x: 7.42, z: -2.61, yaw: -1.826, left: -1.63, right: -.41, start: -.71 },
-    { mesh: 'FE501', name: 'Husqvarna FE 501s', x: 7.05, z: -3.331, yaw: -1.795, left: -3.57, right: -2.28, start: -2.66 },
+    { mesh: 'EXC500', name: 'KTM 500 EXC-F', x: 7.593, z: -2.556, yaw: -1.826, left: -1.63, right: -.41, start: -.71 },
+    { mesh: 'FE501', name: 'Husqvarna FE 501s', x: 7.235, z: -3.295, yaw: -1.795, left: -3.57, right: -2.28, start: -2.66 },
 ].map(bike => ({ ...bike, sin: Math.sin(bike.yaw), cos: Math.cos(bike.yaw) }))
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
 const landing = 3.52
@@ -71,7 +71,7 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (inside(-7.3, -9.45, .34, 3.95)) return false
     if (inside(-6.88, -6.18, .49, .47) || inside(-6.68,-11.74,.81,.76)) return false
     if (inside(-6.57,-.64,.77,.55) || inside(-3.17,-.74,.58,.54) || inside(-2.16,-.59,.41,.42)) return false
-    if (inside(8.33,-1.11,1.31,.64) || inside(8.98,-3.56,.42,.48) || inside(1.37,-.55,.47,.42)) return false
+    if (inside(8.51,-.89,1.24,.81) || inside(8.98,-3.56,.42,.48) || inside(1.37,-.55,.47,.42)) return false
     if (u>5.6 && v>-4.5) for (const bike of enduros) {
         const side = (u-bike.x)*bike.cos - (v-bike.z)*bike.sin
         const along = (u-bike.x)*bike.sin + (v-bike.z)*bike.cos
@@ -81,8 +81,9 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (inside(4.51, -.51, 2.01, .54)) return false
     if (inside(8.72,-10.31,.54,.63) || inside(7.81,-11.39,.42,.45)) return false
     if (inside(6.26, -12.5, 3.34, .86) || inside(8.97, -6.72, .68, 2.82)) return false
-    if (inside(4.84, -4.14, .82, .74) || inside(1.16, -8.24, .45, .73)) return false
-    if (inside(-.29, -5.91, .54, .52)) return false
+    // All three mobile tool stations park against the bench and rack.
+    if (inside(3.88, -11.53, .783, .596) || inside(5.37, -11.585, .79, .422)) return false
+    if (inside(8.09, -9.60, .55, .587)) return false
     if (inside(-.32, -11.42, 1, 1.35) || inside(1.61, -11.46, 1, 1.35)) return false
     // Bring collision into the rotated footprint of the car. Leave space
     // to walk around the nose and between either wing and the lift towers.

@@ -472,15 +472,15 @@ export function choreographer(count: number) {
                     // Car coordinates in the rig's +Z forward frame. Rest
                     // the left elbow on the door pad, holding the wheel low.
                     // The other hand stays on the shifter.
-                    if (s > 0) goal.set(.569873,.639571,-.212548)
+                    if (s > 0) goal.set(.562019,.715630,-.212129)
                     else goal.set(-.014,.7115,-.09875)
                     goal.x -= driver.x
                     goal.y -= driver.baseY
                     goal.z -= driver.baseZ
                     goal.multiplyScalar(entrance.units)
                     if (s > 0) {
-                        reachGoal(at+3,shoulder,elbow,wrist,.338879,-.876333,.342346)
-                        finishHand(at,side,-2.4924,-.3104,-.1220,1,true)
+                        reachGoal(at+3,shoulder,elbow,wrist,.265135,-.875152,.404738)
+                        finishHand(at,side,-2.8121,-.4368,-.1905,1,true)
                     } else {
                         reachGoal(at+3,shoulder,elbow,wrist,-.381,-1,-.732)
                         finishHand(at,side,-.19576,-.50534,-.2558,1,true)

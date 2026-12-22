@@ -18,6 +18,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 import hands
 from monitors import monitors
 import outfit
+import resident as artist
 
 anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
 dest = Path(sys.argv[-1]).resolve()
@@ -154,7 +155,7 @@ def legs(s, tag):
         rings([(5.01,s*.85,.13,.698,.702),(5.32,s*.85,.11,.73,.77)],ink,thigh)
 
 
-def torso():
+def torso(resident=False):
     def weight(p):
         return blend('hips','spine',(p[1]-7.8)/1.15)
     # A staggered waistband and dropped back on the jacket.
@@ -162,6 +163,8 @@ def torso():
            (7.83,0,-.018,1.42,.84),(8.23,0,0,1.29,.79)],pants,'hips',12)
     rings([(7.87,0,0,1.435,.89),(8.21,0,0,1.33,.84)],sole,'hips',12)
     box(0,8.04,.875,.48,.28,.09,alloy,'hips')
+    if resident:
+        return
     if idx in (0,3,7):
         oval(0,10.62,-.69,1.33,1.15,.62,charcoal,'spine',12)
         oval(0,11.42,-.57,1.23,.62,.65,shirt,'spine',10)
@@ -187,9 +190,22 @@ def arms(s, tag, mixer=False):
     fore,hand='forearm'+tag,'hand'+tag
     long=idx in (0,3,7)
     def weight(p):
+        if mixer:
+            return blend(hand,fore,(p[1]-6.355)/.376)
         return blend(hand,fore,(p[1]-6.355)/.402)
     # Club stamp and wristband.
-    if s>0:
+    if mixer:
+        # Snug festival wristbands, both fully on the forearm side of
+        # the wrist hinge. A contrasting clasp sits on the outside.
+        y=6.87 if s>0 else 6.99
+        x=s*(1.981-.06*(y-6.9))
+        z=.344-.128*(y-6.9)
+        rings([(y-.09,x,z,.217,.254),(y-.078,x,z,.234,.273),
+               (y+.078,x,z,.241,.281),(y+.09,x,z,.219,.262)],
+              0xbd201e if s>0 else ink,fore,18)
+        box(x+s*.231,y,z,.038,.113,.126,0x231e21,fore)
+        box(x+s*.253,y,z,.012,.027,.077,0xb7af98,fore)
+    elif s>0:
         rings([(6.49,s*2,.38,.29,.357),(6.67,s*2,.38,.31,.36)],
               vermilion if idx%3 else ivory,fore)
         box(s*2.293,6.59,.38,.06,.105,.15,ink,fore)
@@ -204,6 +220,12 @@ def top(resident=False):
     polygons=anatomy[name+'Faces']
     tone=anatomy[name+'Tone']/160.
     binding=anatomy[name+'Bind']
+    if resident:
+        vertices,polygons,tone,binding,pupil=artist.prepare(vertices,polygons,tone,binding)
+        for s in (-1,1):
+            ids=np.flatnonzero((s*vertices[:,0]>1.45)&(vertices[:,1]<6.815))
+            hands.close_cuff(vertices,s,ids)
+            binding[ids,0:3]=[7 if s<0 else 13,0,0]
     cloth=(binding[:,3:4]>=127).astype(int)
     pigment=lambda c:np.array([c>>16,(c>>8)&255,c&255])
     face_color=(tone*(pigment(skin)*(1-cloth)+pigment(shirt)*cloth)).clip(0,255).astype(int)
@@ -211,20 +233,9 @@ def top(resident=False):
     # Fit a close crop to the actual shape of each dancer's cranium.
     for i,(x,y,z) in enumerate(vertices):
         if resident:
-            side = abs(x)
-            # A close fade, a slightly uneven hairline and dark stubble.
-            texture = sin(48*y+27*z)*sin(21*x-113*z)
-            line = 12.62+.59*z+.18*max(0,z-.46)-.23*side
-            if y>12.2 and y>line+.025*texture and (z<.48 or y>13.01):
-                length = max(0,min(1,(y-line)*5))
-                vertices[i]+=[.065*x*length, (.075+.026*texture)*length, .059*z*length]
-                colors[i]=0x211e21 if texture<.17 else 0x31282a
-            elif .38<z and y>11.64:
-                lip = 12.23-.48*side
-                if y<11.967+.87*side and (side>.226 or y<12.046) or (side<.245 and lip<y<lip+.079):
-                    colors[i]=0x493436 if texture>.17 else 0x37292a
-                if 12.848-.19*side < y < 12.904-.13*side and .145<side<.49 and z>.72:
-                    colors[i]=hair
+            tint=artist.portrait((x,y,z),face_color[i],pupil[i])
+            if tint is not None:
+                colors[i]=tint
             continue
         if z<.97 and y>12.86+.44*z-.25*abs(x) and (z<.4 or abs(x)>.52 or y>13.33):
             colors[i]=hair
@@ -237,7 +248,7 @@ def top(resident=False):
     cut=[]
     # Split the triangles along the hem and armholes, giving each side a
     # clean edge and exactly the same skinning as the other side.
-    margins=binding[:,3].astype(int)-127
+    margins=binding[:,3].astype(int)-(126.5 if resident else 127)
     def edge(a,b,fabric):
         i,j=sorted((a,b))
         key=(i,j,fabric)
@@ -248,7 +259,7 @@ def top(resident=False):
         value=len(verts)
         seam[key]=value
         verts.append(pos)
-        weights.append(weights[i if t<.5 else j])
+        weights.append(artist.edge_weight(weights[i],weights[j],t) if resident else weights[i if t<.5 else j])
         colors.append(ink if fabric else skin)
         return value
     for tri in polygons:
@@ -264,8 +275,12 @@ def top(resident=False):
                 if signs[k]==fabric:
                     poly.append(b)
             cut.extend([[poly[0],poly[j],poly[j+1]] for j in range(1,len(poly)-1)])
+    if resident:
+        artist.shirt(verts,cut,colors,seam,margins)
     piece(verts,cut,colors,tuple(weights))
     if resident:
+        # Back the lip opening so the wall cannot shine through it.
+        oval(0,12.113,.864,.254,.094,.035,0x422523,'head',14)
         return
     for s in (-1,1):
         if idx in (1,3):
@@ -459,7 +474,7 @@ for idx,(shirt,pants,skin,hair) in enumerate(outfits):
 points,faces,groups,paints=[],[],[],[]
 idx=5
 shirt,pants,skin,hair=0x1d1d21,0x27272c,0xcf9775,0x272123
-torso()
+torso(resident=True)
 top(resident=True)
 for s,tag in [(-1,'.L'),(1,'.R')]:
     legs(s,tag)

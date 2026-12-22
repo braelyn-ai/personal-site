@@ -25,6 +25,7 @@ export interface AppState extends DeskState {
     untilKick?: number
     tripPeriod?: number
     updateMusic?: (feet?: THREE.Vector2) => void
+    engineRpm?: number
     dance: number
     track?: HTMLAudioElement
     afterimageMix?: (amount: number) => void

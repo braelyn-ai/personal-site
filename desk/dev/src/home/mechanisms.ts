@@ -24,8 +24,8 @@ export function bikeView(bike: typeof motorcycles[number] | typeof enduros[numbe
             // The tall forks lean on the stand, and the nearest tyre is
             // a metre closer head-on. Pan down and across as it comes near.
             const pan = trail ? front*(.092-.42*side) : 0
-            const aim = trail ? .715-.288*front*front-.034*side : .624
-            const height = trail ? .955+.286*front*front : .781
+            const aim = trail ? .675-.288*front*front-.034*side : .624
+            const height = trail ? .915+.286*front*front : .781
             view.center.set(-pan*sn,aim,-pan*cs).multiplyScalar(units).add(axleLine)
             view.eye.set(2.12*cs,height,-2.12*sn).multiplyScalar(units).add(axleLine)
             view.width = units*(trail ? 1.44+1.22*Math.abs(side) : 1.39+1.18*Math.abs(side))

@@ -29,7 +29,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
         deck: { value: turntablePrint() },
         relaxHair: { value: interactive.relaxHair },
-        lightSize: { value: 1.21 / resolution }, time: { value: 0 },
+        lightSize: { value: 1.21 / resolution }, time: { value: 0 }, rpm: { value: 0 },
         spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },
     }
     const decals = { value: null as T.Texture | null }
@@ -119,6 +119,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         building.visible = active && state.warehouseReady && camera.position.x < -61
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
+        uniforms.rpm.value = state.engineRpm ?? 0
         const { moving, spin, lock, height, fridgeLight, headlights } =
             interactive.step(T.MathUtils.clamp(time-frame,0,.12),camera.position)
         frame = time

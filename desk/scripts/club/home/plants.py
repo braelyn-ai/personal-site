@@ -171,7 +171,7 @@ def tree(base,height):
 
 def build_garden():
     for label,plants in [
-        ('Windowsill',[(8.569,-1.06,3.54,ficus,milk),(7.329,-.796,1.81,paradise,clay),
+        ('Windowsill',[(8.569,-1.06,3.54,ficus,milk),(7.73,-.595,1.58,paradise,clay),
                        (8.977,-3.557,1.412,palm,0xbb976a),(8.766,-10.318,2.735,paradise,milk),
                        (7.802,-11.401,1.38,palm,clay)]),
         ('ListeningGarden',[(-6.932,-6.184,2.23,palm,clay),(-6.851,-.699,2.931,paradise,0x15676a),

@@ -1,5 +1,6 @@
 # Small, versioned Blender derivatives ship with the hashed JS build.
 *.glb -filter -diff -merge -text
 
-# The 54-second loop is part of the preview, not the shared LFS media.
+# The full second track and the synthesized RX-7 idle ship with the scene.
 sphinx.mp3 -filter -diff -merge -text
+rotary.mp3 -filter -diff -merge -text

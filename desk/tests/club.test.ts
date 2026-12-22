@@ -240,7 +240,7 @@ test('the driver rests the left elbow on the door pad, holding the lower rim and
     const local = (bone: string,x: number,y: number,z: number) =>
         point(data,0,bone,x,y,z).divideScalar(entrance.units).add(offset)
     // The exported rig names sides by the +X/-X axis. The FC faces +Z.
-    const wheel = new Vector3(.369,.759,-.077)
+    const wheel = new Vector3(.369,.836,-.072)
     const knob = new Vector3(-.046,.655,.008)
     for (const beat of [0,1.5,4,16.75]) {
         pose(0,visitor,beat,1,0,0,undefined,1,true)
@@ -254,8 +254,8 @@ test('the driver rests the left elbow on the door pad, holding the lower rim and
         expect(elbow.x).toBeWithin(.64,.7)
         expect(elbow.z).toBeWithin(-.51,-.39)
         const { x, y, z } = palm.sub(wheel)
-        const radius = Math.hypot(x,y*Math.cos(.348)+z*Math.sin(.348))
-        const depth = z*Math.cos(.348)-y*Math.sin(.348)
+        const radius = Math.hypot(x,y*Math.cos(.52)+z*Math.sin(.52))
+        const depth = z*Math.cos(.52)-y*Math.sin(.52)
         expect(Math.hypot(radius-.164,depth)).toBeWithin(.017,.027)
         expect(y).toBeLessThan(-.06)
         expect(x).toBeGreaterThan(.1)

@@ -15,11 +15,23 @@ def cup(x,y,z,paint=porcelain,a=0):
         curve([(.035,.075,0),(.059,.071,0),(.064,.046,0),(.053,.028,0),(.035,.025,0)],.006,paint,GLAZE)
 
 
-def carafe(x,y,z,h,paint,kind=GLAZE):
-    profile=[(0,.152),(.04,.186),(.63,.186),(.791,.093),(.827,.067),(.935,.067),(.935,.085),(1,.085)]
-    lathe((x,y,z),Y,[(a*h,b*h) for a,b in profile],paint,kind,14)
-    tube((x,y+h*.94,z),(x,y+h*1.065,z),h*.059,ash,TIMBER,10)
-    tube((x,y+h*.17,z),(x,y+h*.54,z),h*.187,choose((milk,ink,oyster)),FABRIC,14)
+def carafe(x,y,z,h,paint,label):
+    # One continuous silhouette. The paper replaces a band of the bottle
+    # wall so there is no second surface behind it at a distance.
+    def row(height,radius):
+        return [(x+sin(i*tau/16)*radius*h,y+height*h,z+cos(i*tau/16)*radius*h)
+                for i in range(-3,14)]
+    base = row(.17,.186)
+    top = row(.54,.186)
+    strip([row(0,.152),row(.035,.181),row(.063,.186),base],paint,GLAZE,True)
+    strip([top,row(.63,.186),row(.684,.161),row(.791,.093),row(.827,.067),
+           row(.935,.067),row(.935,.085),row(1,.085),row(1,.061)],paint,GLAZE,True)
+    strip([base[6:],top[6:]],choose((milk,ink,oyster)),FABRIC,True)
+    faces=[(i,i+1,i+8,i+7) for i in range(6)]
+    mesh(base[:7]+top[:7],faces,0xffffff,PRINT,True,
+         uv=[(741+label*94+i*14,v) for v in (2031,1959) for i in range(7)])
+    tube((x,y+h*.91,z),(x,y+h*1.05,z),h*.064,ash,TIMBER,12)
+    ring((x,y+h*.904,z),Y,h*.067,h*.006,brass,STEEL,16,4)
 
 
 def bowl(x,y,z,r,paint):
@@ -57,7 +69,8 @@ def counter():
         with group(None,(x+s*(bracket+.056),1.736,-17.81)): herbs(.419,clay)
         trailing((x-s*(bracket+.028),2.245,-17.706),.624,.13,milk)
         for j in range(7):
-            carafe(x-.49+.158*j,2.245,-17.826,uniform(.183,.355),choose((jade,brass,pine,clay,graphite)))
+            carafe(x-.49+.158*j,2.243,-17.826,uniform(.183,.355),
+                   choose((jade,brass,pine,clay,graphite)),(j+(s>0))%4)
         for j in range(4):
             cup(x+j*.139-.68,1.736,-17.763,choose((milk,copper,pine)),uniform(-.81,.18))
         for j in range(7):
@@ -103,10 +116,10 @@ def cooker():
             for s in (-1,1): box(s*.159,.098,0,.064,.021,.068,tomato,GLAZE,.007)
         box(0,2.663,-.084,.581,1.235,.393,0x2d3e37,STEEL,.017)
         lathe((0,1.914,-.042),Y,[(0,.39),(.129,.398),(.484,.191)],pine,STEEL,4,smooth=False)
-        box(0,1.909,-.004,1.472,.139,.653,0x33483f,STEEL,.018)
-        box(0,1.849,-.004,1.473,.02,.664,brass,CHROME,.005)
+        box(0,1.916,-.004,1.459,.125,.648,0x33483f,STEEL,.014)
+        box(0,1.848,-.004,1.473,.03,.664,brass,CHROME,.005)
         for s in (-1,1):
-            box(.38*s,1.837,0,.362,.008,.083,0xffe6be,BULB)
+            box(.38*s,1.831,0,.362,.008,.083,0xffe6be,BULB)
         for j in range(5):
             box(j*.051+.254,1.898,.322,.03,.019,.016,alloy,STEEL)
 
@@ -172,7 +185,7 @@ def bag(i, paint):
            ((.93,.001,.89),(1,.025,1),(.98,h*.59,.957),(1.05,h*.87,.154),(1.05,h,.073))],paint,FABRIC)
     box(0,h-.006,0,.161,.021,.015,paint,FABRIC,.003)
     box(0,h-.038,.009,.149,.007,.006,brass,STEEL)
-    placard((0,.105,.0545),.111,.126,(1120+i*151,1788,144,210),tilt=-.021)
+    placard((0,.105,.057),.111,.126,(1120+i*151,1788,144,210),tilt=-.021)
 
 
 def breakfast():
@@ -189,8 +202,8 @@ def breakfast():
             with group(None,(.236+j*.253,.002,.046),(-.095,.079)[j]):
                 box(0,.092,0,.227,.184,.174,hue,MATTE,.003)
                 rect=(16+j*346,1600,332,236)
-                placard((0,.092,.088),.227,.183,rect)
-                placard((0,.185,0),.225,.17,rect,tilt=-pi/2)
+                placard((0,.092,.0905),.227,.183,rect)
+                placard((0,.1875,0),.225,.17,rect,tilt=-pi/2)
                 box(0,.156,0,.23,.004,.176,milk)
                 for k in range(6):
                     box(-.114,.061+k*.013,0,.003,.003,.103,milk)
@@ -289,7 +302,7 @@ def cookware():
         box(0,0,.024,2.073,1.465,.062,walnut,TIMBER,.009)
         box(0,0,.054,2.008,1.4,.011,ink,MATTE)
         box(0,0,.058,1.99,1.382,.009,paper,FABRIC)
-        placard((0,0,.064),1.838,1.225,(16,2080,1440,960))
+        placard((0,0,.066),1.838,1.225,(16,2080,1440,960))
 
 
 def kitchen():

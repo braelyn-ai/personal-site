@@ -5,8 +5,25 @@ import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
+import { playhead, tach } from '../dev/src/home/rotary'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
+
+test('the starter fires once and the tach tracks the same idle across the audio seam', () => {
+    expect(tach(0)).toEqual(0)
+    expect(tach(.55)).toBeWithin(1900,2450)
+    expect(tach(1.7)).toBeWithin(1000,1570)
+    const idle = Array.from({length: 1200},(_,i) => tach(2.4+i/100))
+    expect(Math.max(...idle)-Math.min(...idle)).toBeGreaterThan(180)
+    expect(Math.min(...idle)).toBeGreaterThan(980)
+    expect(Math.max(...idle)).toBeLessThan(1550)
+    for (const lap of [1,2,12,100]) {
+        expect(playhead(12*lap+2.42)).toBeCloseTo(2.42,6)
+        expect(tach(12*lap+3.1)).toBeCloseTo(tach(3.1),5)
+        const seam = 12*lap+2.4
+        expect(Math.abs(tach(seam-.001)-tach(seam+.001))).toBeLessThan(12)
+    }
+})
 
 test('looking down in the RX-7 clears the collar through a shoulder check and a resize', () => {
     const view = cabinView(.91)
@@ -214,7 +231,7 @@ test('both prints on the rear post can be viewed without activating the lift', (
     }
 })
 
-test('the tyre rack aisle leads to both enduros without crossing a wheel or the lift', () => {
+test('the tyre rack aisle leads to both supermotos and all the way around the lift', () => {
     const state = {} as AppState
     const home = mechanisms(state,{} as AudioListener)
     const p = at(0,-1.7)
@@ -234,6 +251,17 @@ test('the tyre rack aisle leads to both enduros without crossing a wheel or the 
         state.vehicle = undefined
     }
     expect(actions.some(a => a.label.includes('MT-10'))).toBeFalse()
+    // No collision with the old tool cart or jack, even on a long step.
+    for (const [u,v] of [[5.2,-4.14],[5.2,-9.3],[1.16,-9.3],[1.16,-8.1],
+        [1.16,-9.3],[7.4,-9.3],[7.4,-4.5]]) {
+        const next = at(u,v)
+        move(p,next.x-p.x,next.y-p.y,true)
+        expect(p.distanceTo(next)).toBeLessThan(.001)
+    }
+    for (const [u,v] of [[3.88,-11.53],[5.2,-11.54],[8.09,-9.6]]) {
+        const tools = at(u,v)
+        expect(walkable(tools.x,tools.y)).toBeFalse()
+    }
 })
 
 test('the two warehouse jackets select their own records independently of the turntable', () => {
