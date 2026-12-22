@@ -37,7 +37,7 @@ export function cabinView(lift: number) {
     const view = {
         kind: 'cabin' as const, eye, center,
         turn(dx: number, dy = 0) {
-            pan = T.MathUtils.clamp(pan+dx,-.834,1.51)
+            pan = T.MathUtils.clamp(pan+dx,-1.51,1.51)
             pitch = T.MathUtils.clamp(pitch-dy,-1.082,.297)
             const yaw = bay.yaw-pan
             center.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch)).add(eye)
@@ -60,7 +60,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     carriage.position.y = .91
     // Both pop-ups share one transverse hinge, even when reversing mid-lift.
     const hinge = new T.Group()
-    hinge.position.set(bay.x+1.704*Math.sin(bay.yaw),.701,bay.z+1.704*Math.cos(bay.yaw))
+    hinge.position.set(bay.x+1.683*Math.sin(bay.yaw),.698,bay.z+1.683*Math.cos(bay.yaw))
     hinge.rotation.set(0,bay.yaw,0,'YXZ')
     const lever = new T.Group()
     lever.position.set(-7.872,4.631,-12.673)
@@ -195,7 +195,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 targets.push(child)
             }
         }
-        hinge.rotation.x = -.706
+        hinge.rotation.x = -.637
         carriage.add(hinge)
         scene.add(carriage,lever,platter,door)
     }
@@ -256,13 +256,14 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             moving ||= h.previous !== turn.y
             h.previous = turn.y
         }
-        hinge.rotation.x = ease(hinge.rotation.x,raised ? -.706 : 0,1.93)
+        hinge.rotation.x = ease(hinge.rotation.x,raised ? -.637 : 0,1.93)
         lock = Math.max(0,lock-dt)
         lever.rotation.z = state.softLights ? 0 : .228*Math.sin(lock*Math.PI/.47)**2
         if (state.vinyl?.spinning && !state.softLights) {
             platter.rotation.y = (platter.rotation.y - dt*Math.PI/ .9) % (2*Math.PI)
         }
         return { moving, spin: platter.rotation.y, lock: lock > 0 ? 1 : 0, height: carriage.position.y,
+            headlights: T.MathUtils.smoothstep(-hinge.rotation.x,.441,.625),
             fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }
     return { mount, nearby, hit, step }

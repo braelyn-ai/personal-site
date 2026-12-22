@@ -18,6 +18,7 @@ MATTE, STEEL, CHROME, TIMBER, SLAB, BRICK, STUCCO, PAINT, RUBBER, FABRIC, LEAF, 
 TERRAZZO, ZELLIGE, WEAVE, PEGBOARD, MURAL = 18, 19, 20, 21, 22
 VISOR, GLASS, SKY, PRINT, DETAIL = 23, 24, 25, 26, 27
 PEARL, LENS, HALOGEN, TREAD = 28, 29, 30, 31
+CARBON, HIDE = 32, 33
 ink, tyre, iron, graphite, steel, alloy, bright = 0x141619, 0x232327, 0x333333, 0x454448, 0x717275, 0xb9b8b2, 0xe7e2db
 ash, oak, walnut, brass, leather, clay = 0xca945d, 0xaf7342, 0x7d4426, 0xc8924f, 0xaf592e, 0xbd522f
 milk, paper, amber, red, blue = 0xf3e7d4, 0xfff8eb, 0xffca70, 0xb32e1b, 0x0052aa
@@ -283,9 +284,9 @@ def finish_scene(bake, destination):
                 colors.data[j].color = (*col, 1.)
                 if coords:
                     u, v = coords[index]
-                    uv.data[j].uv = (u/2048, 1.-v/(1536 if kind == DETAIL else 2048))
+                    uv.data[j].uv = (u/2048, 1.-v/2048)
                 else:
-                    uv.data[j].uv = ((kind+.5)/32, 1.-shade)
+                    uv.data[j].uv = ((kind+.5)/64, 1.-shade)
                 normals.append(custom[index] if custom else (0.,0.,0.))
         if any(prop[4] for prop in props):
             geom.normals_split_custom_set(normals)

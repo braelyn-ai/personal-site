@@ -5,7 +5,7 @@ import { CanvasTexture, SRGBColorSpace } from 'three'
 export function details() {
     const sheet = document.createElement('canvas')
     sheet.width = 2048
-    sheet.height = 1536
+    sheet.height = 2048
     const c = sheet.getContext('2d')!
     const ink = '#12151a', paper = '#fff6db', gold = '#ffbf40'
     function fill(x: number,y: number,w: number,h: number,color: string) {
@@ -259,6 +259,30 @@ export function details() {
     for(let j=0;j<6;j++) fill(57+j*27,192,24,7,'#696b6b')
     fill(7,214,218,49,'#030406')
     c.restore()
+    // Front mudguard, two fictitious registrations, silencer and tank decal.
+    fill(6,1544,314,85,'#ffdb2e')
+    type('PIRELLI',32,1562,263,58,'#bb1909','900 100px Arial',.09)
+    fill(47,1555,242,9,'#bb1909')
+    type('YAMAHA',29,1643,274,53,'#395dfc','900 100px Arial')
+    for (const [i,text] of ['MT10SP','DUKE R'].entries()) {
+        const x = 338+i*345
+        fill(x,1546,324,169,'#a5a097')
+        fill(x+5,1551,314,159,'#e6e5d7')
+        type('California',x+69,1559,186,35,'#c12825','italic bold 100px Georgia',.11)
+        type(text,x+28,1605,268,82,'#132652','bold 100px monospace')
+        fill(x+45,1699,234,3,'#b92e24')
+        fill(x+264,1559,42,19,i ? '#218549':'#e69b32')
+    }
+    shape('M1031 1632L1137 1545H1208L1151 1632H1106L1145 1575L1079 1632ZM1180 1632L1233 1545H1364Q1413 1546 1386 1583L1366 1602Q1359 1611 1325 1611L1342 1632H1290L1269 1594H1322L1346 1567H1271L1229 1632Z','#222124')
+    type('AUSTIN RACING',1077,1638,267,19,'#222124','bold 100px Arial',.22)
+    fill(1037,1671,330,66,'#dddddb')
+    fill(1042,1674,318,20,'#fc7d24')
+    type('WARNING',1142,1676,118,16,ink)
+    for (let i=0;i<5;i++) fill(1051,1702+i*6,285-i*18,3,ink)
+    type('MT-10 SP',1444,1565,552,65,'#efefed','bold 100px Arial',.53)
+    fill(1444,1656,511,14,'#edeff9')
+    type('YAMAHA',1444,1685,470,55,'#dfdfe2','bold 100px Arial',.28)
+
     const texture = new CanvasTexture(sheet)
     texture.flipY = false
     texture.anisotropy = 4

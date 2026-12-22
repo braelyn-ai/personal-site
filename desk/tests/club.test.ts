@@ -213,7 +213,7 @@ test('standing still relaxes the first-person rig and walking swings opposite ar
     }
 })
 
-test('the driver holds the wheel and shifter without the dance or walking pose leaking through', () => {
+test('the driver rests the left elbow on the door pad, holding the lower rim and the shifter', () => {
     const visitor = crowdLayout().find(p => p.role==='visitor')!
     const { pose, data } = choreographer(1)
     const offset = new Vector3(driver.x,driver.baseY,driver.baseZ)
@@ -224,12 +224,21 @@ test('the driver holds the wheel and shifter without the dance or walking pose l
     const knob = new Vector3(-.046,.655,.008)
     for (const beat of [0,1.5,4,16.75]) {
         pose(0,visitor,beat,1,0,0,undefined,1,true)
-        const left = local('handR',2,6.52,.38)
+        const elbow = local('forearmR',1.88,8.61,.12)
+        const palm = local('handR',1.817,5.57,.344)
         const right = local('handL',-2,6.52,.38)
         expect(wheel.z-local('spine',0,10.4,1.37).z).toBeGreaterThan(.28)
-        expect(left.distanceTo(wheel)).toBeWithin(.15,.19)
-        expect(left.y).toBeGreaterThan(wheel.y+.08)
-        expect(left.x).toBeGreaterThan(wheel.x+.07)
+        // The pad reaches 559 mm above ground. Allow 44 mm between the
+        // joint centre and the underside of the resting forearm.
+        expect(elbow.y-.044).toBeCloseTo(.559,3)
+        expect(elbow.x).toBeWithin(.64,.7)
+        expect(elbow.z).toBeWithin(-.51,-.39)
+        const { x, y, z } = palm.sub(wheel)
+        const radius = Math.hypot(x,y*Math.cos(.348)+z*Math.sin(.348))
+        const depth = z*Math.cos(.348)-y*Math.sin(.348)
+        expect(Math.hypot(radius-.164,depth)).toBeWithin(.017,.027)
+        expect(y).toBeLessThan(-.06)
+        expect(x).toBeGreaterThan(.1)
         expect(right.distanceTo(knob)).toBeWithin(.09,.14)
         expect(right.y).toBeGreaterThan(knob.y)
         for(const s of [-1,1]) {

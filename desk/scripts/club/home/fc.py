@@ -10,7 +10,8 @@ from mesh import *
 
 centre, angle = (2.26, 0, -5.75), -.96
 pearl, dish, dark = 0xe9ceb0, 0xf6f5eb, 0x28272c
-lamp_pivot = (0, .701, 1.704)
+lamp_pivot = V((0, .698, 1.683))
+lamp_angle = .637
 
 
 def bumper(face, points, normals):
@@ -31,7 +32,7 @@ def bumper(face, points, normals):
     yield face, 0x36383e
 
 
-def islands(obj):
+def islands(obj, skin):
     # Recover connected components across the GLB's split normals/UVs
     # without throwing away the original smoothed corner normals.
     transform = Matrix.Rotation(-pi/2,4,'X') @ obj.matrix_world
@@ -112,24 +113,27 @@ def islands(obj):
             for k,j in zip(indices,f.loop_indices):
                 normals[k] = (normal_matrix @ geo.corner_normals[j].vector).normalized()
             a,b,d = sum((pts[k] for k in indices),V((0,0,0)))/len(indices)
+            # Drop the donor's solid shelf under the closed lamps. It is
+            # part of the cabin lining and cuts across the moving reflectors.
+            if name == 'body_focus_0' and .39<abs(a)<.721 and .44<b<.613 and d>1.644:
+                continue
             tint = color
             if color == pearl and d < -1.45 and b<.675:
                 for face, colorway in bumper(indices,pts,normals):
                     triangles.append(face)
                     paints.append(colorway)
                 continue
-            if color == pearl and abs(a)<.39 and .71<d<1.56 and b>.733 and b<.885:
-                # Take the turbo scoop out of the donor's hood.
-                for k in indices:
-                    pt = pts[k]
-                    if abs(pt.x)<.36 and pt.y>.724:
-                        pt.y = min(pt.y,hood(pt.x,pt.z)-.002)
-                        normals[k] = V((pt.x*.17,1,.158)).normalized()
-            if name.startswith('panel back light_back') and abs(a)>.695:
-                tint=0x8e310d
             triangles.append(indices)
             paints.append(tint)
         if triangles:
+            if kind in (PEARL,GLASS) or name in ('body_bumper light_0','body_signal light_0'):
+                # Preserve the actual pressings for the graphics. Projecting
+                # onto the steel keeps fine lettering above door creases.
+                key = {PEARL:'body',GLASS:'glass',LENS:'signals',MATTE:'vents'}[kind]
+                verts, faces_out = skin[key]
+                first = len(verts)
+                verts.extend(pts)
+                faces_out.extend([[k+first for k in f] for f in triangles])
             if color == pearl and 0x36383e in paints:
                 # The split-off rear bumper has an unpainted satin finish.
                 for shade, finish in ((pearl,PEARL),(0x36383e,RUBBER)):
@@ -140,23 +144,29 @@ def islands(obj):
                 mesh(pts,triangles,paints,kind,True,normals=normals)
 
 
-def hood(x,z):
-    return .856 - .14*(z-.82) - .057*(z-1.11)**2 - .068*x*x
+def project(tree, start, axis, distance=.2, gap=.0025):
+    """Move a transfer or a detail onto a panel along its projection ray."""
+    hit, _, _, _ = tree.ray_cast(start,axis,distance)
+    if hit is None:
+        raise ValueError(f'No FC panel below {start} along {axis}')
+    return hit-axis*gap
 
 
 def body(root):
     source = root / "Mazda RX-7 Akagi's White Comet Remake" / 'scene.glb'
+    skin = defaultdict(lambda: ([], []))
     old = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=str(source))
     added = set(bpy.data.objects)-old
     bpy.context.view_layer.update()
     for obj in sorted(added, key=lambda o:o.name):
         if obj.type=='MESH' and not obj.name.startswith(('number plate','lights_','list_')):
-            islands(obj)
+            islands(obj,skin)
     for obj in added:
         bpy.data.objects.remove(obj,do_unlink=True)
-    strip([[(x,hood(x,z)+.003,z) for x in (-.37,-.31,-.2,0,.2,.31,.37)]
-           for z in [1.525 - i*.048 for i in range(16)]], pearl, PEARL, True)
+    # The donor scoop is a separate island. The skin underneath it is
+    # already complete, so no additional panel should cross the bonnet.
+    skin = {name:BVHTree.FromPolygons(*data) for name, data in skin.items()}
     # Jamb seams, recessed handles, dark low side extensions.
     for s in (-1,1):
         box(.839*s,.176,-.007,.089,.056,1.739,dark,STEEL,.013)
@@ -171,41 +181,54 @@ def body(root):
         box(.77*s,.85,-.233,.024,.016,.997,tyre,RUBBER)
         curve([(.797*s,.831,-.748),(.836*s,.757,-.778),(.866*s,.698,-.791),(.878*s,.47,-.77),(.855*s,.22,-.733)],.0024,ink)
         curve([(.806*s,.795,.5),(.86*s,.697,.553),(.87*s,.51,.574),(.856*s,.223,.519)],.0024,ink)
-    # Lip, lower intake, slatted front vents and smoked rear trim.
-    for k in range(5):
-        w = k*.021
-        box(0,.222+w,2.022,.832,.009,.024,ink,STEEL)
+    # Recessed radiator, narrow black louvres and eight vertical supports.
+    box(0,.29,1.934,.876,.175,.038,0x101215,RUBBER,.005)
+    for k in range(7):
+        box(0,.23+k*.019,1.999,.871,.007,.033,0x202126,STEEL,.0016)
+    for k in range(-4,5):
+        box(k*.097,.286,1.968,.012,.136,.021,tyre,RUBBER)
     for s in (-1,1):
-        with group(None,(s*.554,.54,2.056),.337*s):
-            for i in range(3):
-                box(0,.019*(i-1),.006,.215,.004,.012,graphite)
-        # Recessed front combination lamps with a clear, ribbed lens.
-        with group(None,(s*.535,.444,2.106),.266*s):
-            box(0,0,-.014,.248,.068,.034,ink,RUBBER,.004)
-            box(0,0,.004,.234,.054,.005,0x948472,LENS,.002)
-            box(-s*.041,0,.006,.12,.038,.003,0xe29d3a,LENS)
-            for i in range(-14,15):
-                box(i*.0079,0,.0078,.00145,.043,.0015,0xd7c8aa,LENS)
-            for i in (-1,1):
-                tube((i*.108,0,.006),(i*.108,0,.009),.004,steel,CHROME,7)
-        with group(None,(s*.558,.268,1.996),.37*s):
-            box(0,0,0,.223,.074,.033,tyre,MATTE,.012)
-            box(0,0,.019,.201,.054,.009,steel,GLAZE,.003)
-        with group(None,(s*.572,.168,2.061),.35*s):
-            box(0,0,-.029,.214,.054,.072,pearl,PEARL,.009)
-            box(0,0,.011,.147,.024,.011,ink,MATTE,.005)
-        box(.588*s,.237,-1.873,.164,.158,.36,tyre,RUBBER,.036)
-        # Low, four-pedestal spoiler as on the hatch.
+        def front(key,x,y,offset):
+            return project(skin[key],(x*s,y,2.184),-Z,.238,offset)
+        # Each of these apertures curves back around the wing. Clip the
+        # three louvres to the black inlet instead of bridging with a box.
+        for i in range(-1,2):
+            h = .54+i*.0145
+            strip([[front('vents',.446+.0161*j,h+y,t) for j in range(13)]
+                   for y,t in ((-.002,.001),(-.001,.005),(.002,.003))],0x383c42,STEEL,True)
+        # The flutes follow the original clear side-light moulding.
+        for j in range(40):
+            x = .422+j*.00531
+            color = 0xffc059 if .455<x<.517 else 0xc3bfb1
+            strip([[front('signals',x+u,.433+i*.0098,t) for u,t in
+                   ((-.0024,.001),(.0007,.003),(.0024,.002))] for i in range(5)],color,LENS,True)
+        for x in (.425,.626):
+            p = front('signals',x,.45,.005)
+            tube(p-Z*.008,p,.0038,steel,CHROME,7)
+        with group(None,(s*.574,.263,1.949),.294*s):
+            box(0,0,-.029,.184,.073,.065,ink,RUBBER,.009)
+            box(0,0,.006,.153,.058,.018,steel,STEEL,.008)
+            box(0,0,.014,.143,.05,.009,0x464239,GLAZE,.004)
+            for i in range(-7,8):
+                box(i*.0087,0,.019,.004,.039,.002,0x8c8672 if i%2 else 0x645d4b,LENS)
+        # Slim intake cut into the lower lip.
+        with group(None,(s*.558,.166,2.056),.29*s,tilt=-.58):
+            box(0,0,-.014,.193,.041,.039,pearl,PEARL,.006)
+            box(0,0,.006,.144,.024,.004,ink,MATTE,.003)
+        # The cans sit behind the valance. Only the rolled ends project.
+        with group(None,(s*.562,.218,-2.122)):
+            lathe(origin,Z,[(-.069,.046),(-.051,.049),(.082,.049),(.106,.09),(.346,.09),
+                            (.382,.039),(.487,.039)],0x908b80,CHROME,36)
+            for z in (.118,.331):
+                ring((0,0,z),Z,.09,.003,graphite,STEEL,28,5)
+            tube((0,0,-.071),(0,0,-.064),.044,0x080809,MATTE,28)
+            ring((0,0,-.072),Z,.047,.003,bright,CHROME,28,6)
         for x in (.295,.658):
-            box(x*s,.911,-2.015,.051,.056,.112,tyre,STEEL,.009)
-        with group(None,(s*.555,.206,-2.125)):
-            lathe((0,0,0),Z,[(-.07,.06),(-.04,.063),(.15,.061),(.19,.084),(.48,.084),(.52,.04)],steel,CHROME,24)
-            tube((0,0,-.071),(0,0,-.064),.052,ink,MATTE,24)
-            ring((0,0,-.072),Z,.057,.006,bright,CHROME,24,6)
-    box(0,.955,-2.052,1.512,.039,.159,0x1e1e21,PAINT,.013)
-    box(0,.936,-1.993,1.439,.035,.149,tyre,STEEL,.012)
-    box(0,.679,-2.057,1.449,.225,.06,0x141418,RUBBER,.012)
-    box(0,.59,-2.087,1.402,.024,.036,ink,RUBBER,.005)
+            box(x*s,.911,-2.015,.042,.054,.092,tyre,STEEL,.006)
+    box(0,.945,-2.044,1.516,.032,.144,0x1e1e21,PAINT,.011)
+    box(0,.93,-1.99,1.429,.019,.113,tyre,STEEL,.007)
+    box(0,.676,-2.054,.416,.192,.07,0x141418,RUBBER,.012)
+    box(0,.59,-2.071,.411,.024,.036,ink,RUBBER,.005)
     box(0,.839,-2.063,.139,.04,.019,0x651327,LENS,.008)
     tube((0,.802,-2.074),(0,.802,-2.082),.016,graphite,STEEL,12)
     # A fictional plate keeps the owner's registration out of the public scene.
@@ -217,70 +240,141 @@ def body(root):
             for u in (-1,1):
                 for v in (-1,1):
                     tube((u*.097,v*.067,.014),(u*.097,v*.067,.018),.005,steel,CHROME,6)
+    tail_lenses()
+    # Reflectors recessed into the side mouldings just behind the arches.
     for s in (-1,1):
-        # The reversing light sits inboard, between the two red cells and
-        # the registration. The amber end cap continues around the quarter.
-        with group(None,(.454*s,.691,-2.087),pi-s*.081):
-            box(0,0,0,.565,.167,.029,ink,RUBBER,.004)
-            box(0,0,.016,.556,.142,.006,0x41101b,LENS,.003)
-            box(s*.117,0,.021,.054,.112,.006,0x908886,LENS,.002)
-            for x in (-.11,.007):
-                box(s*x,0,.021,.104,.096,.006,0x6b1017,LENS,.002)
-                for k in range(-4,5):
-                    box(s*x+k*.009,0,.024,.005,.066,.002,0xb61721,LENS)
-            box(-s*.227,0,.022,.087,.134,.008,0x91280e,LENS,.004)
-            for k in range(-4,5):
-                box(s*(-.227+k*.0087),0,.026,.004,.119,.002,0xb8470c,LENS)
-            for y in (-.038,0,.038):
-                box(0,y,.028,.552,.002,.003,0x2d0b14,LENS)
-                box(0,y+.004,.028,.55,.0017,.002,0x943935,LENS)
-            box(-s*.072,-.092,.021,.255,.021,.012,0x941623,LENS,.004)
+        def flank(y,z):
+            return project(skin['body'],(s*.986,y,z),-s*X,.294,.003)
+        for width,h,color,gap in ((.105,.042,tyre,0),(.096,.032,0x752129,.0012),(.087,.009,0xb8453b,.002)):
+            strip([[flank(.446+v,-1.677+z)+s*X*gap for z in (-width/2,0,width/2)] for v in (-h/2,h/2)],color,LENS)
+    # Fuel door on the right quarter panel.
+    border = [(.641,-1.717),(.656,-1.714),(.669,-1.699),(.669,-1.59),
+              (.661,-1.578),(.643,-1.574),(.561,-1.574),(.545,-1.59),
+              (.545,-1.7),(.56,-1.717),(.641,-1.717)]
+    curve([project(skin['body'],(-.986,y,z),X,.265,.001) for y,z in border],.0016,graphite,RUBBER,5)
     placard((.629,.826,-2.041),.212,.055,(1260,257,320,84),pi-.154)
     placard((-.48,.832,-2.068),.224,.073,(1024,0,416,128),pi+.086)
+    return skin
+
+
+def tail_lenses():
+    # Sections across the donor glass: station, x, upper edge, z at top
+    # and z at bottom. The last few sections roll around the quarter panel.
+    sections = [
+        (.18,.18,.766,-2.074,-2.078),(.348,.348,.764,-2.07,-2.075),
+        (.565,.565,.763,-2.058,-2.066),(.618,.618,.764,-2.048,-2.06),
+        (.699,.699,.765,-2.034,-2.043),(.729,.729,.761,-2.024,-2.027),
+        (.75,.745,.753,-2.013,-2.016),(.767,.757,.739,-2.001,-2.006),
+        (.78,.766,.722,-1.99,-1.993),(.805,.775,.697,-1.977,-1.977)]
+    for s in (-1,1):
+        def sheet(start,end,low,high,color,depth,kind=LENS):
+            def point(u,v):
+                for a,b in zip(sections,sections[1:]):
+                    if u <= b[0]+1e-6:
+                        t = (u-a[0])/(b[0]-a[0])
+                        x,h,zu,zd = [j+(k-j)*t for j,k in zip(a[1:],b[1:])]
+                        y0 = .612+.015*max(0.,(u-.755)/.05)
+                        return (s*(x+.47*depth*min(1,max(0,(u-.712)/.08))),y0+(h-y0)*v,zd+(zu-zd)*v-depth)
+            cuts = [start]+[a for a,*_ in sections if start<a<end]+[end]
+            strip([[point(x,y) for x in cuts] for y in (low,high)],color,kind,True)
+        sheet(.179,.805,-.238,1.06,ink,.004,RUBBER)
+        sheet(.195,.801,.006,1.018,0x490d17,.007)
+        sheet(.265,.322,.155,.893,0x9a8d7e,.009)
+        for i in range(6):
+            sheet(.27+i*.008,.274+i*.008,.17,.88,0xcac1ae,.011)
+        for x in (.374,.505):
+            sheet(x-.005,x+.112,.176,.902,0x570b19,.009)
+            for i in range(12):
+                h = .231+.077*abs(i-5.5)/5.5
+                sheet(x+i*.009,x+i*.009+.0057,h,1.075-h,0xa6121d,.011)
+            sheet(x,x+.103,-.183,-.065,0xa91b25,.007)
+        sheet(.639,.801,.042,.964,0x7d2a0d,.009)
+        for i in range(16):
+            sheet(.642+.01*i,.647+.01*i,.095,.913,0xa7370b,.0115)
+        for h in (.151,.437,.749):
+            sheet(.198,.799,h,h+.017,0x35131b,.013)
+            sheet(.198,.799,h+.02,h+.028,0xc26655,.013)
+
+
+
+def cover(s, u, v):
+    """Press a skin through the four edges of the original FC's opening.
+
+    u runs from the centre of the bonnet out to the wing. v goes forward
+    to the nose. The folded seam needs to follow the crown in BOTH axes.
+    """
+    a = V((.417,.702,1.731))
+    b = V((.718,.687,1.694))
+    c = V((.415,.616,1.999))
+    d = V((.689,.605,1.933))
+    top = a.lerp(b,u) + V((-.005,.004,-.003)) * (4*u*(1-u))
+    nose = c.lerp(d,u) + V((.002,-.001,.009)) * (4*u*(1-u))
+    p = top.lerp(nose,v) + V((-.002+.002*u,.004-.005*u,.002)) * (4*v*(1-v))
+    return V((s*p.x,p.y,p.z))
+
 
 def lamps():
+    opening = Matrix.Rotation(-lamp_angle,3,'X')
+    shut = opening.transposed()
     for s, label in ((-1,'LeftEye'),(1,'RightEye')):
-        x = .554*s
-        # The recess stays fixed. The complete shell pivots about the
-        # trailing edge and can wink or fold down level with the hood.
-        box(x,.537,1.815,.294,.10,.22,ink,RUBBER,.014)
-        with group(label, (x,*lamp_pivot[1:])):
-            with group(None, (0,-.039,.146), tilt=.235):
-                box(0,.01,0,.309,.019,.314,pearl,PEARL,.009)
-                box(0,-.006,0,.297,.013,.296,ink,RUBBER,.006)
-                for side in (-1,1):
-                    box(.139*side,-.07,-.023,.017,.127,.212,dark,STEEL,.008)
-            # Recess the complete reflector inside the rake of the lid.
-            with group(None,(0,-.139,.208),tilt=.655,yaw=.117*s):
-                box(0,-.026,-.039,.282,.131,.079,ink,RUBBER,.013)
-                box(0,.044,-.012,.282,.045,.023,ink,RUBBER,.006)
-                box(0,-.003,.002,.25,.162,.017,graphite,STEEL,.008)
-                box(0,0,.009,.234,.15,.014,alloy,CHROME,.005)
-                box(0,0,.017,.222,.135,.009,0xc79a63,LENS,.004)
-                # Fresnel facets. A small warm centre shines through a
-                # shallow concave reflector and a fluted clear front.
-                for k in range(-10,11):
-                    xk = k*.0101
-                    tint = 0xffda92 if k%3==0 else 0xc49964 if k%2 else 0xdcb477
-                    box(xk,0,.022,.008,.123,.002,tint,HALOGEN)
-                    box(xk-.003,0,.024,.0016,.125,.001,0x948677,LENS)
+        # Fixed, dark recess beneath the lifting unit. The rubber liner
+        # sits just below the shell so the shut line survives at glancing angles.
+        box(.55*s,.366,1.763,.331,.026,.354,tyre,RUBBER)
+        box(.55*s,.508,1.577,.35,.29,.028,ink,RUBBER)
+        uvs = [(0,0),(.25,0),(.5,0),(.75,0),(1,0),(1,.5),(1,1),
+               (.75,1),(.5,1),(.25,1),(0,1),(0,.5),(0,0)]
+        def rim(du,dv,drop):
+            return [cover(s,u+(1-2*u)*du,v+(1-2*v)*dv)-Y*drop for u,v in uvs]
+        strip([rim(-.015,-.02,.007),rim(.009,.009,.012)],ink,RUBBER)
+
+        with group(label):
+            # Leave a 3–4 mm channel at each edge, and roll it under.
+            strip([[cover(s,.018+i*.964/8,.021+j*.958/5) for i in range(9)]
+                   for j in range(6)],pearl,PEARL,True)
+            strip([rim(.018,.021,0),rim(.012,.014,.0016),rim(.013,.015,.006),
+                   rim(.034,.035,.008)],pearl,PEARL,True)
+            strip([rim(.034,.035,.008),rim(.041,.045,.013)],ink,RUBBER)
+            # Profile the sides under the lid in its open position, then
+            # fold the entire assembly back around the common hinge.
+            for u in (.049,.945):
+                top = [cover(s,u,v)-lamp_pivot-Y*.008 for v in (.067,.28,.54,.74,.91,.952)]
+                strip([[lamp_pivot+p-shut @ Y*(f*h) for p,h in
+                         zip(top,(.024,.046,.09,.128,.143,.151))] for f in (0,.5,1)],0x212327,RUBBER)
+                for k in (3,4):
+                    p = lamp_pivot+top[k]-shut @ Y*.033
+                    n = X*s*(1 if u>.5 else -1)
+                    tube(p-n*.004,p+n*.004,.007,ink,STEEL,8)
+                    tube(p+n*.004,p+n*.005,.0035,steel,STEEL,6)
+
+        with group(label,lamp_pivot,tilt=lamp_angle):
+            with group(None,(.552*s,-.013,.228),yaw=.219*s,roll=-.067*s):
+                box(0,-.006,-.025,.232,.142,.065,ink,RUBBER,.012)
+                box(0,.063,-.015,.227,.012,.042,tyre,STEEL,.005)
+                box(0,0,.01,.244,.145,.023,graphite,STEEL,.009)
+                box(0,0,.016,.224,.135,.017,bright,CHROME,.007)
+                box(0,0,.023,.216,.126,.008,0x645644,LENS,.004)
+                # Several banks of Fresnel facets wrap a clear sealed beam.
+                for k in range(-13,14):
+                    x = k*.0075
+                    depth = .028+.006*(1-(k/14)**2)
+                    for j in range(-2,3):
+                        tint = (0xc3b794,0xe6d6aa,0xf5e2be,0xb1a389)[(j+k)%4]
+                        box(x,j*.022,depth-.0012*j*j,.0069,.021,.002,tint,HALOGEN)
+                        box(x-.002,j*.022,depth+.0012-.0012*j*j,.001,.02,.00065,0x877960,LENS)
                 for k in (-1,1):
-                    box(0,k*.041,.025,.21,.002,.002,0xb68746,LENS)
-                    box(0,k*.052,.025,.194,.0015,.002,0xffdb94,HALOGEN)
+                    box(0,k*.056,.03,.194,.002,.003,0xe4cf99,HALOGEN)
                     for h in (-1,1):
-                        tube((k*.121,h*.076,.009),(k*.121,h*.076,.016),.006,steel,CHROME,6)
-                        tube((k*.121,h*.076,.016),(k*.121,h*.076,.017),.002,ink,MATTE,5)
-                for i, size in enumerate((.047,.031,.013)):
-                    tint = (0xeeb266,0xffdd97,0xffeed3)[i]
-                    ball((0,.002,.026+i*.0018),(size,.68*size,.002),tint,HALOGEN if i!=2 else BULB,16,6)
-                curve([(-.114,-.082,.009),(-.082,-.095,0),(.066,-.093,-.012),(.131,-.085,-.021)],.003,tyre,RUBBER)
+                        tube((k*.114,h*.066,.017),(k*.114,h*.066,.024),.005,steel,CHROME,8)
+                        tube((k*.114,h*.066,.024),(k*.114,h*.066,.025),.002,ink,MATTE,5)
+                for j,size in enumerate((.034,.02,.01)):
+                    ball((0,.001,.036+j*.0015),(size,.81*size,.002),[0xe9ce8f,0xffe6a8,0xfff9d5][j],HALOGEN,16,6)
 
 
 def wheels():
     for side in (-1, 1):
         for z in (-1.243,1.212):
             # Axial profile from inboard shoulder to polished lip.
-            with group(None,(side*.767,.317,z),0 if side>0 else pi):
+            with group(None,(side*.752,.317,z),0 if side>0 else pi):
                 lathe(origin,X,[(-.119,.209),(-.116,.27),(-.102,.298),(-.089,.31),(-.065,.317),
                       (.061,.317),(.086,.311),(.103,.298),(.114,.27),(.115,.218),(.102,.211)],
                       0x252427,TREAD,60,False)
@@ -333,13 +427,21 @@ def cabin():
     # Shadowed left-hand-drive instrument cluster and console.
     for s in (-1,1):
         box(.758*s,.611,-.081,.059,.43,1.104,tyre,RUBBER,.021)
-        box(.708*s,.59,-.14,.085,.057,.363,0x434047,FABRIC,.021)
+        # Upholstered bolster and recessed window switches. Carry the
+        # padding back to the elbow, level with the seat at its new position.
+        box(.701*s,.489,-.231,.102,.094,.497,0x302d31,RUBBER,.022)
+        box(.686*s,.525,-.264,.132,.068,.547,0x434047,FABRIC,.018)
+        curve([(.622*s,.548,-.514),(.619*s,.548,-.461),(.619*s,.548,-.083),
+               (.621*s,.548,-.016),(.637*s,.548,.008),(.717*s,.548,.008)],
+              .0016,0x736570,FABRIC,6)
         box(.732*s,.709,-.043,.032,.17,.63,0x3c393c,FABRIC,.014)
         box(.701*s,.725,.018,.039,.065,.201,tyre,RUBBER,.012)
         box(.681*s,.724,.018,.009,.038,.152,ink,RUBBER,.004)
         curve([(.675*s,.729,-.019),(.664*s,.736,.012),(.669*s,.736,.079)],.008,steel,CHROME)
-        box(.691*s,.62,-.166,.061,.012,.11,tyre,RUBBER,.004)
-        for z in (-.194,-.148):box(.69*s,.628,z,.029,.009,.028,ink,STEEL,.002)
+        box(.678*s,.56,-.119,.061,.012,.121,tyre,RUBBER,.004)
+        for z in (-.143,-.095):
+            box(.678*s,.568,z,.029,.009,.032,ink,STEEL,.002)
+            box(.678*s,.573,z+.009,.014,.001,.002,steel)
         box(.727*s,.803,-.155,.044,.023,.738,ink,RUBBER,.004)
         box(.713*s,.816,-.435,.016,.026,.046,steel,STEEL,.006)
         for j in range(7):
@@ -439,7 +541,7 @@ def cabin():
         placard((.006,.962,-.074+s*.003),.098,.098,(1438,0,224,224),pi if s<0 else 0,roll=.1)
 
 
-def graphics():
+def graphics(skin):
     def badge(start, span, region, point, nx=10, ny=4, color=0xffffff):
         vertices, uv = [], []
         a,b,w,h = region
@@ -449,28 +551,28 @@ def graphics():
                 vertices.append(point(start[0]+span[0]*(u-.5), start[1]+span[1]*(v-.5)))
                 uv.append((a+w*u,b+h*(1-v)))
         mesh(vertices,quads(ny+1,nx+1),color,PRINT,True,uv)
-    # The body lines wrap both shoulders. Follow the steel so the graphics
-    # read at grazing angles too.
-    def side_z(y):
-        heights=[(.19,.85),(.28,.834),(.34,.847),(.405,.859),(.53,.867),(.604,.866),
-                 (.68,.86),(.701,.857),(.77,.817),(.81,.797),(.84,.78),(.88,.76)]
-        for (a,x),(b,t) in zip(heights,heights[1:]):
-            if y <= b: return x+(t-x)*(y-a)/(b-a)
-        return .76
-
-    def decal(u,v):
-        return u, .669+v*.268-.058*u*u, 1.888-v
-    badge((0,0),(.734,.154),(0,0,992,196),decal)
+    def decal(x,v):
+        return project(skin['body'],(x,.92,1.888-v),-Y,.37,.0034)
+    badge((0,0),(.795,.189),(0,0,992,196),decal,26,10,0x9e9a98)
     for s in (-1,1):
-        def door(z,y): return (s*(side_z(y)+.007),y,-s*z)
-        def quarter(z,y):
-            return (s*(side_z(y)+.043-.081*(z-s*1.277)**2),y,-s*z)
-        badge((.24*s,.318),(.903,.154),(553,268,617,119),door,20,7)
-        badge((-s*.692,.584),(.237,.241),(1664,0,360,360),door,8,14)
-        badge((-s*.395,.46),(.224,.073),(1600,393,367,110),door)
-        badge((s*1.277,.779),(.418,.103),(1024,0,416,128),quarter,11,7)
-    badge((-.591,.292),(.044,.52),(1684,530,61,804),
-          lambda x,z:(x+.18*(.298-z),1.148-.483*z+.31*(x+.591),z),2,7)
+        def bodywork(z,y):
+            return project(skin['body'],(s*.968,y,-s*z),-s*X,.197,.0038)
+        badge((.123*s,.323),(1.022,.151),(553,268,617,119),bodywork,24,12)
+        badge((-s*.692,.578),(.216,.224),(1664,0,360,360),bodywork,10,14)
+        badge((-s*.395,.477),(.212,.062),(1600,393,367,110),bodywork,10,6)
+        badge((s*1.277,.766),(.424,.106),(1024,0,416,128),bodywork,14,9)
+    def screen(x,z):
+        return project(skin['glass'],(x+.214*(.292-z),1.376,z),-Y,.61,.0045)
+    badge((-.583,.292),(.047,.51),(1684,530,61,804),screen,3,14)
+    # Arms, knuckles and flexible blades rest against the base of the screen.
+    for s in (-1,1):
+        p = V((.186+.317*s,.837,.688))
+        tube(p-Y*.025,p+Y*.018,.015,graphite,STEEL,10)
+        blade = [project(skin['glass'],(.335*s+u,1.18,.544+.06*s*u+.04*u),-Y,.476,.008)
+                 for u in (-.257,-.19,-.075,0,.075,.19,.257)]
+        curve(blade,.005,ink,RUBBER,7)
+        curve([p,blade[5]+Y*.018,blade[3]+Y*.012],.006,tyre,STEEL,7)
+        curve([blade[1],blade[3]+Y*.011,blade[5]],.004,graphite,STEEL,6)
 
 
 def underbody():
@@ -481,16 +583,17 @@ def underbody():
         tube((s*.735,.32,1.21),(s*.307,.177,.71),.029,iron,STEEL)
         curve([(.596*s,.147,-1.721),(.596*s,.125,-1.351),(.296*s,.123,-1.116),
                (.127*s,.121,-.48),(.137*s,.129,.15),(.232*s,.16,.567)],.032,steel,CHROME,10)
-        box(s*.629,.355,1.858,.281,.161,.193,tyre,RUBBER,.026)
+        box(s*.603,.355,1.829,.206,.161,.162,tyre,RUBBER,.026)
         for k in range(7):
             box(s*.299,.151,-.76+k*.26,.291,.034,.054,graphite,STEEL,.011)
     lathe((0,.241,.91),Z,[(-1.152,.073),(-.604,.099),(-.456,.121),(-.183,.154),(.277,.154)],steel,STEEL,14)
     lathe((0,.223,-1.182),Z,[(-.16,.101),(-.14,.136),(.126,.106),(.2,.061),(.999,.053)],iron,STEEL,12)
-    box(0,.329,1.916,.886,.314,.125,ink,RUBBER)
-    box(0,.51,1.858,1.386,.157,.12,ink,RUBBER)
-    # Dark inner wheel wells close the openings behind the front bumper.
+    box(0,.315,1.916,.886,.286,.125,ink,RUBBER)
+    # Keep the header support between the pop-up lamp wells. Each pod
+    # folds down behind the bumper and needs the full depth of its well.
+    box(0,.51,1.858,.754,.157,.12,ink,RUBBER)
     for s in (-1,1):
-        box(s*.569,.401,1.798,.326,.299,.212,tyre,RUBBER,.057)
+        box(s*.551,.34,1.786,.284,.17,.204,tyre,RUBBER,.04)
 
 
 def lift():
@@ -558,10 +661,10 @@ def lift():
 
 def build_fc(root):
     with group('FC',centre,angle):
-        body(root)
+        skin = body(root)
         lamps()
         cabin()
         wheels()
-        graphics()
+        graphics(skin)
         underbody()
         lift()

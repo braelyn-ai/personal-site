@@ -210,15 +210,17 @@ test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
     const [left,right] = lamps
     expect(left.parent).toBe(right.parent)
     const hinge = left.parent!
-    expect(hinge.rotation.x).toBeCloseTo(-.706)
+    expect(hinge.rotation.x).toBeCloseTo(-.637)
+    expect(home.step(0).headlights).toBe(1)
     pop.run()
-    home.step(.16)
+    expect(home.step(.06).headlights).toBeWithin(.3,.6)
+    expect(home.step(.10).headlights).toBe(0)
     expect(hinge.rotation.x).toBeWithin(-.48,-.25)
     pop.run()
-    home.step(.61)
-    expect(hinge.rotation.x).toBeCloseTo(-.706)
+    expect(home.step(.61).headlights).toBe(1)
+    expect(hinge.rotation.x).toBeCloseTo(-.637)
     pop.run()
-    home.step(.61)
+    expect(home.step(.61).headlights).toBe(0)
     expect(hinge.rotation.x).toBe(0)
 })
 

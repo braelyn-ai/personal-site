@@ -33,7 +33,7 @@ void main() {
         float bend=.34+dance*(.29*sin(beat*1.5708+side*2.+position.z*3.)+.19*sin(beat*3.1416-side));
         if(driving>.5) {
             // Different grip radii at each finger, from pinkie to index.
-            vec4 curl=side>0. ? vec4(1.5344,1.4675,1.2085,1.1751) : vec4(1.538,1.222,1.013,.929);
+            vec4 curl=side>0. ? vec4(1.5381,1.8002,1.6293,1.1398) : vec4(1.538,1.222,1.013,.929);
             vec3 t=clamp((position.zzz-vec3(.076,.306,.62))/vec3(.23,.314,.284),0.,1.);
             bend=curl.x+dot(curl.yzw-curl.xyz,t);
         }

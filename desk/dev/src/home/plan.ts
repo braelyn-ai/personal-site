@@ -10,7 +10,7 @@ export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
 export const driver = { x: .369, eyeY: 1.121, eyeZ: -.447, baseY: -.33, baseZ: -.473 }
 export const fridgeHinge = { x: -.989, z: -17.214 }
 export const motorcycles = [
-    { mesh: 'MT10', name: 'Yamaha MT-10', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },
+    { mesh: 'MT10', name: 'Yamaha MT-10 SP', x: 1.646, z: -11.344, yaw: -.571, left: -.935, right: 1.212 },
     { mesh: 'SuperDuke', name: 'KTM 1290 Super Duke', x: -.173, z: -11.575, yaw: -.53, left: -1.804, right: .341 },
 ]
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)

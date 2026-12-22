@@ -1,9 +1,10 @@
 """Two street bikes, modelled from the rider's photographs in metres."""
+from math import ceil
 from mesh import *
 from helmets import helmet
 
 orange, flame = 0xff5100, 0xfd3004
-yamaha, cobalt = 0x123eb8, 0x122666
+yamaha, cobalt = 0x112f93, 0x122666
 titanium, carbon = 0x908679, 0x252730
 golddust = 0xde9b2b
 
@@ -29,24 +30,39 @@ def cheek(points, color, kind=PAINT):
         mesh(p+[centre],[(i,(i+1)%len(p),len(p)) for i in range(len(p))],color,kind)
 
 
-def fairing(corners,color,trim,mark=None,rect=(.08,.18,.91,.74),sheet=DETAIL):
+def fairing(corners,color,trim,mark=None,rect=(.08,.18,.91,.74),sheet=DETAIL,finish=PAINT,inlays=(),
+            rivets=(),bulge=.005):
     """Fold a panel from rear to nose. Keep its transfer on the same ruled surface."""
     a,b,c,d=map(V,corners)
     for s in (-1,1):
         def panel_point(u,v,offset):
             p=a.lerp(b,u).lerp(d.lerp(c,u),v)
-            return ((p.x+offset+.005*sin(pi*u)*sin(pi*v))*s,p.y,p.z)
+            return ((p.x+offset+bulge*sin(pi*u)*sin(pi*v))*s,p.y,p.z)
         def panel(rows,cols,offset):
             return [panel_point(i/cols,j/rows,offset) for j in range(rows+1) for i in range(cols+1)]
-        mesh(panel(4,8,0),quads(5,9),color,PAINT,True)
+        mesh(panel(6,10,0),quads(7,11),color,finish,True)
         mesh(panel(1,1,-.016),quads(2,2),trim,MATTE)
         loop=[a,b,c,d,a]
         strip([[((p.x+delta)*s,p.y,p.z) for p in loop] for delta in (-.016,0)],trim,PAINT)
+        for u,v,r in rivets:
+            p=V(panel_point(u,v,0))
+            tube(p-s*X*.009,p+s*X*.001,r,ink,RUBBER,12)
+            tube(p+s*X*.001,p+s*X*.002,r*.57,steel,STEEL,8)
+            tube(p+s*X*.002,p+s*X*.003,r*.31,ink,MATTE,6)
+        for i,(outline,tint) in enumerate(inlays):
+            # Paired edges in panel coordinates, following each fairing's crease.
+            path = []
+            for lo,hi in zip(outline,outline[1:]):
+                steps = max(1,ceil(12*max((V(p)-V(q)).length for p,q in zip(lo,hi))))
+                for j in range(steps):
+                    path.append([V(p).lerp(V(q),j/steps) for p,q in zip(lo,hi)])
+            path.append(outline[-1])
+            strip([[panel_point(u,v,.0015+.0009*i) for u,v in row] for row in path],tint,PAINT,True)
         if mark is not None:
             x,y,w,h=mark
             u0,v0,u1,v1=rect
             cells=[(i/8,j/4) for j in range(5) for i in range(9)]
-            mesh([panel_point(u0+(u1-u0)*u,v0+(v1-v0)*v,.0017) for u,v in cells],
+            mesh([panel_point(u0+(u1-u0)*u,v0+(v1-v0)*v,.0024+.0009*len(inlays)) for u,v in cells],
                  quads(5,9),0xffffff,sheet,True,[(x+(1-u if s>0 else u)*w,y+v*h) for u,v in cells])
 
 
@@ -80,12 +96,18 @@ def wheel(front, ktm):
     with group(None,(0,r,.735 if front else -.726)):
         lathe(origin,X,[(w*x,.216+(r-.216)*v) for x,v in
                 ((-.77,0),(-.92,.17),(-1,.45),(-.956,.65),(-.81,.788),(-.54,.919),(0,1),
-                 (.54,.919),(.81,.788),(.956,.65),(1,.45),(.92,.17),(.77,0))],0x19191c,RUBBER,36,False)
-        for i in range(28):
-            with group(None,tilt=i*tau/28):
+                 (.54,.919),(.81,.788),(.956,.65),(1,.45),(.92,.17),(.77,0))],0x18181a,RUBBER,56,False)
+        # Sweep the tread grooves on the tyre crown with the same radius
+        # profile as its sidewalls. Alternate a long and a short cut.
+        for i in range(24):
+            with group(None,tilt=i*tau/24):
                 for s in (-1,1):
-                    strip([[(s*w*x,r-y+.0005,z+dz) for dz in (-.002,.002)]
-                           for x,y,z in ((.1,.001,0),(.54,(r-.216)*.081,.04),(.8,(r-.216)*.205,.045))],ink)
+                    groove=[]
+                    for x,loss,t,b in ((.119,.018,0,.001),(.34,.051,.056,.006),(.54,.081,.131,.009),
+                                       (.7,.159,.178,.009),(.81,.212,.193,.003)):
+                        rad=r-(r-.216)*loss+.00053
+                        groove.append([(s*w*x,rad*cos(a),rad*sin(a)) for a in (t-b,t+b)])
+                    strip(groove[i%2:],0x09090b,RUBBER)
         lathe(origin,X,[(w*x,a) for x,a in ((-.81,.222),(-.8,.209),(-.656,.207),(-.61,.198),
                (0,.195),(.61,.198),(.656,.207),(.8,.209),(.81,.222))],paint,PAINT,32,False)
         for s in (-1,1):
@@ -115,11 +137,28 @@ def wheel(front, ktm):
 
 def swingarm(ktm):
     for s in ((1,) if ktm else (-1,1)):
-        box(s*.119,.33,-.707,.072,.077,.156,graphite,STEEL,.015)
-        for a,b in ((.395,.523),(.306,.323)):
-            beam((s*.119,a,-.66),(s*.121,b,-.214),.064,.053,carbon,STEEL)
-        for z,y,width in ((-.603,.371,.086),(-.432,.405,.113),(-.267,.418,.149)):
-            beam((s*.107,y-width*.5,z-.054),(s*.107,y+width*.5,z+.023),.048,.04,graphite)
+        tone=graphite if ktm else 0x929596
+        box(s*.119,.325,-.694,.072,.079,.157,tone,STEEL,.015)
+        if ktm:
+            for a,b in ((.395,.523),(.306,.323)):
+                beam((s*.119,a,-.66),(s*.121,b,-.214),.064,.053,carbon,STEEL)
+            for z,y,width in ((-.603,.371,.086),(-.432,.405,.113),(-.267,.418,.149)):
+                beam((s*.107,y-width*.5,z-.054),(s*.107,y+width*.5,z+.023),.048,.04,graphite)
+        else:
+            # Cast alloy swingarm. The reinforcing ribs diverge either
+            # side of the window where it clears the rear suspension.
+            with group(None,(s*.117,.324,-.688),tilt=-.245):
+                cowl([(0,.03,-.034,.036),(.131,.032,-.041,.051),
+                      (.216,.033,-.06,.08),(.248,.028,-.039,.074)],tone,STEEL,False)
+                for y,a in ((.049,.093),(-.034,-.083)):
+                    beam((0,y,.19),(0,a,.415),.048,.056,tone,STEEL)
+                beam((0,.091,.415),(0,-.071,.456),.058,.064,tone,STEEL)
+                box(s*.033,.008,.148,.002,.023,.085,ink,STEEL)
+                for j in range(3): box(s*.035,.015-.006*j,.148,.001,.002,.065,alloy)
+        box(s*.157,.32,-.713,.01,.057,.091,iron,STEEL,.006)
+        tube((s*.156,.318,-.726),(s*.168,.318,-.726),.025,steel,CHROME,14)
+        tube((s*.168,.318,-.726),(s*.174,.318,-.726),.018,graphite,STEEL,6)
+        tube((s*.174,.318,-.726),(s*.175,.318,-.726),.009,ink)
         tube((s*.105,.395,-.221),(s*.174,.395,-.221),.06,iron,STEEL,10)
     # Sprocket, exposed chain and guard.
     lathe((.101,.318,-.726),X,[(0,.069),(0,.111),(.009,.111),(.009,.069),(0,.069)],steel,STEEL,24,False)
@@ -133,18 +172,30 @@ def swingarm(ktm):
             box(.12,y+f*(t-y),-.716+f*.62,.004,.011,.016,titanium,CHROME)
     beam((.12,.457,-.687),(.124,.512,-.223),.048,.023,ink)
     # Offset adjustable rear shock.
-    with group(None,(.035,.565,-.353),tilt=.526):
+    with group(None,(.035 if ktm else -.018,.565,-.353),tilt=.526):
         tube((0,-.153,0),(0,.157,0),.022,steel,CHROME)
-        for i in range(8):
-            ring((0,i*.022-.08,0),Y,.041,.006,orange if ktm else amber,PAINT,11,4)
+        coil=[(.039*cos(tau*i/12),-.095+i*.0018,.039*sin(tau*i/12)) for i in range(99)]
+        curve(coil,.0065,orange if ktm else 0xffc131,PAINT,5)
+        for y in (-.099,.089):
+            tube((0,y,0),(0,y+.021,0),.047,graphite,STEEL,12)
+        if not ktm:
+            tube((-.101,-.056,0),(-.101,.062,0),.028,golddust,CHROME,14)
+            tube((-.101,.061,0),(-.101,.093,0),.03,iron,STEEL)
+            beam((0,.087,0),(-.104,.087,0),.021,.025,iron,STEEL)
     for s in (-1,1):
         beam((.135*s,.427,-.209),(.1*s,.834,-.61),.043,.044,ink)
         beam((.149*s,.689,-.109),(.089*s,.853,-.732),.03,.026,carbon)
         for j in (0,1):
             y, z = .336+j*.196,-.209-j*.252
-            beam((s*.132,y+.15,z+.106),(s*.16,y,z),.023,.024,alloy)
+            for run in (-.076,.106):
+                beam((s*.132,y+.15,z+run),(s*.16,y,z),.023,.024,graphite,STEEL)
+                tube((s*.126,y+.15,z+run),(s*.147,y+.15,z+run),.011,steel,CHROME,7)
             tube((s*.136,y,z),(s*.247,y,z),.017,steel,STEEL,8)
-            tube((s*.175,y,z),(s*.243,y,z),.019,tyre,RUBBER,8)
+            for i in range(8):
+                ring(((.183+.008*i)*s,y,z),X,.0165,.002,alloy,STEEL,8,4)
+        curve([(.188*s,.348,-.172),(.207*s,.303,-.143),(.206*s,.302,-.063)],
+              .006,steel,CHROME,7)
+        tube((s*.2,.302,-.063),(s*.238,.302,-.063),.0085,alloy,STEEL,9)
     tube((.142,.347,-.169),(.305,.004,-.244),.012,ink,STEEL,8)
     box(.305,.005,-.244,.066,.01,.067,ink,STEEL,.004)
 
@@ -216,23 +267,45 @@ def engine(ktm):
         for s in (-1,1):
             box(s*.138,.187,-.019,.043,.058,.191,steel,STEEL,.014)
     else:
-        cowl([(-.208,.103,.155,.205),(.117,.19,.143,.271),(.238,.187,.158,.246),(.298,.146,.197,.235)],0x111830)
+        cowl([(-.208,.103,.155,.205),(.117,.165,.143,.254),(.238,.166,.158,.246),(.298,.146,.197,.235)],0x111830)
     # Segmented upturned exhaust, TIG seams and the titanium end cap.
     link=[(-.069,.191,-.037),(-.147,.213,-.159),(-.2,.226,-.302),
           (-.216,.268,-.417),(-.216,.327,-.533)]
     curve(link,.035,titanium,CHROME,11)
     start=V((-.216,.269,-.415))
-    axis=V((-.049,.568,-.822)).normalized()
-    length=.387 if ktm else .333
-    lathe(start,axis,[(0,.04),(.032,.046),(.059,.069),(.079,.071),
-          (length-.061,.071),(length-.016,.057),(length,.048)],
-          0x55545a if ktm else 0xbbbab2,STEEL if ktm else CHROME,16)
+    axis=V((-.049,.568,-.822) if ktm else (-.049,.461,-.886)).normalized()
+    length=.387 if ktm else .309
+    ends=[(length-.061,.071),(length-.016,.057),(length,.048)] if ktm else [(length-.062,.071)]
+    lathe(start,axis,[(0,.04),(.032,.046),(.059,.069),(.079,.071),*ends],
+          0x55545a if ktm else 0xb9b6ad,STEEL,22,caps=ktm)
     for t,r in ((.026,.047),(.067,.071),(.084,.071),(length-.081,.071),(length-.066,.072)):
         ring(start+axis*t,axis,r,.003,graphite if t==.084 else steel,CHROME,14,4)
     tip=start+axis*length
-    lathe(tip,axis,[(-.034,.061),(-.021,.063),(.012,.049),(.029,.044),(.029,.035),(.009,.035)],carbon,PAINT,16,False)
-    tube(tip,tip+axis*.009,.036,0x0b0c0e,RUBBER,16)
-    ring(tip+axis*.029,axis,.041,.002,steel,CHROME,18)
+    if ktm:
+        lathe(tip,axis,[(-.034,.061),(-.021,.063),(.012,.049),(.029,.044),(.029,.035),(.009,.035)],carbon,PAINT,16,False)
+        tube(tip,tip+axis*.009,.036,0x0b0c0e,RUBBER,16)
+        ring(tip+axis*.029,axis,.041,.002,steel,CHROME,18)
+    else:
+        # Short slash-cut Austin Racing can with a rolled black rim.
+        n=axis.cross(-X).normalized()
+        out=n.cross(axis)
+        def wall(t,a,r):
+            return start+axis*t+(out*cos(a)+n*sin(a))*r
+        strip([[wall(t+nose*cos(a*.5)**2,a,.071+delta) for a in [tau*i/24 for i in range(25)]]
+               for t,nose,delta in ((length-.064,0,.001),(length-.049,0,.001),(length-.027,.061,-.008),
+                                     (length-.028,.062,-.017),(length-.085,0,-.021))],ink,STEEL,True)
+        tube(tip-.082*axis,tip-.075*axis,.054,0x060609,RUBBER,20)
+        cells=[(i/8,j/6) for j in range(7) for i in range(9)]
+        mesh([wall(.222-u*.124,.33-v*.63,.0725) for u,v in cells],
+             quads(7,9),0xffffff,DETAIL,True,[(1029+372*u,1544+116*v) for u,v in cells])
+        for sign in (-1,1):
+            direction=out*.77+n*.64*sign
+            p=start+direction*.051
+            beam(p-axis*.033-direction*.026,p-axis*.033,.004,.004,iron,STEEL)
+            curve([p+axis*(i*.00071-.034)+X*(.004*cos(i*pi/3))+Y*(.004*sin(i*pi/3))
+                   for i in range(115)],.00125,steel,CHROME,4)
+            for t in (.074,.246):
+                tube(wall(t,sign*.59,.07),wall(t,sign*.59,.074),.003,steel,CHROME,6)
     beam((-.237,.372,-.557),(-.157,.553,-.495),.025,.025,alloy)
     # Side cover hardware, coolant returns, upper frame junctions.
     for s in (-1,1):
@@ -262,78 +335,303 @@ def engine(ktm):
                    (s*.133,-.231,-.165)],.016,tyre,RUBBER,8)
 
 
-def chassis(ktm):
-    shade = ink if ktm else cobalt
-    # Fuel tank with knee scallops, brushed filler and pillion pad.
-    cowl([(-.189,.081,.692,.829),(-.14,.129,.647,.872),(-.024,.175,.653,.951),
-          (.085,.217,.681,.987),(.194,.216,.714,.978),(.268,.163,.761,.921),
-          (.319,.094,.788,.871)],0x23252c if ktm else 0x192138)
-    tube((0,.982,.133),(0,.993,.133),.06,steel,CHROME,20)
-    tube((0,.993,.133),(0,.996,.133),.041,graphite,STEEL,16)
-    box(0,.998,.124,.038,.004,.033,alloy,STEEL,.003)
-    cheek([(.206,.893,.092),(.144,.852,-.14),(.154,.791,-.129),(.189,.727,.021),
-           (.203,.739,.116)],tyre,RUBBER)
+def bolster(sections,profile,color,finish):
+    """Soft cross sections with a round shoulder and a tucked-under seam."""
+    rails=[V(p) for p in sections]
+    def cross(p):
+        z,w,lo,hi=p
+        return [(w*x,lo+(hi-lo)*y,z) for x,y in profile]
+    rows = []
+    for i,(p,q) in enumerate(zip(rails,rails[1:])):
+        r,s=rails[max(0,i-1)],rails[min(len(rails)-1,i+2)]
+        for t in (0,1/3,2/3):
+            rows.append(cross(p+.5*t*(q-r+t*((2*r-5*p+4*q-s)+t*(3*(p-q)+s-r)))))
+    rows.append(cross(rails[-1]))
+    strip(rows,color,finish,True)
+    n=len(profile)-1
+    mesh(rows[0],[tuple(reversed(range(n)))],color,finish)
+    mesh(rows[-1],[tuple(range(n))],color,finish)
+    return rows
+
+
+def saddle(ktm):
+    # The long MT saddle has a step under the passenger pad. The KTM
+    # tail subframe rises much more sharply under its separate seat.
+    cowl([(-.901,.061,.9,.946),(-.754,.119,.828,.928),(-.552,.124,.741,.871),
+          (-.279,.127,.686,.799),(-.102,.105,.718,.794)],0x11131b)
+    cheek([(.069,.94,-.893),(.124,.871,-.64),(.116,.747,-.421),(.111,.805,-.677)],
+          0x302529 if ktm else 0x151721)
+    profile=[(-.67,0),(.67,0),(.945,.093),(.995,.357),(1,.57),(.944,.756),
+             (.806,.91),(.61,.97),(0,1),(-.61,.97),(-.806,.91),(-.944,.756),
+             (-1,.57),(-.995,.357),(-.945,.093),(-.67,0)]
+    driver=[(-.63,.118,.818,.914),(-.536,.142,.785,.914),(-.472,.15,.761,.875),
+            (-.394,.158,.736,.831),(-.305,.146,.724,.812),(-.21,.117,.729,.824),
+            (-.147,.094,.743,.851),(-.127,.075,.771,.852)]
+    passenger=[(-.855,.075,.902,.937),(-.817,.093,.891,.958),(-.729,.121,.873,.968),
+               (-.642,.139,.861,.959),(-.578,.147,.862,.951),(-.536,.142,.879,.924)]
+    for pad in (driver,passenger):
+        rows=bolster(pad,profile,0x1d1c20,HIDE)
+        for k in (6,10):
+            curve([row[k] for row in rows],.0024,0x464448,HIDE,5)
+            curve([V(row[k])+Y*.003 for row in rows],.00095,0xb7af9d,FABRIC,4)
+        if pad is passenger and not ktm:
+            strip([[(x*1.013,y+.004,z) for x,y,z in row[3:14]] for row in rows[8:11]],0x252327,HIDE,True)
+            for i in (8,10):
+                curve([V(p)+.005*Y for p in rows[i][3:14]],.0015,iron,HIDE,5)
+
+
+def tank(ktm):
+    profile=[(-.67,0),(.67,0),(.89,.043),(.982,.28),(1,.56),(.968,.707),(.905,.82),
+             (.738,.925),(.49,.976),(.207,.995),(0,1),(-.207,.995),(-.49,.976),
+             (-.738,.925),(-.905,.82),(-.968,.707),(-1,.56),(-.982,.28),(-.89,.043),(-.67,0)]
+    stations=[(-.18,.076,.719,.834),(-.138,.108,.693,.862),(-.095,.148,.69,.906),
+              (-.015,.183,.694,.96),(.084,.209,.716,.991),(.145,.213,.739,.993),
+              (.207,.201,.754,.978),(.284,.146,.793,.94),(.325,.085,.815,.9)]
+    rows=bolster(stations,profile,0xb4b2ae if ktm else 0xd4d8dc,PAINT)
+    # Recessed, bolted filler with a hinged latch.
+    tube((0,.983,.126),(0,.995,.126),.062,ink,RUBBER,28)
+    lathe((0,.995,.126),Y,[(0,.059),(.003,.056),(.003,.044),(.001,.043)],alloy,STEEL,28)
+    tube((0,.996,.126),(0,.999,.126),.042,graphite,STEEL,24)
+    box(0,1,.119,.034,.005,.033,alloy,STEEL,.003)
+    box(0,1.003,.12,.021,.002,.003,graphite)
+    studs((0,.999,.126),Y,.051,7,.0034)
     if ktm:
-        # The outer shrouds sit proud of the radiator, leaving an air duct
-        # between the orange wings and the carbon trim behind them.
-        cheek([(.144,.831,-.094),(.202,.946,.083),(.234,.927,.23),(.229,.631,.324),
-               (.237,.563,.361),(.174,.665,.026)],carbon)
-        fairing([(.209,.918,.033),(.264,.835,.284),(.258,.53,.448),(.22,.719,.101)],
-                orange,0x861a08,(1334,947,702,134),(.179,.592,.89,.836))
-        fairing([(.249,.845,.159),(.261,.862,.222),(.277,.691,.363),(.249,.737,.255)],ink,carbon)
-        fairing([(.171,.951,-.029),(.218,.986,.142),(.234,.891,.194),(.192,.854,.017)],
-                0x242a34,graphite,(1334,1081,698,122),(.084,.282,.921,.589))
-        fairing([(.204,.929,.067),(.273,.908,.238),(.292,.772,.388),(.221,.833,.139)],
-                0xff5b0d,flame,(812,534,287,100),(.262,.239,.793,.616),PRINT)
-        cheek([(.137,.809,-.108),(.211,.914,.026),(.227,.796,.154),
-               (.201,.728,.006),(.123,.69,-.224)],orange)
-        cheek([(.289,.779,.387),(.277,.903,.242),(.239,.852,.261),(.242,.751,.333)],flame)
+        for s in (-1,1):
+            # Thin tank grip tucked along the bottom of the silver panel.
+            k=3 if s>0 else 15
+            strip([[(x+s*.003,y,z) for x,y,z in row[k:k+3]] for row in rows[2:9]],0x262524,RUBBER,True)
     else:
-        # Silver upper tank, twin carbon ram-air inlets and blue tank blades.
-        cowl([(-.122,.12,.797,.873),(-.063,.161,.865,.946),(.101,.207,.885,.99),
-              (.184,.215,.853,.979),(.262,.168,.835,.951),(.302,.123,.825,.91)],alloy,STEEL)
-        cheek([(.184,.827,-.07),(.212,.899,.018),(.219,.93,.201),(.229,.867,.241),
-               (.194,.687,.207),(.166,.724,-.056)],0x1d2333)
-        fairing([(.21,.932,.005),(.244,.908,.214),(.226,.834,.217),(.178,.872,-.071)],
-                0x141928,0x111931,(1480,791,563,153),(.068,.091,.958,.927))
-        fairing([(.233,.851,.168),(.279,.881,.327),(.247,.646,.414),(.202,.743,.16)],
-                cobalt,0x0b1123)
-        fairing([(.218,.747,.208),(.249,.749,.386),(.22,.535,.396),(.213,.579,.254)],
-                0x343d52,graphite,(1327,797,166,141),(.11,.336,.661,.821))
-        cheek([(.266,.901,.212),(.256,.906,.323),(.235,.801,.387),(.205,.785,.272),
-               (.222,.83,.171)],0x121825)
-    for s in (-1,1):
-        if ktm:
-            for x,y,z in ((.278,.895,.231),(.22,.836,.141),(.254,.623,.372)):
-                tube(((x-.021)*s,y,z),((x+.005)*s,y,z),.006,steel,CHROME,7)
-        else:
-            tube((s*.193,.893,-.005),(s*.23,.893,-.005),.025,ink,STEEL,17)
-            placard((s*.231,.893,-.005),.048,.048,(1500,523,152,152),s*pi/2)
+        def protector(rail,offset):
+            return [(x+offset*(1 if x>0 else -1),y+.002,z) for x,y,z in rail]
+        for s in (-1,1):
+            # Textured knee grips and the black panel around the airbox.
+            k=3 if s>0 else 14
+            strip([protector(r[k:k+4],.0025) for r in rows[2:10]],carbon,CARBON,True)
+            strip([protector(r[k-1:k+5],.003) for r in rows[15:]],0x12141c,PAINT,True)
+            for j in (5,7,9):
+                curve(protector(rows[j][k:k+4],.004),.0014,0x4a4749,RUBBER,5)
+            curve([protector(row[k:k+4],.004)[-1 if s>0 else 0] for row in rows[16:22]],
+                  .007,yamaha,PAINT,6)
+        # Fit the pad and the transfer to the double curvature of the tank.
+        def crown(i,x,offset):
+            row=rows[i]
+            p=next(V(a).lerp(V(b),(abs(x)-a[0])/(b[0]-a[0]))
+                   for a,b in zip(row[10:6:-1],row[9:5:-1]) if b[0]>=abs(x))
+            return V((x,p.y+offset,p.z))
+        for a,b,w in ((2,4,.042),(4,6,.035),(6,8,.029),(8,10,.041)):
+            rails=[]
+            for i,width in ((a,w*.69),(a+1,w),(b,w*.91)):
+                rails.append([crown(i,j*width/4,.0026) for j in range(-4,5)])
+            strip(rails,0x19191b,CARBON,True)
+            for s in (-1,1):
+                curve([rail[4+2*s] for rail in rails],.00115,0x3c3a3b,RUBBER,5)
+        cells=[(i/8,j/3) for j in range(4) for i in range(9)]
+        mesh([crown(10,.091*(.5-u),.0019).lerp(crown(11,.091*(.5-u),.0019),.94-v*.607)
+              for u,v in cells],quads(4,9),0xffffff,DETAIL,True,
+              [(1037+330*u,1671+66*v) for u,v in cells])
+        mesh([crown(8,.051*(.5-u),.0042).lerp(crown(9,.051*(.5-u),.0042),.9-v*.45)
+              for u,v in cells],quads(4,9),0xffffff,DETAIL,True,
+              [(1436+580*u,1542+105*v) for u,v in cells])
+
+
+def chassis(ktm):
+    saddle(ktm)
+    tank(ktm)
+    if ktm:
+        # The lightning-shaped black and silver cut runs from the tank
+        # to a point ahead of the radiator. A narrow air gap divides the fins.
+        cheek([(.123,.826,-.161),(.191,.911,.022),(.218,.865,.218),
+               (.198,.601,.344),(.176,.69,-.027)],0x151619,CARBON)
+        fairing([(.138,.799,-.155),(.218,.93,.12),(.25,.829,.236),(.165,.703,-.104)],
+                orange,0x8c1d08,inlays=[
+                    ([[(.064,.21),(.086,.21)],[(.7,.34),(.92,.077)],[(.95,.38),(.96,.205)]],0x383338),
+                    ([[(.38,.29),(.389,.299)],[(.759,.39),(.96,.188)],[(.961,.41),(.972,.321)]],alloy)])
+        fairing([(.204,.899,.027),(.275,.868,.248),(.248,.533,.458),(.213,.689,.022)],
+                orange,flame,inlays=[
+                  ([[(.05,.34),(.079,.354)],[(.421,.246),(.538,.295)],
+                    [(.743,.237),(.609,.426)],[(.986,.917),(.976,.953)]],0x171518),
+                  ([[(.074,.796),(.093,.834)],[(.456,.687),(.582,.779)],
+                    [(.685,.515),(.773,.805)],[(.804,.35),(.876,.586)],
+                    [(.984,.04),(.972,.164)]],alloy),
+                  ([[(.339,.83),(.366,.836)],[(.704,.661),(.773,.692)],
+                    [(.889,.268),(.91,.258)],[(.964,.066),(.964,.071)]],0x232227)])
+        cheek([(.27,.848,.204),(.296,.884,.249),(.279,.781,.342),
+               (.269,.753,.315),(.248,.781,.255)],flame)
+        fairing([(.271,.882,.184),(.292,.88,.25),(.267,.789,.326),(.267,.819,.225)],
+                0xff670b,orange)
+        for s in (-1,1):
+            for x,y,z in ((.274,.865,.222),(.197,.815,-.017),(.24,.839,.133)):
+                tube(((x-.021)*s,y,z),((x+.005)*s,y,z),.006,steel,STEEL,7)
+                tube(((x+.005)*s,y,z),((x+.006)*s,y,z),.003,ink,MATTE,5)
+    else:
+        # MT-10 SP. Gloss black shoulders above the woven cooler guards,
+        # with two separate cobalt speed blocks on each side.
+        cheek([(.17,.821,-.037),(.202,.923,.057),(.217,.936,.232),
+               (.224,.867,.334),(.211,.708,.239),(.17,.712,-.061)],0x161926)
+        fairing([(.223,.918,.012),(.256,.944,.328),(.261,.818,.403),(.223,.788,.108)],
+                0x0e1420,0x101521,(1436,1542,580,105),(.18,.713,.659,.869),bulge=.016,
+                inlays=[
+                  ([[(.109,.7),(.187,.913)],[(.443,.693),(.45,.917)],
+                    [(.733,.715),(.762,.914)],[(.832,.704),(.84,.72)]],0x1336a4)])
+        fairing([(.206,.687,-.015),(.236,.801,.231),(.244,.613,.353),(.204,.536,.114)],
+                0x2a2d34,0x13141a,(1436,1542,580,105),(.409,.416,.884,.536),finish=CARBON,
+                rivets=[(.137,.319,.011),(.838,.135,.009),(.388,.814,.009)],bulge=.013,
+                inlays=[
+                  ([[(.323,.424),(.405,.587)],[(.893,.406),(.909,.555)],
+                    [(.969,.513),(.903,.889)]],0x104fbe),
+                  ([[(.401,.598),(.418,.639)],[(.863,.568),(.83,.628)]],0xc4d0e6)])
+        # Matte side deflectors with recessed quarter-turn fasteners.
+        fairing([(.211,.799,.232),(.238,.75,.379),(.21,.435,.433),(.216,.506,.313)],
+                0x191c25,ink,rivets=[(.718,.304,.015),(.71,.79,.016)])
+        for s in (-1,1):
+            tube((s*.213,.871,.103),(s*.241,.871,.103),.029,steel,CHROME,24)
+            tube((s*.24,.871,.103),(s*.243,.871,.103),.027,ink,STEEL,24)
+            placard((s*.244,.871,.103),.051,.051,(1500,523,152,152),s*pi/2)
             # Faceted rim and recessed fins of the ram air scoop.
-            with group(None,(s*.221,.866,.34),s*.348,tilt=-.201,roll=.424*s):
-                box(0,0,-.013,.115,.138,.093,0x171a20,PAINT,.022)
-                box(0,0,.032,.091,.105,.018,0x090b0e,RUBBER,.009)
+            with group(None,(s*.208,.851,.35),s*.348,tilt=-.201,roll=.424*s):
+                box(0,0,-.013,.105,.114,.093,0x171a20,PAINT,.022)
+                box(0,0,.032,.076,.084,.013,0x090b0e,RUBBER,.009)
                 for j in range(7):
-                    box(0,.0137*(j-3),.043,.08,.003,.008,0x393e4d,STEEL)
-                for j in (-1,1):
-                    box(j*.047,0,.04,.008,.114,.013,steel,STEEL,.003)
-            placard((s*.191,.22,.111),.144,.034,(898,672,289,63),s*pi/2)
-    cowl([(-.898,.061,.9,.946),(-.728,.123,.819,.934),(-.525,.134,.736,.887),
-          (-.279,.127,.686,.799),(-.102,.105,.718,.795)],shade)
-    cowl([(-.736,.103,.841,.92),(-.538,.132,.789,.901),(-.444,.138,.77,.824),
-          (-.291,.159,.74,.818),(-.193,.13,.749,.826),(-.114,.106,.763,.854)],tyre,RUBBER)
-    cowl([(-.842,.074,.911,.941),(-.701,.132,.893,.968),(-.579,.144,.881,.944),
-          (-.536,.131,.889,.928)],carbon,RUBBER)
-    cheek([(.069,.94,-.893),(.144,.89,-.64),(.11,.747,-.421),(.111,.805,-.677)],
-          0x352e30 if ktm else yamaha)
+                    box(0,.01*(j-3),.04,.073,.002,.006,0x393e4d,STEEL)
+        # Belly pan returns around both sides of the collector.
+        fairing([(.158,.258,-.144),(.19,.278,.219),(.188,.165,.225),(.161,.153,-.066)],
+                0x13151a,ink,(1440,1676,500,70),(.442,.419,.872,.792))
     with group(None,(0,.902,-.883),pi,tilt=-.36):
         box(0,0,0,.149,.039,.036,0xcb1423,GLAZE,.008)
         box(0,0,.022,.122,.009,.006,0xcd0e14,LED)
-        beam((0,-.01,0),(0,-.099,.071),.029,.026,iron)
-        box(0,-.116,.078,.151,.078,.016,ink,STEEL,.006)
-        for i in (-1,1):
-            tube((0,-.055,.027),(.151*i,-.041,.035),.009,ink)
-            ball((.158*i,-.039,.044),(.037,.013,.018),0xd27c1a,GLAZE)
+        for s in (-1,1):
+            # Flush indicators sharing the tail-light lens.
+            box(.067*s,.002,.019,.016,.02,.006,0xd95619,LENS,.003)
+            tube((.065*s,-.013,.018),(.065*s,-.013,.02),.002,steel,STEEL,6)
+    flip_plate(ktm)
+
+
+def flip_plate(ktm):
+    # Short pivot directly below the tail. Fold each number plate in toward
+    # the wheel, leaving open air between the tyre and the pillion pad.
+    with group(None,(0,.844,-.86),pi):
+        for s in (-1,1):
+            x = .045*s
+            beam((x,.049,-.041),(x,0,0),.014,.016,iron,STEEL)
+            tube((x,0,0),(x+s*.012,0,0),.011,ink,STEEL,10)
+            tube((x+s*.011,0,0),(x+s*.015,0,0),.006,steel,CHROME,6)
+        tube((-.044,0,0),(.044,0,0),.006,iron,STEEL,10)
+        with group(None,tilt=1.22 if ktm else 1.16):
+            box(0,-.049,0,.187,.104,.007,0x151619,STEEL,.002)
+            box(0,-.049,.004,.18,.1,.002,steel,STEEL)
+            placard((0,-.049,.0055),.179,.098,(683 if ktm else 338,1546,324,169),kind=DETAIL)
+            for s in (-1,1):
+                for h in (-.009,-.089):
+                    tube((.074*s,h,-.005),(.074*s,h,.008),.0042,steel,STEEL,7)
+                    tube((.074*s,h,.008),(.074*s,h,.0086),.0019,ink,MATTE,6)
+                beam((s*.032,0,-.006),(s*.074,-.066,-.006),.008,.005,ink,STEEL)
+            box(0,.002,.009,.056,.012,.014,ink,STEEL,.003)
+            box(0,-.005,.009,.036,.003,.006,0xffd68c,LAMP)
+
+
+def flyscreen(ktm):
+    # The crease at the nose runs outwards and up towards the grips.
+    # Each row follows the hem, outer shoulder and ridge of one wing.
+    tint, finish = (0x22232b,CARBON) if ktm else (0x122bb8,PAINT)
+    panel = [
+        [(0,.926,.673),(.046,.937,.644),(.113,.961,.575)],
+        [(0,.934,.676),(.049,.945,.646),(.114,.969,.574)],
+        [(0,.966,.636),(.082,.973,.609),(.127,1.006,.537)],
+        [(0,1.029,.534),(.074,1.048,.526),(.115,1.055,.489)],
+        [(0,1.042,.511),(.061,1.054,.497),(.109,1.058,.48)],
+    ] if ktm else [
+        [(0,.828,.728),(.041,.862,.701),(.137,.912,.552)],
+        [(0,.842,.733),(.065,.877,.691),(.156,.918,.532)],
+        [(0,.875,.713),(.096,.907,.656),(.17,.957,.512)],
+        [(0,.999,.609),(.118,1.018,.569),(.175,1.057,.469)],
+        [(0,1.015,.593),(.093,1.053,.534),(.165,1.068,.469)],
+    ]
+    for s in (-1,1):
+        half=[[(s*x,y,z) for x,y,z in row] for row in panel]
+        inner=[[V(p)-Z*.009-Y*.007 for p in row] for row in half]
+        strip(half,tint,finish,True)
+        strip(inner,0x0b0c13,PAINT,True)
+        for k in (0,-1):
+            strip([inner[k],half[k]],ink,RUBBER)
+        strip([[row[2] for row in wing] for wing in [inner,half]],tint,finish)
+        # Rubber mounting grommets, each with a recessed socket.
+        for j in (2,3):
+            p=V(half[j][1])
+            n=V((s*.39,.67,.67)).normalized()
+            tube(p-n*.021,p+n*.003,.011,ink,RUBBER,12)
+            tube(p+n*.003,p+n*.005,.0064,steel,STEEL,10)
+            tube(p+n*.005,p+n*.006,.0037,ink,STEEL,6)
+        curve([V(p)-Z*.014-Y*.016 for p in half[0]],.009,ink,RUBBER)
+        if ktm:
+            strip([[(.111*s,.982,.565),(.109*s,1.003,.538)],
+                   [(.13*s,1.026,.52),(.132*s,1.061,.509)]],orange,PAINT)
+        else:
+            strip([[(.156*s,.918,.532),(.096*s,.907,.656),(.05*s,.87,.689)],
+                   [(.15*s,.882,.551),(.086*s,.887,.651),(.044*s,.843,.702)]],cobalt,PAINT,True)
+
+
+def projector_mask():
+    # Paired compact projector lenses under a blue upper shell. Leave
+    # a gap between the two light pods exposing the black centre housing.
+    cowl([(.442,.096,.748,.964),(.537,.114,.727,.971),(.63,.096,.748,.907),
+          (.689,.023,.752,.863)],0x0d111b,PAINT,False)
+    for s in (-1,1):
+        x=s*.094
+        lathe((x,.788,.544),Z,[(0,.043),(.073,.043),(.122,.04),(.13,.032)],ink,PAINT,15)
+        ring((x,.788,.673),Z,.028,.005,0x10131d,STEEL,18,5)
+        ring((x,.788,.676),Z,.022,.0018,steel,CHROME,18,5)
+        ball((x,.788,.677),(.022,.021,.014),0x1d2b37,GLAZE,17,7)
+        ball((x,.788,.687),(.013,.013,.006),0x101a2d,GLAZE,14,5)
+        for t in (-1,1):
+            box(x+t*.007,.791,.693,.009,.007,.002,0xb7c2ce,GLAZE,.0006)
+        ball((x-.007,.798,.691),(.0045,.002,.0015),0xb9cddb,LAMP,7,4)
+        # Undercut eyebrows and tiny, recessed running lights.
+        brow=[(.164*s,.868,.569),(.145*s,.853,.616),(.121*s,.847,.663),
+              (.079*s,.84,.688),(.041*s,.823,.7),(.025*s,.805,.696)]
+        curve(brow,[.014,.021,.022,.021,.019,.011],0x090d19,PAINT,8)
+        curve([(x,y,z+.016) for x,y,z in brow],[.001,.004,.004,.004,.002,.001],0x7d9bb4,LENS,6)
+        # Form a narrow aperture around each lens. The top rail wraps
+        # back around the fork in the same blue as the bolt-on screen.
+        top=[(.054,.816,.706),(.084,.835,.707),(.13,.847,.697),
+             (.161,.855,.652),(.176,.864,.555)]
+        lip=[(.054,.811,.705),(.079,.807,.711),(.12,.817,.701),
+             (.148,.812,.654),(.161,.824,.555)]
+        lower=[(.054,.811,.696),(.078,.765,.69),(.118,.755,.681),
+               (.137,.773,.642),(.149,.789,.57)]
+        def mirror(rail):
+            return [(x*s,y,z) for x,y,z in rail]
+        strip([mirror(top),mirror(lip)],0x112fb6,PAINT)
+        strip([mirror(lip),mirror([(x,y-.004,z-.038) for x,y,z in lip])],0x101833,PAINT)
+        strip([mirror(lip[2:]),mirror(lower[2:])],0x11288a,PAINT)
+        strip([mirror(top),mirror([(x,y+.01,z-.052) for x,y,z in top])],0x1838c8,PAINT)
+        curve(mirror(lower),.005,graphite,STEEL,7)
+        beam((.115*s,.755,.576),(.064*s,.749,.669),.021,.031,ink)
+        curve([(.055*s,.782,.655),(.064*s,.749,.681),(.125*s,.749,.65),(.149*s,.781,.61)],
+              .007,0x161b29,PAINT,7)
+
+
+def front_trim(ktm):
+    # Short, close-fitting fork trim. It tapers to a point on the nose.
+    def arch(u,t,lift=0):
+        a=-.845+t*(1.73-.174*u*u)
+        r=.339-.022*u*u+lift
+        return (.075*u,.303+r*cos(a),.735+r*sin(a))
+    strip([[arch(k/5,j/16) for k in range(-5,6)] for j in range(17)],0x11141b,PAINT,True)
+    for s in (-1,1):
+        edge=[arch(s,j/16) for j in range(17)]
+        strip([edge,[(x,y-.025,z-.01) for x,y,z in edge]],0x111318,PAINT,True)
+        cheek0=[(s*x,y,z) for x,y,z in ((.075,.615,.69),(.076,.575,.762),(.073,.495,.713),
+                                           (.073,.451,.67),(.071,.489,.6),(.073,.586,.565))]
+        mesh(cheek0,[tuple(range(6))],0x11141c,PAINT)
+        if ktm:
+            strip([[arch(u*s,t,.0018) for u in (left,1)] for left,t in
+                   ((1,.17),(.67,.366),(.53,.554),(.72,.675),(.28,.786),(0,.867),(0,.94),(0,1))],orange,PAINT,True)
+    if not ktm:
+        # Project the two marks onto the curve, with the Pirelli strip on top.
+        cells=[(i/12,j/5) for j in range(6) for i in range(13)]
+        mesh([arch((u-.5)*1.46,.776+.095*v,.0016) for u,v in cells],
+             quads(6,13),0xffffff,DETAIL,True,[(5+316*u,1542+161*v) for u,v in cells])
+
 
 
 def cockpit(ktm):
@@ -359,10 +657,17 @@ def cockpit(ktm):
             tube((0,.718,0),(0,.722,0),.013,orange if ktm else cobalt,PAINT,6)
         curve([(x,.391,.61),(x,.45,.573),(x,.567,.54),(.16*s,.701,.509),(.14*s,.873,.438),
                (.176*s,1.008,.324),(.251*s,1.031,.368)],.006,ink)
-        curve([(.062*s,.967,.437),(.122*s,1.006,.39),(.214*s,1.071,.366),(.354*s,1.08,.332)],.014,iron,CHROME,8)
+        curve([(.049*s,1.026,.394),(.112*s,1.026,.39),(.146*s,1.035,.382),
+               (.191*s,1.063,.369),(.214*s,1.071,.366),(.354*s,1.08,.332)],.014,ink,STEEL,10)
         tube((.24*s,1.071,.36),(.383*s,1.081,.335),.022,tyre,RUBBER,10)
         tube((.223*s,1.067,.364),(.258*s,1.074,.362),.031,ink,STEEL,10)
-        box(s*.246,1.089,.349,.029,.017,.031,red)
+        if s<0:
+            box(s*.246,1.101,.349,.023,.013,.028,red,PAINT,.003)
+            box(s*.246,1.108,.346,.012,.001,.005,milk)
+        else:
+            for j in range(3):
+                box(s*.241,1.092+j*.004,.337+j*.012,.025,.009,.01,graphite,STEEL,.002)
+                box(s*.241,1.097+j*.004,.337+j*.012,.006,.001,.003,milk)
         for i in range(7):
             u=i/7
             ring((s*(.271+u*.113),1.073+.008*u,.354-.019*u),(.143*s,.01,-.025),.022,.0014,0x353639,RUBBER,10,4)
@@ -374,36 +679,41 @@ def cockpit(ktm):
         box(.205*s,1.071,.375,.047,.046,.069,iron,STEEL,.006)
         curve([(.212*s,1.073,.398),(.162*s,1.048,.479),(.129*s,.995,.51),(.104*s,.894,.461)],.004,tyre,RUBBER,6)
         if s<0:
-            tube((-.192,1.092,.408),(-.192,1.151,.408),.028,0xd4a365,GLAZE,12)
+            tube((-.192,1.092,.408),(-.192,1.151,.408),.028,0x58231a,GLAZE,12)
             tube((-.192,1.147,.408),(-.192,1.155,.408),.031,ink,STEEL,12)
             ring((-.192,1.106,.408),Y,.028,.002,iron,RUBBER,12,4)
             tube((-.192,1.098,.394),(-.223,1.094,.364),.007,tyre)
-        if not ktm:
-            # Compact bar-end mirrors on the MT.
-            curve([(.384*s,1.079,.331),(.419*s,1.099,.324),(.421*s,1.157,.316)],.009,ink)
-            with group(None,(s*.416,1.178,.321),s*.29,roll=.378*s):
-                ball(origin,(.062,.043,.018),ink,PAINT,12,6)
-                ball((0,0,-.009),(.055,.037,.013),0x92a6ae,CHROME,12,6)
+        # Weighted, bare bar ends on both bikes.
+        tube((.411*s,1.083,.33),(.414*s,1.083,.33),.009,ink,RUBBER,10)
         tube((.088*s,.878,.537),(.176*s,.872,.561),.011,ink)
         ball((.192*s,.87,.561),(.039,.015,.022),ink,PAINT)
         ball((.192*s,.872,.572),(.038,.013,.017),0x918e85,GLAZE)
         for j in range(4):
             box((.174+j*.011)*s,.875,.588,.007,.006,.003,0xb27621,LAMP)
+        # Two-piece riser bolted into the upper triple clamp.
+        tube((.055*s,.897,.42),(.055*s,1.022,.395),.019,ink,STEEL,12)
+        box(.055*s,1.021,.395,.034,.029,.064,graphite,STEEL,.006)
+        box(.055*s,1.039,.395,.031,.013,.067,ink,STEEL,.004)
+        for z in (.371,.419):
+            tube((.055*s,1.045,z),(.055*s,1.049,z),.007,alloy,CHROME,10)
+            tube((.055*s,1.049,z),(.055*s,1.05,z),.004,iron,STEEL,6)
+    tube((-.075,1.026,.394),(.075,1.026,.394),.015,ink,STEEL,12)
     with group(None,(0,.303,.735),tilt=-.415):
         for h in (.468,.671):
             box(0,h,-.024,.273,.045,.112,graphite,STEEL,.013)
-        tube((0,.407,-.036),(0,.711,-.036),.036,steel,STEEL)
-    # Front fender arches around the tire.
-    strip([[(x,.303+radius*cos(a),.735+radius*sin(a)) for x,radius in
-             ((-.074,.29),(-.079,.32),(-.061,.333),(0,.343),(.061,.333),(.079,.32),(.074,.29))]
-           for a in [-1.04+j*.122 for j in range(16)]],orange if ktm else 0x102042,PAINT,True)
-    with group(None,(0,1.001,.501),tilt=-.934):
+        tube((0,.458,-.036),(0,.711,-.036),.032,ink,STEEL)
+        tube((0,.711,-.036),(0,.717,-.036),.024,steel,CHROME,12)
+        tube((0,.717,-.036),(0,.719,-.036),.019,ink,STEEL,10)
+        box(0,.72,-.036,.022,.003,.006,steel)
+        box(0,.722,-.036,.017,.002,.003,ink)
+    front_trim(ktm)
+    with group(None,(0,1.035,.479),tilt=.837):
         box(0,0,0,.172,.102,.049,ink,STEEL,.012)
         box(0,0,-.026,.155,.081,.013,0x243b45,GLAZE,.004)
         # Recessed TFT, two swivels and an inset speed readout.
         placard((0,0,-.038),.151,.079,(548,1246,494,271),pi,kind=DETAIL)
         for s in (-1,1):
-            tube((s*.062,-.077,.027),(s*.062,.008,.027),.01,iron,STEEL,8)
+            tube((s*.062,-.081,.014),(s*.062,.008,.027),.01,iron,STEEL,8)
     if ktm:
         # Split lens, cooling spine and two independent faceted reflectors.
         cowl([(.482,.117,.702,.971),(.561,.139,.683,.954),(.625,.128,.704,.923)],ink,PAINT,False)
@@ -416,8 +726,8 @@ def cockpit(ktm):
             curve(rim,.0068,ink,RUBBER)
             arc=[(.029*s,.931,.648),(.115*s,.895,.667),(.132*s,.878,.671),
                  (.129*s,.862,.674),(.11*s,.814,.684),(.092*s,.764,.69),(.062*s,.711,.693)]
-            curve(arc,.016,0x35373e,STEEL,7)
-            curve([(x,y,z+.007) for x,y,z in arc],[.007,.012,.014,.013,.011,.009,.002],0xfffaff,LED,8)
+            curve(arc,.017,0x9a3e26,STEEL,7)
+            curve([(x,y,z+.012) for x,y,z in arc],[.006,.008,.009,.009,.007,.006,.002],0xffe6da,LED,8)
             for i in range(4):
                 x=(.039+i*.008)*s
                 y=.748+.044*i
@@ -430,40 +740,14 @@ def cockpit(ktm):
             beam((.094*s,.928,.593),(.06*s,1.014,.499),.036,.046,graphite)
             curve([(.066*s,.715,.692),(.109*s,.783,.669),(.144*s,.872,.654),(.129*s,.886,.613),
                    (.124*s,.889,.567)],.0064,flame,PAINT,6)
-        beam((0,.67,.684),(0,.946,.645),.02,.051,graphite)
+        beam((0,.67,.684),(0,.946,.645),.02,.051,ink)
+        for s in (-1,1):
+            beam((s*.014,.684,.705),(s*.014,.929,.67),.004,.012,alloy,STEEL)
         for j in range(13):
-            box(0,.708+j*.017,.705-j*.0023,.021,.005,.009,steel if j%3==0 else iron,STEEL)
-        cowl([(.464,.091,.921,1.061),(.531,.104,.921,1.021),(.601,.061,.908,.959),
-              (.635,.03,.919,.941)],carbon,PAINT,False)
+            box(0,.708+j*.017,.705-j*.0023,.021,.004,.006,0x242528,STEEL)
     else:
-        # The Yamaha has two dark projector barrels below the running
-        # lights and a small, bright driving lamp low in the centre.
-        cowl([(.453,.092,.725,.996),(.559,.147,.698,.99),(.628,.13,.709,.936),
-              (.668,.044,.744,.871)],0x0b1021)
-        for s in (-1,1):
-            x=s*.091
-            lathe((x,.778,.588),Z,[(0,.047),(.034,.051),(.076,.049),(.081,.045),(.083,.039)],ink,PAINT,18)
-            ring((x,.778,.673),Z,.037,.005,graphite,STEEL,18,5)
-            ball((x,.778,.67),(.036,.036,.015),0x1e3547,GLAZE,17,7)
-            ring((x,.778,.683),Z,.0205,.0021,steel,CHROME,14,4)
-            ball((x,.776,.683),(.019,.019,.008),0x111e31,GLAZE,14,5)
-            ball((x-.008,.788,.691),(.006,.003,.0015),0xa7c2d1,LAMP,7,4)
-            brow=[(.141*s,.928,.612),(.123*s,.917,.64),(.064*s,.886,.67),
-                  (.043*s,.873,.678),(.024*s,.819,.689)]
-            curve(brow,[.017,.026,.025,.023,.014],0x101421,PAINT,7)
-            curve([(x,y,z+.022) for x,y,z in brow],[.004,.011,.012,.01,.004],0xc1ecff,LED,9)
-            curve([(.153*s,.902,.605),(.134*s,.883,.632),(.049*s,.837,.675),(.043*s,.798,.676)],
-                  [.005,.013,.006,.003],cobalt,PAINT)
-            curve([(.145*s,.883,.612),(.124*s,.848,.647),(.068*s,.822,.675)],.006,iron,STEEL)
-        tube((0,.753,.62),(0,.753,.678),.05,ink,STEEL,14)
-        ring((0,.753,.679),Z,.04,.006,steel,STEEL,16,5)
-        ball((0,.754,.684),(.036,.029,.017),0xdbefff,LED,14)
-        cowl([(.46,.104,.931,1.066),(.504,.115,.9,1.062),(.587,.112,.897,.98),
-              (.640,.071,.862,.917),(.651,.023,.839,.877)],0x132f64,PAINT,False)
-        for s in (-1,1):
-            for i in (0,1):
-                tube((s*(.092-.014*i),1.007-.049*i,.514+.049*i),
-                     (s*(.092-.014*i),1.018-.049*i,.526+.049*i),.0062,steel,CHROME,6)
+        projector_mask()
+    flyscreen(ktm)
 
 
 def build_bikes():

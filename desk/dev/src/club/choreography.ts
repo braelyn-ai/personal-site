@@ -446,18 +446,22 @@ export function choreographer(count: number) {
             start.copy(shoulder).applyMatrix4(matrices[1])
             if (player) {
                 if (driving) {
-                    // Car coordinates in the rig's +Z forward frame. Left
-                    // hand over the wheel, right hand on the gear lever.
-                    // Fixed wrist targets in the cabin, independent of the seat rails.
-                    if (s > 0) goal.set(.4729,.86245,-.159575)
+                    // Car coordinates in the rig's +Z forward frame. Rest
+                    // the left elbow on the door pad, holding the wheel low.
+                    // The other hand stays on the shifter.
+                    if (s > 0) goal.set(.569873,.639571,-.212548)
                     else goal.set(-.014,.7115,-.09875)
                     goal.x -= driver.x
                     goal.y -= driver.baseY
                     goal.z -= driver.baseZ
                     goal.multiplyScalar(entrance.units)
-                    reachGoal(at+3,shoulder,elbow,wrist,s>0 ? -0.1245 : -.381,-1,s>0 ? -0.7471 : -.732)
-                    if (s > 0) finishHand(at,side,-.60745,.3685,.15995,1,true)
-                    else finishHand(at,side,-.19576,-.50534,-.2558,1,true)
+                    if (s > 0) {
+                        reachGoal(at+3,shoulder,elbow,wrist,.338879,-.876333,.342346)
+                        finishHand(at,side,-2.4924,-.3104,-.1220,1,true)
+                    } else {
+                        reachGoal(at+3,shoulder,elbow,wrist,-.381,-1,-.732)
+                        finishHand(at,side,-.19576,-.50534,-.2558,1,true)
+                    }
                     continue
                 }
                 // Follow the visitor's shoulders and leave room for the

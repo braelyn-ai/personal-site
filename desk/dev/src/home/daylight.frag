@@ -2,7 +2,7 @@ varying vec3 world, point, face, paint;
 varying vec2 surface;
 uniform sampler2D grain, sunlight, atlas, contact;
 uniform mat4 toSun;
-uniform float time, spin, lightSize, lock, height, fridgeLight;
+uniform float time, spin, lightSize, lock, height, fridgeLight, headlights;
 uniform vec3 sunDirection;
 const vec3 warmth=vec3(1.,.51,.19);
 const vec3 skylight=vec3(.69,.85,1.04);
@@ -88,7 +88,7 @@ vec3 shop(vec3 p,vec3 r){
 float tyreBlocks(vec3 p) {
     vec2 axles=mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75));
     vec2 side=vec2(axles.y-(axles.y<0.?-1.243:1.212),p.y-height-.317);
-    float across=abs(abs(axles.x)-.767);
+    float across=abs(abs(axles.x)-.752);
     float turn=atan(side.x,side.y)*7.63944;
     float sipes=abs(fract(turn+across*(4.+91.*across))-.5);
     float grooves=abs(fract(across*27.7778)-.5);
@@ -136,11 +136,26 @@ void main(){
         return;
     #endif
     #ifdef GLASS
-        vec3 glass=windowLight(p,reflect(-v,n),.09);
-        gl_FragColor=vec4(paint*.48+glass, .061+.3*edge+glass.b*.045);
+        vec3 reflected=reflect(-v,n);
+        vec3 glass=windowLight(p,reflected,.09);
+        vec2 car=mat2(.57352,-.81919,.81919,.57352)*(p.xz-vec2(2.26,-5.75));
+        if(abs(car.x)<.8 && abs(car.y)<2. && p.y-height<1.32){
+            // Tint the laminated windshield. The rear hatch has a fine
+            // heating grid. Stay clear looking out from the driver's seat.
+            float hatch=1.-step(-.9,car.y);
+            float outside=step(.02,dot(n,vec3(0.,1.,0.)));
+            float trace=abs(fract(car.y*21.)-.5);
+            float line=hatch*(1.-smoothstep(.007,.017+fwidth(car.y)*9.,trace));
+            float tint=.108+.19*hatch+.35*edge;
+            glass=glass*.85+paint*.26+shop(p,reflected)*(.44+.26*hatch);
+            gl_FragColor=vec4(mix(glass,vec3(.113,.071,.047),line*.54),
+                              mix(.067,tint+line*.168+glass.b*.09,outside));
+        }else{
+            gl_FragColor=vec4(paint*.48+glass,.061+.3*edge+glass.b*.045);
+        }
         return;
     #endif
-    int kind=int(floor(surface.x*32.));
+    int kind=int(floor(surface.x*64.));
     #ifdef SOLID
         if(kind==23){
             gl_FragColor=vec4(visor(p,n,v),1.);
@@ -176,8 +191,8 @@ void main(){
         ao=1.; kind=0;
         #ifdef DETAIL
         // Below the fridge labels the atlas mostly holds paintwork.
-        if(surface.y>.24) kind=7;
-        if(surface.y>.806 && surface.x>.52) {
+        if(surface.y>.18) kind=7;
+        if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
             gl_FragColor=vec4(col*.76,1.);
             return;
         }
@@ -242,11 +257,26 @@ void main(){
         rough=.18;
         reflectivity=.069;
     }else if(kind==30){
-        gl_FragColor=vec4(col*1.72+.13*windowLight(p,reflect(-v,n),.06),1.);
+        gl_FragColor=vec4(col*(.14+headlights*1.15)+.15*windowLight(p,reflect(-v,n),.065),1.);
         return;
     }else if(kind==31){
         col*=(.86+.25*fine)*(1.-.78*tyreBlocks(p));
         rough=.68;
+    }else if(kind==32){
+        // Woven twill under clear resin. Attenuate the weave at distance.
+        vec2 thread=vec2(uv.x+uv.y,uv.x-uv.y)*155.;
+        float fade=1.-smoothstep(.27,1.4,length(fwidth(thread)));
+        vec2 warp=fract(thread);
+        float over=step(2.,mod(floor(thread.x)+floor(thread.y),4.));
+        float twill=sin(3.141593*mix(warp.x,warp.y,over));
+        col*=.74+fade*((1.5*over-.63)*twill-.17);
+        rough=.23;
+        reflectivity=.078+fade*twill*over*.043;
+    }else if(kind==33){
+        col*=.75+.42*detail+.146*fine;
+        col+=edge*.023;
+        rough=.51;
+        reflectivity=.068;
     }else if(kind==8){
         rough=.62;
         col*=.9+.2*fine;
@@ -336,7 +366,7 @@ void main(){
     vec3 r=reflect(-v,n);
     float fresnel=reflectivity+(1.-reflectivity)*edge*.74;
     vec3 spec=windowLight(p,r,rough)*(1.-rough)*fresnel;
-    if(kind==28 || kind==2 || kind==29){
+    if(kind==28 || kind==2 || kind==29 || kind==32){
         spec+=shop(p,r)*fresnel*(kind==29 ? .33 : .91);
         if(kind==28){
             float flake=pow(max(0.,dot(r,sunDirection)),19.);

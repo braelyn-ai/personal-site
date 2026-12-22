@@ -25,7 +25,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 },
-        spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 },
+        spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },
     }
     const decals = { value: null as T.Texture | null }
     const surfaces = new Map<string,T.ShaderMaterial>()
@@ -113,12 +113,13 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         building.visible = active && state.warehouseReady && camera.position.x < -61
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
-        const { moving, spin, lock, height, fridgeLight } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
+        const { moving, spin, lock, height, fridgeLight, headlights } = interactive.step(T.MathUtils.clamp(time-frame,0,.12))
         frame = time
         uniforms.spin.value = spin
         uniforms.lock.value = lock
         uniforms.height.value = height
         uniforms.fridgeLight.value = fridgeLight
+        uniforms.headlights.value = headlights
         dirty ||= moving
         if (dirty && (!moving || time-shadowTime > .12)) {
             traceSun()
