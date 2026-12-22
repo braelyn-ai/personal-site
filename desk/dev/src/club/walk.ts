@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import type { AppState } from '../types'
 import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, routeToFloor, routeToPodium,
-    routeThroughPassage, stepDistance, type PassageSide } from './path'
+    routeThroughPassage, seatedPitch, stepDistance, type PassageSide } from './path'
 
 export function inspecting(s: AppState) {
     return !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
@@ -446,6 +446,9 @@ export class Walk {
         const stepSway = .105*speed*Math.sin(this.gait.phase-.12)
         this.eye.x -= stepSway * Math.cos(this.yaw)
         this.eye.z -= stepSway * Math.sin(this.yaw)
+        if (this.atDesk && !changingSeat) {
+            this.pitch = Math.max(this.pitch, seatedPitch(this.yaw,view.fov,1.79,1.55))
+        }
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
         // Stop anywhere on the floor to pick up the beat. Keep hands
         // lower in the crowd and reach up near the DJ and on the podium.

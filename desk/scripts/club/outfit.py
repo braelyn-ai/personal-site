@@ -1,5 +1,5 @@
 """First-person kit. Panels, hardware, linings and shoes share the dance rig."""
-from math import cos, exp, sin, pi
+from math import asin, cos, exp, sin, pi
 from hands import wire, loop, silver, patina
 from kicks import platforms
 
@@ -35,56 +35,102 @@ def dress(piece, rings, oval, box, blend, skin):
     rings([(7.44,0,-.017,1.37,.78),(7.94,0,0,1.24,.748),(8.11,0,.012,1.169,.742),
            (8.29,0,.03,1.114,.716),(8.395,0,.029,1.079,.698),
            (8.63,0,.012,1.028,.688),(8.84,0,.018,1.034,.689),
-           (9.13,0,.006,1.101,.714),(9.47,0,0,1.169,.749),(9.94,0,0,1.25,.78),
-           (10.38,0,.015,1.315,.787),(10.73,0,-.003,1.37,.774),
-           (10.96,0,-.018,1.562,.717),(11.13,0,-.03,1.626,.658),
-           (11.316,0,-.044,1.411,.581),(11.376,0,-.043,1.082,.555),
-           (11.48,0,-.044,.746,.517),(11.573,0,-.047,.534,.474),(11.69,0,-.047,.494,.469)],
-          skin,core,40)
+           (9.13,0,.006,1.101,.714),(9.31,0,0,1.138,.731)],skin,core,52)
     oval(0,8.331,.743,.035,.069,.011,0xC18172,core)
     oval(-.006,8.346,.75,.023,.042,.005,0x80483E,core)
 
-    # Wrap top with two diagonal gathers and cords below the rib band.
-    # Tension folds travel diagonally from the side seam. Vary their
-    # depth over the front without letting the skin poke through.
-    folds = [(9.127,1.152,.759,.0),(9.18,1.183,.792,.007),(9.243,1.197,.79,.012),
-             (9.306,1.198,.784,.009),(9.449,1.229,.834,.024),(9.501,1.249,.86,.021),
-             (9.555,1.25,.84,.019),(9.77,1.328,.927,.058),(9.833,1.335,.943,.066),
-             (9.88,1.344,.936,.066),(9.978,1.363,.953,.074),(10.12,1.391,.967,.07),
-             (10.29,1.405,.946,.06),(10.432,1.391,.876,.041),(10.541,1.38,.83,.021)]
-    # Give the front of the wrap a little more room across the bust.
-    # Taper the extra depth to zero at the sides and along the rib band.
-    def ease(x,y):
-        return .132*exp(-((abs(x)-.57)/.569)**2 - ((y-10.106)/.534)**2)
+    # Fit the wrap and the skin above it as a continuous surface. A shallow
+    # bridge of stretched jersey spans the sternum. It relaxes towards the
+    # rib band and blends into the upper chest at the bound edge.
+    def chest(x,y):
+        left = exp(-((x+.644)/.483)**2)
+        right = exp(-((x-.644)/.483)**2)
+        peak = 10.075-.021*x
+        slope = .583 if y>peak else .443
+        volume = .442*(left+right)*exp(-((y-peak)/slope)**2)
+        bridge = .097*exp(-(x/.371)**2-((y-10.01)/.406)**2)
+        return volume+bridge
 
-    def top(a,layer,r=0):
-        y,w,d,z=folds[layer]
-        slack = .009*sin(6*a+y*4)+.007*cos(a*8-y)
-        tilt = sin(a)*(.106-.123*(y-9.16))+.03*cos(2*a+.41)*max(0,10.38-y)
-        x = (w+slack+r)*sin(a)
-        depth = z+(d+r+slack)*cos(a) + ease(x,y+tilt)*max(0,cos(a))
-        return (x,y+tilt,depth)
-    count=56
-    pts=[top(k*pi*2/count,j) for j in range(len(folds)) for k in range(count)]
-    quads=[]
-    for j in range(len(folds)-1):
-        for k in range(count):
-            i,m=j*count+k,j*count+(k+1)%count
-            quads.append((i,m,m+count,i+count))
-    piece(pts,quads,jersey,back)
-    for j,w,c in [(0,.032,binding),(1,.008,thread),(13,.014,binding),(14,.028,jersey)]:
+    # Height, half width, depth of ribs, centre and the pull from the side
+    # seams. More rings along the top avoid a faceted silhouette at the eye.
+    wrap = [(9.127,1.152,.759,.0,0),(9.18,1.183,.792,.007,0),(9.243,1.197,.79,.012,0),
+            (9.306,1.198,.784,.009,0),(9.41,1.22,.813,.016,.005),
+            (9.46,1.241,.825,.015,.013),(9.511,1.234,.794,.015,-.004),
+            (9.58,1.246,.796,.016,0),(9.653,1.276,.811,.02,.008),
+            (9.74,1.303,.818,.018,.012),(9.795,1.317,.81,.015,-.007),
+            (9.86,1.335,.814,.018,.004),(9.94,1.355,.812,.02,0),
+            (10.02,1.365,.809,.02,0),(10.1,1.378,.808,.023,0),
+            (10.18,1.386,.805,.023,.001),(10.26,1.39,.803,.021,.006),
+            (10.34,1.391,.8,.019,0),(10.416,1.388,.8,.014,0),
+            (10.471,1.386,.795,.015,0),(10.514,1.386,.795,.015,0)]
+    collar = [(10.57,1.373,.779,.012),(10.637,1.372,.774,.009),
+              (10.699,1.376,.771,.004),(10.78,1.393,.762,-.002),
+              (10.862,1.463,.745,-.011),(10.946,1.542,.72,-.016),
+              (11.03,1.602,.696,-.023),(11.13,1.615,.658,-.03),
+              (11.226,1.57,.62,-.04),(11.283,1.528,.589,-.042),
+              (11.325,1.458,.572,-.044),(11.35,1.345,.566,-.044),
+              (11.371,1.207,.561,-.044),(11.395,1.078,.555,-.043),
+              (11.43,.912,.533,-.044),(11.48,.746,.517,-.044),
+              (11.573,.534,.474,-.047),(11.69,.494,.469,-.047)]
+    def cut(a):
+        return -.043*sin(a)-.024*cos(a*4)*max(0,cos(a))-.021*sin(a)**2
+
+    def top(a,layer):
+        y,w,d,z,gather = wrap[layer]
+        hem = max(0,1-(y-9.127)/.69)
+        y += cut(a)*max(0,(y-9.88)/.634)+hem*(.111*sin(a)+.03*cos(2*a+.41))
+        slack = gather*(.72+.75*sin(a*4+8*y))+.004*sin(6*a+y*4)
+        x = (w+slack)*sin(a)
+        return (x,y,z+(d+slack)*cos(a)+chest(x,y)*min(1,max(0,cos(a)*2)))
+
+    def neckline(a,layer):
+        if not layer:
+            return top(a,-1)
+        y,w,d,z = collar[layer-1]
+        y += cut(a)*max(0,(10.79-y)/.276)
+        x = w*sin(a)
+        return (x,y,z+d*cos(a)+chest(x,y)*min(1,max(0,cos(a)*2)))
+
+    count = 88
+    def surface(n,fn,color):
+        pts = [fn(k*pi*2/count,j) for j in range(n) for k in range(count)]
+        quads = []
+        for j in range(n-1):
+            for k in range(count):
+                i,m = j*count+k,j*count+(k+1)%count
+                quads.append((i,m,m+count,i+count))
+        piece(pts,quads,color,back)
+
+    surface(len(wrap),top,jersey)
+    surface(len(collar)+1,neckline,skin)
+    # Close the neck in the source model, too.
+    rim = [neckline(k*pi*2/count,len(collar)) for k in range(count)]
+    piece(rim,[tuple(range(count))],skin,back)
+    for j,w,c in [(0,.032,binding),(1,.008,thread),(-2,.012,thread),(-1,.026,binding)]:
         wire(piece,loop(count,lambda a:top(a,j)),w,c,back)
     for s in (-1,1):
         def cord(a):
             y=9.082+s*.347*sin(a)-.093*(1-cos(a))
             return ((1.046+.264*max(0,y-8.74))*sin(a),y,.011+(.721+.08*max(0,y-8.85))*cos(a))
         wire(piece,loop(64,cord),.034,tape,core)
-        wire(piece,[(s*.928,10.43,.735),(s*.811,10.713,.716),(s*.72,10.92,.66),
-                    (s*.534,11.244,.547),(s*.465,11.38,.451),
-                    (s*.362,11.545,.401),(s*.51,11.54,.21),(s*.606,11.503,-.074),
-                    (s*.732,11.338,-.535),(s*.863,10.846,-.626),(s*.981,10.38,-.634)],
-             .029,tape,back)
-        wire(piece,[(s*.51,11.46,.375),(s*.39,11.15,.66),(s*.13,10.71,.878)],.028,tape,back)
+        # Run the two fine halter straps along the actual contour. They
+        # catch the binding as it rises over the bust and wrap the collar.
+        strap,inside = [],[]
+        for j,(y,w,_,_) in enumerate([(10.514,1.386,0,0)]+collar):
+            if y>11.49:
+                break
+            a = asin(s*(.912-.488*(y-10.51))/w)
+            x,h,z = neckline(a,j)
+            strap.append((x,h,z+.018))
+            if y>10.655:
+                t = asin(s*(.131+.452*(y-10.655))/w)
+                x,h,z = neckline(t,j)
+                inside.append((x,h,max(z+.022,.868-.465*(y-10.655))))
+        strap += [(s*.362,11.538,.401),(s*.51,11.536,.206),(s*.63,11.534,-.074),
+                  (s*.693,11.44,-.427),(s*.732,11.338,-.56),
+                  (s*.863,10.846,-.653),(s*.981,10.38,-.6)]
+        wire(piece,strap,.025,tape,back)
+        wire(piece,inside,.022,tape,back)
 
     # Collar and interlocking curb links, with a studded central tab.
     rings([(11.464,0,-.04,.649,.54),(11.532,0,-.04,.595,.534),
@@ -96,12 +142,12 @@ def dress(piece, rings, oval, box, blend, skin):
             radius=.636+(-1)**i*.047*sin(t)
             return (radius*sin(u),11.638+.086*sin(t),-.04+radius*.93*cos(u))
         wire(piece,loop(12,at),.024,silver,back,5)
-    rings([(10.52,0,.948,.164,.055),(10.84,0,.853,.204,.063),
-           (11.21,0,.677,.235,.066),(11.53,0,.485,.279,.068)],binding,back,12)
-    for y,z in [(10.69,.977),(10.90,.911),(11.11,.8),(11.32,.697)]:
+    rings([(10.552,0,.941,.143,.05),(10.84,0,.827,.171,.058),
+           (11.21,0,.653,.197,.058),(11.53,0,.484,.231,.062)],binding,back,20)
+    for y,z in [(10.703,.94),(10.91,.854),(11.12,.756),(11.33,.653)]:
         for s in (-1,1):
-            oval(.102*s,y,z,.035,.038,.031,silver,back)
-    wire(piece,loop(20,lambda a:(.113*cos(a),10.544+.118*sin(a),1.013-.053*sin(a))),.022,silver,back)
+            oval(.078*s,y,z,.029,.03,.027,silver,back,12)
+    wire(piece,loop(32,lambda a:(.105*cos(a),10.53+.111*sin(a),.998-.043*sin(a))),.019,silver,back,8)
 
     # Low-slung belt and adjustable straps down to the cut-out thigh panels.
     rings([(6.534,0,-.012,1.38,.77),(6.843,0,-.03,1.54,.9),

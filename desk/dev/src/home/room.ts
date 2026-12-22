@@ -95,7 +95,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
                 if (!(child instanceof T.Mesh)) return
                 const kind = child.name.startsWith('Outside') && child.material.name === 'Solid' ? 'Outside' : child.material.name
                 child.material = finish(kind)
-                if (kind === 'Solid' || child.name === 'ShoeiBlue_Detail') child.layers.enable(3)
+                if (kind === 'Solid' || child.name === 'ShoeiBlue_Detail' || child.name === 'EllieInk_Detail') child.layers.enable(3)
             })
             interactive.mount(scene)
             building.add(scene)

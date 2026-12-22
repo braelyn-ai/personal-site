@@ -3,10 +3,29 @@ import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from '
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, passageTarget, routeThroughPassage, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
-import { bikeView, mechanisms } from '../dev/src/home/mechanisms'
+import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { crossfade } from '../dev/src/home/record'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
+
+test('looking down in the RX-7 clears the collar through a shoulder check and a resize', () => {
+    const view = cabinView(.91)
+    const start = view.eye.clone()
+    let pan = .21
+    for (const aspect of [16/9,390/844,1]) {
+        const fov = view.lens(aspect)
+        const angles = [-1.51,-1,-.4,0,.4,1,1.51]
+        for (const yaw of angles) {
+            view.turn(yaw-pan,3)
+            pan = yaw
+            const pitch = Math.asin(view.center.y-view.eye.y)
+            const bottom = pitch - fov*Math.PI/360
+            expect(-1.34/Math.tan(bottom)).toBeGreaterThan(.5-.88*Math.cos(yaw))
+            expect(pitch).toBeLessThan(yaw ? -.29 : -.89)
+            expect(view.eye.distanceTo(start)).toBe(0)
+        }
+    }
+})
 
 test('the west doorway opens to the right of a visitor facing the DJ', () => {
     const p = new Vector2(0,90)

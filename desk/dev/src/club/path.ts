@@ -132,6 +132,13 @@ export function entryProgress(elapsed: number) {
 // Include approaches from the sides but leave the path along the rail open.
 export const chair = { x: .5, z: 6, arc: MathUtils.degToRad(80) }
 
+// Keep the bottom edge of the lens in front of the neck as the head
+// turns. Distances are measured from the eyes to the posed collar in
+// scene units, with a little room for breathing.
+export function seatedPitch(yaw: number, fov: number, drop: number, behind: number) {
+    return Math.atan2(-drop, .55-behind*Math.cos(yaw)) + MathUtils.degToRad(fov/2)
+}
+
 export function stepDistance(lateral: number, slope: number) {
     return 5.84 * (1-.39*Math.abs(lateral)) * (1-.68*Math.abs(slope))
 }

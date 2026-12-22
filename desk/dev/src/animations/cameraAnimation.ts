@@ -85,7 +85,7 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         blend = 1
         eye = state.vehicle.eye
         target = state.vehicle.center
-        fov = camera.aspect < 1 ? 102 : 85
+        fov = state.vehicle.lens(camera.aspect)
     } else {
         const focus = state.isFocusingOnBooth ? (camera.aspect<.93 ? endOfBooth : booth) :
             state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :

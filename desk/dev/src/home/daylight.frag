@@ -194,7 +194,11 @@ void main(){
         if(surface.y>.18 && surface.y<.854) kind=7;
         if(surface.y>.858){
             // The ink is printed into the skin. The terminal is backlit.
-            if(surface.x>.135 && surface.x<.612) kind=34;
+            if(surface.x>.135 && surface.x<.612) {
+                kind=34;
+                col=mark.rgb;
+                ao=paint.r;
+            }
             if(surface.x>.729 && surface.x<.888) {
                 gl_FragColor=vec4(col*1.12,1.);
                 return;

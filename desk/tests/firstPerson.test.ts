@@ -98,7 +98,14 @@ test('looking around while seated changes only the view direction, including on 
                     walk.pitch = pitch
                     expect(walk.update(.02, aspect)).toBeCloseTo(view.fov, 7)
                     expect(walk.eye.distanceTo(eye)).toBeLessThan(1e-7)
-                    expect(walk.target.clone().sub(eye).normalize().y).toBeCloseTo(Math.sin(pitch), 7)
+                    expect(walk.target.clone().sub(eye).normalize().y).toBeCloseTo(Math.sin(walk.pitch), 7)
+                    expect(walk.yaw).toBe(yaw)
+                    // The lap remains in view. Even the bottom ray can't
+                    // cross the top of the neck while looking sideways.
+                    const bottom = walk.pitch - view.fov*Math.PI/360
+                    if (bottom < 0) expect(-1.79/Math.tan(bottom)).toBeGreaterThan(.5-1.55*Math.cos(yaw))
+                    if (pitch >= 0 || !yaw && pitch >= -.72) expect(walk.pitch).toBe(pitch)
+                    if (!yaw && pitch < -1.5) expect(walk.pitch).toBeLessThan(-.88)
                 }
             }
         }

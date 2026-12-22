@@ -222,7 +222,7 @@ def finish_scene(bake, destination):
         return V((0,0,.91)) if name in ('FC','LiftArms','LeftEye','RightEye') else origin
     points, faces = [], []
     for (name, material), (verts, polys, props) in batch.items():
-        if material != 'Solid' or name.startswith(('Outside', 'PalmCanopy', 'FridgeDoor')):
+        if (material != 'Solid' and name != 'EllieInk') or name.startswith(('Outside', 'PalmCanopy', 'FridgeDoor')):
             continue
         base = len(points)
         faces.extend(tuple(base+v for v in face) for face in polys)
@@ -263,7 +263,7 @@ def finish_scene(bake, destination):
             face.use_smooth = smooth
             n = face.normal
             col = tuple(((rgb >> shift & 255) / 255)**2.2 for shift in (16,8,0))
-            trace = tree is not None and surface == 'Solid' and kind not in (BULB, LED, LAMP, HALOGEN, RECORD) and not label.startswith(('Outside','FridgeDoor')) and label != 'Slab'
+            trace = tree is not None and (surface == 'Solid' or label == 'EllieInk') and kind not in (BULB, LED, LAMP, HALOGEN, RECORD) and not label.startswith(('Outside','FridgeDoor')) and label != 'Slab'
             for index, j in enumerate(face.loop_indices):
                 vi = geom.loops[j].vertex_index
                 shade = 1.
@@ -282,7 +282,9 @@ def finish_scene(bake, destination):
                                 blocked += cosine/(1+dist*4.)
                         ao[key] = max(.13, 1. - blocked / max(.001, weight))
                     shade = ao[key]
-                colors.data[j].color = (*col, 1.)
+                # The two sleeves use both texture coordinates for ink.
+                # Carry their contact shade in the free vertex colour.
+                colors.data[j].color = (shade,shade,shade,1.) if label=='EllieInk' else (*col,1.)
                 if coords:
                     u, v = coords[index]
                     uv.data[j].uv = (u/2048, 1.-v/2048)

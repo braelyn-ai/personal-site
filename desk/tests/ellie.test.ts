@@ -11,7 +11,7 @@ function visitor(x: number, z = -3.14, y = 1.625) {
 
 function scene() {
     const room = new Group()
-    for (const name of ['Ellie','EllieHead','EllieLids','TypeLeft','TypeRight']) {
+    for (const name of ['Ellie','EllieHead','EllieLids','EllieEyes','TypeLeft','TypeRight']) {
         const part = new Mesh(new BoxGeometry(.1,.1,.1))
         part.name = name+'_Solid'
         part.position.set(-5.021,name==='Ellie' ? .92 : 1.28,-3.14)
@@ -20,7 +20,7 @@ function scene() {
     return room
 }
 
-test('Ellie follows a visitor on either side, leaving the longest locks at rest', () => {
+test('Ellie glances to either side, leaving the longest locks at rest', () => {
     const room = scene(), hair = new Matrix4()
     const update = seatEllie(room,hair)
     const head = room.getObjectByName('Gaze')!
@@ -30,33 +30,51 @@ test('Ellie follows a visitor on either side, leaving the longest locks at rest'
     const rest = tip.clone().applyMatrix4(head.matrix)
     for (const side of [-1,1]) {
         const eye = visitor(-5.72,-3.14+side*.8)
-        for(let i=0;i<120;i++) update(eye,1/60,false)
-        expect(head.rotation.y+Math.PI/2).toBeCloseTo(side*Math.atan2(.8,.699),4)
+        for(let i=0;i<50;i++) update(eye,1/60,false)
+        expect(head.rotation.y+Math.PI/2).toBeCloseTo(side*Math.atan2(.8,.699),2)
         expect(head.rotation.x).toBeLessThan(-.2)
         expect(head.position).toEqual(pivot)
-        expect(finger.rotation.x).toBeCloseTo(0,5)
+        expect(finger.rotation.x).toBeCloseTo(0,4)
         const relaxed = tip.clone().applyMatrix4(head.matrix).applyMatrix4(hair)
         expect(relaxed.distanceTo(rest)).toBeLessThan(1e-6)
+        for (let i=0;i<90;i++) update(visitor(-8),1/60,false)
     }
 })
 
-test('the gaze has a return threshold and ignores the gallery and the back of the sofa', () => {
-    const room = scene()
-    const update = seatEllie(room,new Matrix4())
-    const head = room.getObjectByName('Gaze')!
-    const look = (eye: Vector3) => {
-        update(eye,.01,true)
-        return head.rotation.x
+test('one greeting per approach, then back to typing even if the visitor stays', () => {
+    for (const quiet of [false,true]) {
+        const room = scene(), update = seatEllie(room,new Matrix4())
+        const head = room.getObjectByName('Gaze')!
+        const fingers = room.getObjectByName('TypeLeft_Solid')!.parent!
+        function visit(eye: Vector3,seconds: number) {
+            let movement = 0
+            for(let i=0;i<seconds*50;i++) {
+                update(eye,.02,quiet)
+                movement = Math.max(movement,Math.abs(fingers.rotation.x))
+            }
+            return movement
+        }
+        const upper = visitor(-6.31,-4.13,5.145)
+        visit(upper,.8)
+        expect(bySofa(upper)).toBeFalse()
+        expect(head.rotation.x).toBeGreaterThan(.6)
+        visit(visitor(-4),.9) // behind the couch
+        expect(head.rotation.x).toBeGreaterThan(.6)
+        visit(visitor(-6.3,-2.36),.6)
+        expect(head.rotation.y+Math.PI/2).toBeGreaterThan(.39)
+        expect(head.rotation.x).toBeLessThan(-.14)
+        visit(visitor(-6.3,-2.36),1.5)
+        expect(head.rotation.x).toBeGreaterThan(.6)
+        visit(visitor(-7.3),1)
+        const movement = visit(visitor(-6.31,-4.13),1)
+        expect(head.rotation.x).toBeGreaterThan(.6)
+        expect(movement>.02).toBe(!quiet)
+        visit(visitor(-8.1),.8)
+        visit(visitor(-6.31,-4.13),.7)
+        expect(head.rotation.y+Math.PI/2).toBeLessThan(-.45)
+        visit(visitor(-3.6),1)
+        expect(head.rotation.x).toBeGreaterThan(.6)
     }
-    expect(look(visitor(-8))).toBeCloseTo(.54)
-    expect(look(visitor(-7.35))).toBeLessThan(0)
-    expect(look(visitor(-8))).toBeLessThan(0)
-    expect(look(visitor(-8.27))).toBeCloseTo(.54)
-    expect(look(visitor(-5.76))).toBeLessThan(0)
-    expect(look(visitor(-3.6))).toBeCloseTo(.54)
-    const upper = visitor(-7.32,-3.14,5.145)
-    expect(look(upper)).toBeCloseTo(.54)
-    expect(bySofa(upper)).toBe(false)
 })
 
 test('the laptop and Ellie lead to the same site, and upholstery stops the ray', () => {

@@ -394,13 +394,19 @@ def contact_shade(mesh):
         a = i*2.39996323
         samples.append(Vector((r*math.cos(a),r*math.sin(a),z)))
     shade = mesh.attributes.new('_shade','FLOAT','POINT')
+    bare = [(c[0] if isinstance(c,tuple) else c)==skin for c,_ in paints]
     for v in mesh.vertices:
         p = v.co+.003*v.normal
         rot = v.normal.to_track_quat('Z','Y')
         cover = 0.
+        shoulder = p.z>10.23 and abs(p.x)>.88
         for sample in samples:
-            length = tree.ray_cast(p,rot @ sample,.324)[3]
+            _,_,hit,length = tree.ray_cast(p,rot @ sample,.324)
             if length is not None:
+                # The deltoid rolls over the upper chest. Don't bake a
+                # dark seam into the skin where the two meet at rest.
+                if shoulder and bare[hit]:
+                    continue
                 cover += 1-(length/.324)**.58
         shade.data[v.index].value = round(255*(1-min(.77,cover/30)))/255
 

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { AppState } from '../types'
+import { seatedPitch } from '../club/path'
 import { across, bay, depth, driver, entrance, fridgeHinge, motorcycles } from './plan'
 import { bySofa, seatEllie, website } from './ellie'
 
@@ -34,12 +35,21 @@ export function cabinView(lift: number) {
         x+units*(bay.z-driver.x*sn+driver.eyeZ*cs), 0,
         z-units*(bay.x+driver.x*cs+driver.eyeZ*sn))
     const center = new T.Vector3()
-    let pan = .21, pitch = -.341
+    let pan = .21, pitch = -.341, fov = 85
     const view = {
         kind: 'cabin' as const, eye, center,
+        lens(aspect: number) {
+            const next = aspect < 1 ? 102 : 85
+            if (next !== fov) {
+                fov = next
+                view.turn(0)
+            }
+            return fov
+        },
         turn(dx: number, dy = 0) {
             pan = T.MathUtils.clamp(pan+dx,-1.51,1.51)
-            pitch = T.MathUtils.clamp(pitch-dy,-1.082,.297)
+            const lower = Math.max(-1.082,seatedPitch(pan,fov,1.34,.88))
+            pitch = T.MathUtils.clamp(pitch-dy,lower,.297)
             const yaw = bay.yaw-pan
             center.set(Math.cos(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.sin(yaw)*Math.cos(pitch)).add(eye)
         },

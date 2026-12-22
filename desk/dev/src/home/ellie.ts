@@ -20,15 +20,17 @@ export function bySofa(position: T.Vector3) {
 // The glTF has a single coordinate system. Attach the head, lids and
 // fingertips at their anatomical pivots before offsetting the pose.
 export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
-    const head = new T.Group(), lids = new T.Group()
+    const head = new T.Group(), lids = new T.Group(), eyes = new T.Group()
     head.name = 'Gaze'
     head.position.copy(neck)
     head.rotation.set(0,facing,0,'YXZ')
     lids.position.set(0,.088,.072)
     scene.add(head)
     head.add(lids)
+    lids.add(eyes)
     head.attach(scene.getObjectByName('EllieHead_Solid')!)
     lids.attach(scene.getObjectByName('EllieLids_Solid')!)
+    eyes.attach(scene.getObjectByName('EllieEyes_Solid')!)
     const rest = head.matrix.clone()
     const wrists = typing.map(s => {
         const joint = new T.Group()
@@ -38,7 +40,9 @@ export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
         joint.attach(scene.getObjectByName(s<0?'TypeRight_Solid':'TypeLeft_Solid')!)
         return joint
     })
-    let time = 0, near = false, focus = 0, yaw = 0, pitch = .54
+    const screen = .662
+    let time = 0, away = 0, ready = true, glance = Infinity
+    let focus = 0, yaw = 0, pitch = screen
     let blinkIn = 2.53
     function update(eye: T.Vector3,dt: number,quiet: boolean) {
         time += dt
@@ -46,20 +50,33 @@ export function seatEllie(scene: T.Group, relaxHair: T.Matrix4) {
         const z = neck.x-across(eye.z)
         const y = (eye.y-entrance.floor)/entrance.units-neck.y-.092
         const distance = Math.hypot(x,z)
-        // Let her finish the glance at the edges of the conversation area.
-        // If a visitor crosses behind the sofa, return to the MacBook.
-        const watching = Math.abs(y)<1.02 && distance < (near?3.16:2.78) && z > (near?-.32:-.08)
-        if (watching && !near) blinkIn = Math.min(blinkIn,.158)
-        near = watching
-        focus = quiet ? Number(near) : damp(focus,Number(near),near ? 6.7 : 3.8,dt)
-        const turn = clamp(Math.atan2(x,Math.max(.05,z)),-1.13,1.13)
-        const raise = clamp(-Math.atan2(y,distance),-.51,.33)
-        const read = quiet ? 0 : (1-focus)*(.031*Math.sin(time*1.14)+.019*Math.sin(time*2.85))
+        // A single acknowledgement per approach. Stepping from side to
+        // side to look at the laptop doesn't start another glance.
+        away = distance > 2.75 || Math.abs(y) > 1.1 ? away+dt : 0
+        if (away > .55) ready = true
+        if (ready && distance < 1.98 && z > .18 && Math.abs(y) < .96) {
+            ready = false
+            glance = 0
+            blinkIn = .205
+        }
+        if (z < 0 || distance > 2.46 || Math.abs(y) > 1.04) glance = Infinity
+        const looking = glance >= .13 && glance < 1.06
+        if (glance < 1.06 && glance+dt >= 1.06) blinkIn = .168
+        glance += dt
+        focus = quiet ? Number(looking) : damp(focus,Number(looking),looking ? 11 : 7.6,dt)
+        const turn = clamp(Math.atan2(x,Math.max(.05,z)),-.98,.98)
+        const raise = clamp(-Math.atan2(y,distance),-.413,.27)
+        const read = quiet ? 0 : (1-focus)*(.022*Math.sin(time*1.14)+.011*Math.sin(time*2.85))
         const look = turn*focus+read
-        const tilt = T.MathUtils.lerp(.54,raise,focus)+.54*read
+        const tilt = T.MathUtils.lerp(screen,raise,focus)+.54*read
         yaw = quiet ? look : damp(yaw,look,10.4,dt)
-        pitch = quiet ? tilt : damp(pitch,tilt,9.3,dt)
-        head.rotation.set(pitch,facing+yaw,.041*focus-.052*yaw,'YXZ')
+        pitch = quiet ? tilt : damp(pitch,tilt,10.5,dt)
+        head.rotation.set(pitch,facing+yaw,.026*focus-.04*yaw,'YXZ')
+        // Her eyes lead the turn, then drop back to the terminal.
+        eyes.position.x = clamp((look-yaw)*.004+read*.018,-.00165,.00165)
+        eyes.position.y = clamp((pitch-tilt)*.003-.001*(1-focus),-.0013,.0009)
+        // The socket slopes forward below the upper lid.
+        eyes.position.z = .00135-.62*eyes.position.y+.47*Math.abs(eyes.position.x)
         head.updateMatrix()
         relaxHair.copy(head.matrix).invert().premultiply(rest)
 

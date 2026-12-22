@@ -72,28 +72,74 @@ def denim_leg(s):
                (.088*s,.604,.319,.092,.096),(.098*s,.597,.451,.084,.085),
                (x,.583,.542,.072,.077),(x,.559,.581,.075,.069),
                (x,.499,.601,.068,.071),(x,.452,.604,.077,.072),
-               (x,.394,.596,.08,.081),(x+.021*s,.321,z,.077,.081),
-               (foot,.245,z,.082,.078),(foot,.204,z+.011,.086,.084),
-               (foot,.17,z-.005,.093,.083),(foot,.134,z,.085,.081)],
-               denim,FABRIC,n=16)
-    for k in ((0,1) if s>0 else (7,8)):
-        curve([r[k] for r in leg[2:]],.00155,stitch,FABRIC,4)
-    for j in (14,22,25):
-        curve(leg[j][:9],.003,0x353c49,FABRIC,4)
+               (x,.394,.596,.078,.079),(x+.028*s,.329,z,.075,.078),
+               (foot,.296,z+.006,.083,.086),(foot,.271,z-.008,.079,.078),
+               (foot,.26,z+.002,.068,.07),(foot,.233,z,.061,.061)],
+              denim,FABRIC,n=20)
+    for k in ((0,1) if s>0 else (9,10)):
+        curve([r[k] for r in leg[2:]],.0014,stitch,FABRIC,4)
+    for j in (14,20,22):
+        curve(leg[j][:11],.0025,0x353c49,FABRIC,4)
     with group(None,(foot,.02,z),.14*s):
-        # Lugged black sneakers with contrast eyelets.
-        for j in range(7):
-            box(0,.021,-.077+.041*j,.136,.04,.031,onyx,RUBBER,.007)
-        form([(.033,.064,.148,.061),(.058,.075,.154,.059),(.074,.073,.15,.058),
-              (.099,.068,.136,.05),(.131,.065,.09,.019),(.169,.067,.085,.008)],
-             hide,HIDE,16,factor=.68)
-        for t in (1,-1):
-            curve([(.062*t,.068,-.059),(.074*t,.068,.039),(.069*t,.068,.164),
-                   (.035*t,.068,.204),(0,.068,.209)],.004,steel,RUBBER,5)
-            for i in range(4):
-                p=(.036*t,.108+i*.008,.163-i*.02)
-                ring(p,(0,.85,.53),.006,.002,steel,CHROME,7,4)
-                curve([p,(0,.126+i*.007,.164-i*.019),(-.036*t,.114+i*.008,.146-i*.02)],.003,onyx,FABRIC,4)
+        combat_boot(s)
+
+
+def combat_boot(s):
+    # A heavier heel with separate tread blocks under the ball of the foot.
+    # Run the leather backstay to a pull loop above the folded denim.
+    welt, quarters, lace = 0x312c2e, 0x28252a, 0x100f12
+    for j in range(8):
+        z=-.07+j*.037
+        h=.02 if j in (3,4) else 0
+        width=[.111,.128,.126,.112,.129,.143,.135,.099][j]
+        for t in (-1,1):
+            with group(None,(t*width*.24,h,z),t*(.22 if j>3 else -.18)):
+                box(0,.016,0,width*.48,.032,.027,onyx,RUBBER,.004)
+    form([(.019,.065,.067,-.019),(.035,.068,.069,-.019),(.043,.069,.069,-.019)],
+         onyx,RUBBER,20,factor=.62)
+    form([(.02,.068,.073,.129),(.034,.074,.081,.127),(.044,.075,.085,.121)],
+         onyx,RUBBER,24,factor=.78)
+    rim=form([(.03,.067,.136,.05),(.043,.074,.151,.059),(.055,.075,.152,.059),
+              (.06,.074,.151,.059),(.064,.07,.149,.059)],welt,RUBBER,28,factor=.69)
+    for j in (2,4,6):
+        curve(rim[j],.0018,onyx,RUBBER,4)
+    form([(.061,.069,.145,.058),(.076,.07,.148,.059),(.094,.069,.145,.057),
+          (.109,.065,.133,.05),(.119,.061,.109,.032),(.139,.061,.092,.015),
+          (.162,.061,.08,.001),(.185,.063,.078,.003),(.216,.068,.079,.001),
+          (.238,.07,.079,.001),(.246,.066,.074,.001)],hide,HIDE,24,factor=.72)
+    # Padded cuff, tongue and double seam across the toe.
+    form([(.223,.07,.081,.001),(.237,.074,.084,.001),(.249,.072,.082,.001),
+          (.253,.066,.075,.001)],quarters,HIDE,22,factor=.79)
+    tongue=[(.117,.136),(.128,.116),(.148,.095),(.168,.085),
+            (.193,.082),(.219,.084),(.24,.087),(.252,.084)]
+    strip([[(.04*k,y+.001*(1-k*k),z-.008*k*k) for k in (-1,-.5,0,.5,1)] for y,z in tongue],
+          quarters,HIDE,True)
+    curve([(0,.174,-.077),(0,.224,-.084),(0,.267,-.094),
+           (0,.279,-.084),(0,.256,-.073),(0,.239,-.067)],.006,onyx,FABRIC,6)
+    for gap in (0,.005):
+        curve([(.0685*sin(t),.066+.052*cos(t),.136+gap+.03*cos(t)) for t in
+               ((k-9)*pi/18 for k in range(19))],.0013,welt,HIDE,5)
+    holes=[(.121,.13),(.136,.109),(.15,.093),(.167,.081),
+           (.186,.079),(.206,.079),(.227,.082),(.243,.083)]
+    for t in (-1,1):
+        rail=[(t*.031,y,z) for y,z in holes]
+        smooth=spline(rail,2)
+        strip([[p,(t*.049,p[1]-.009,p[2]-.01),(t*.061,p[1]-.013,p[2]-.033)]
+              for p in smooth],quarters,HIDE,True)
+        curve(smooth,.0025,welt,HIDE,5)
+        for i,p in enumerate(rail):
+            ring(p,(t*.29,max(.08,1.3-.42*i),1),.0053,.00145,alloy,STEEL,9,4)
+            if i:
+                y=(rail[i-1][1]+p[1])*.5
+                z=(rail[i-1][2]+p[2])*.5+.011+.002*t
+                curve([(t*.031,p[1],p[2]+.002),(0,y+.004,z),
+                       (-t*.031,rail[i-1][1],rail[i-1][2]+.003)],.0026,lace,FABRIC,5)
+        curve([(t*.063,.07,-.057),(t*.061,.122,-.04),(t*.06,.155,.018),
+               (t*.067,.222,.036)],.00165,welt,HIDE,4)
+    # Zip on the medial side, with a folded steel pull.
+    curve([(-s*.065,.078,-.01),(-s*.063,.14,-.014),(-s*.065,.196,-.013),
+           (-s*.071,.234,-.009)],.0035,steel,STEEL,5)
+    box(-s*.072,.221,-.01,.003,.022,.009,steel,STEEL,.001)
 
 
 def jeans():
@@ -115,14 +161,14 @@ def jeans():
 def torso():
     form([(.674,.158,.104,.135),(.724,.145,.105,.139),(.781,.123,.093,.15),
           (.829,.13,.097,.155),(.949,.145,.11,.165),(1.028,.138,.093,.157),
-          (1.091,.161,.08,.173),(1.118,.128,.071,.172),(1.138,.061,.053,.17),
+          (1.091,.148,.08,.173),(1.118,.115,.071,.172),(1.138,.061,.053,.17),
           (1.182,.048,.045,.193),(1.249,.055,.05,.22)],skin,SKIN,32)
     # Rib-knit crop, fitted at the waist, with the collar above the two chains.
     profile=[(.744,.145,.114,.141),(.759,.144,.115,.141),(.769,.139,.11,.143),
              (.782,.136,.107,.145),(.828,.135,.108,.154),(.869,.144,.112,.156),
              (.913,.16,.13,.168),(.972,.169,.146,.175),(1.009,.168,.132,.178),
-             (1.056,.164,.11,.173),(1.089,.181,.091,.171),(1.115,.155,.078,.172),
-             (1.128,.104,.068,.174),(1.136,.069,.061,.177)]
+             (1.056,.158,.11,.173),(1.089,.157,.091,.171),(1.115,.136,.078,.172),
+             (1.128,.096,.068,.174),(1.136,.069,.061,.177)]
     rows=[]
     for y,w,d,z in spline(profile,3):
         row=[]
@@ -142,36 +188,72 @@ def torso():
     mesh(pts,quads(13,15),0xffffff,DETAIL,True,
          [(1830+200*i/14,1766+200*(1-j/12)) for j in range(13) for i in range(15)])
     for s in (-1,1):
-        segment=[(.095*s,1.135,.172),(.106*s,1.111,.222),(.097*s,1.08,.258),
-                 (.086*s,1.053,.286),(.079*s,1.023,.318),(.049*s,.995,.345),(0,.973,.344)]
-        curve(spline(segment,3),.0025,silver,CHROME,5)
-        for i in range(1,len(segment)-1):
-            ring(segment[i],V(segment[i+1])-V(segment[i-1]),.003,.0014,silver,CHROME,7,4)
-        curve(spline([(.059*s,1.154,.18),(.067*s,1.134,.221),(.046*s,1.119,.25),
-                      (0,1.108,.258)],4),.004,silver,CHROME,6)
-    ring((0,.969,.344),Z,.008,.0018,silver,CHROME,11,4)
-    lathe((0,.966,.344),-Y,[(0,.005),(.023,.006),(.027,.011),(.039,.011)],silver,CHROME,10)
+        segment=[(.071*s,1.141,.163),(.088*s,1.126,.21),(.086*s,1.106,.247),
+                 (.071*s,1.086,.266),(.054*s,1.068,.285),(.028*s,1.05,.297),(0,1.043,.3)]
+        chain=spline(segment,6)
+        curve(chain,.00125,steel,CHROME,5)
+        for i in range(1,len(chain)-1):
+            axis=(V(chain[i+1])-V(chain[i-1])).normalized()
+            ring(chain[i],Z.cross(axis) if i%2 else X.cross(axis),.003,.00093,silver,CHROME,8,4)
+        curve(spline([(.056*s,1.156,.184),(.059*s,1.144,.216),(.045*s,1.131,.241),
+                      (0,1.122,.254)],4),.0028,silver,CHROME,6)
+    # Little connecting rod, recessed wrist pin and grooved piston.
+    with group(None,(0,1.041,.307),tilt=-.67):
+        ring(origin,Z,.006,.0016,silver,CHROME,14,5)
+        ring((0,0,-.004),X,.0047,.0011,silver,CHROME,10,5)
+        tube((0,-.005,0),(0,-.025,0),.0036,silver,CHROME,12,r2=.0052)
+        lathe((0,-.023,0),-Y,[(0,.009),(.001,.01),(.011,.01),(.012,.009),
+              (.013,.009),(.014,.01),(.017,.01),(.018,.0095)],silver,CHROME,18)
+        for y in (.0117,.0146):
+            ring((0,-.023-y,0),Y,.00965,.00075,graphite,STEEL,17,4)
+        tube((0,-.029,.009),(0,-.029,.0101),.003,graphite,STEEL,10)
+        ring((0,-.029,.01),Z,.003,.0008,bright,CHROME,10,4)
 
 
 def arm(s):
     # Right arm is a blackwork sleeve. The geometric and botanical
     # patterns go on the left, above a black watch.
-    profiles=[(.131*s,1.085,.16,.04,.034),(.169*s,1.071,.158,.06,.06),
-              (.201*s,1.026,.155,.053,.054),(.214*s,.977,.157,.052,.054),
-              (.225*s,.904,.164,.05,.049),(.237*s,.858,.172,.042,.044),
-              (.237*s,.82,.194,.038,.039),(.233*s,.8,.217,.04,.043),
-              (.221*s,.789,.259,.042,.042),(.201*s,.776,.3,.04,.038),
-              (.177*s,.76,.345,.034,.033),(.151*s,.745,.385,.029,.026),
-              (.134*s,.736,.409,.026,.023)]
-    sleeve=path(profiles,-X*s,24,3)
+    profiles=[(.116*s,1.085,.16,.04,.034),(.145*s,1.07,.158,.054,.056),
+              (.165*s,1.031,.153,.049,.051),(.175*s,.983,.157,.048,.052),
+              (.193*s,.907,.161,.047,.048),(.204*s,.851,.177,.04,.043),
+              (.209*s,.818,.196,.037,.039),(.209*s,.797,.223,.038,.041),
+              (.201*s,.785,.259,.042,.043),(.19*s,.774,.301,.038,.038),
+              (.174*s,.759,.345,.033,.032),(.151*s,.745,.385,.028,.025),
+              (.134*s,.736,.409,.026,.022)]
+    # Carry the surface right over the wrist so the tattoo on the back of
+    # her hand doesn't slide when the knuckles bend over the keyboard.
+    hand_pose=pose((s*.133,.735,.411),-.53*s,tilt=.136)
+    for x,y,z,w,d in [(.002,0,.019,.036,.021),(.001,-.003,.039,.041,.018),
+                      (-.001,-.004,.055,.041,.015),(-.003,-.005,.064,.037,.011),
+                      (-.003,-.005,.069,.032,.006)]:
+        profiles.append((*hand_pose @ V((s*x,y,z)),w,d))
+    n=32
+    rows=path(profiles,-X*s,n,3)[4:]
     start=280 if s<0 else 772
-    rows=sleeve[4:]
-    mesh([p for row in rows for p in row],quads(len(rows),25),0xffffff,DETAIL,True,
-         [(start+478*j/(len(rows)-1),1760+256*(i/24 if s>0 else 1-i/24))
-          for j in range(len(rows)) for i in range(25)])
-    hem=sweep([(.118*s,1.071,.167,.046,.054),(.161*s,1.068,.173,.066,.079),
-               (.184*s,1.057,.162,.065,.073),(.195*s,1.036,.159,.059,.067)],
-              tee,RIB,-X*s,20)
+    # Arc length gives the pattern the same scale along the upper arm,
+    # through the crook of the elbow and across the forearm.
+    center=[sum(row[:n],V())/n for row in rows]
+    distance=[0]
+    for a,b in zip(center,center[1:]):
+        distance.append(distance[-1]+(b-a).length)
+    u=[413*d/distance[32] if j<=32 else 413+65*(d-distance[32])/(distance[-1]-distance[32])
+       for j,d in enumerate(distance)]
+    # Average the normals across the inside seam as well. Unlike a label
+    # the sleeve is the arm itself, and casts a shadow on the laptop.
+    normals=[]
+    for j,row in enumerate(rows):
+        for i in range(n+1):
+            around=row[(i+1)%n]-row[(i-1)%n]
+            along=rows[min(len(rows)-1,j+1)][i]-rows[max(j-1,0)][i]
+            normals.append(around.cross(along).normalized())
+    with group('EllieInk'):
+        mesh([p for row in rows for p in row],quads(len(rows),n+1),0xffffff,DETAIL,True,
+             [(start+u[j],1760+256*(i/n if s>0 else 1-i/n))
+              for j in range(len(rows)) for i in range(n+1)],normals)
+    mesh(rows[-1],[tuple(range(n))],skin,SKIN)
+    hem=sweep([(.106*s,1.071,.167,.039,.054),(.13*s,1.069,.17,.061,.072),
+               (.154*s,1.052,.161,.057,.068),(.164*s,1.025,.156,.054,.061)],
+              tee,RIB,-X*s,24)
     curve(hem[-1],.003,onyx,FABRIC,5)
     axis=V((-.51*s,-.306,.81)).normalized()
     if s>0:
@@ -188,8 +270,6 @@ def arm(s):
 
 def hand(s):
     with group(None,(s*.133,.735,.411),-.53*s,tilt=.136):
-        sweep([(0,0,-.013,.026,.022),(.002,0,.019,.036,.02),
-               (0,-.005,.047,.042,.017),(-.003,-.004,.065,.035,.014)],skin,SKIN,n=14)
         sweep([(-s*.024,-.004,.023,.014,.014),(-s*.043,-.01,.04,.012,.013),
                (-s*.051,-.01,.062,.01,.009),(-s*.054,-.02,.08,.005,.006)],skin,SKIN,n=9)
         for i in range(4):
@@ -202,8 +282,6 @@ def hand(s):
                 ball((0,-.002,length-.005),(.006,.004,.007),nail,PAINT,7,4)
                 if i==1 and s>0:
                     ring((0,.003,.018),Z,.011,.002,silver,CHROME,10,5)
-        if s<0:
-            curve([(-.016,.016,-.016),(-.028,.019,.021),(-.029,.015,.045),(-.017,.009,.059)],.0036,0x402e31)
 
 def laptop():
     # A midnight 15-inch MacBook on the lap. The keyboard faces Ellie
@@ -321,6 +399,7 @@ def eye(s):
             offset=.0018+.0025*(1-((x-.033)/.019)**2)
             white.append([face_point(s*x,lower,offset),face_point(s*x,upper,offset)])
         strip(white,0xead8c7,MATTE,True)
+    with group('EllieEyes'):
         for r,z,col in ((.0072,.0052,0x35201c),(.0058,.0056,0x644233),(.0041,.0062,0x191414)):
             pts=[face_point(s*.032+r*cos(a),max(.0856,min(.096,.091+r*sin(a))),z)
                  for a in (i*tau/20 for i in range(20))]
