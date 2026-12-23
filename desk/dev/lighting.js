@@ -32,6 +32,16 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
   key.shadow.normalBias = 0.012
   key.shadow.bias = -0.00022
   key.shadow.radius = 2
+  // The terminal phosphor and warning bulb colour the housing without
+  // turning the keyboard, bare metal and paper into coloured lights.
+  const neutral = new T.Color()
+  for (const light of state.roomLights) {
+    if (!light.isDirectionalLight && !light.isPointLight) continue
+    const rgb = light.color
+    const level = .26 * rgb.r + .65 * rgb.g + .09 * rgb.b
+    rgb.lerp(neutral.setScalar(level), light.isDirectionalLight ? .81 : .38)
+    if (light.isPointLight) light.intensity *= .73
+  }
   const day = {
     grain: hall.grain,
     sunlight: hall.sunlight,
@@ -48,7 +58,6 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     eye: { value: camera.position },
     cue: hall.cue,
     stage: hall.stage,
-    kick: hall.kick,
     clubTime: hall.time,
     showClub: { value: 0 },
     paper: { value: new T.Vector2(0, 1) },
@@ -123,9 +132,15 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     const seated = state.isIntro || state.isEmergencyStopped ? 0 : walk.seat
     // Let the CRT give way to a full frame as we rise out of the chair.
     // Apply the same lens distortion to hits on the active canvas.
-    const open = uniforms.showClub.value * (1 - seated) * (1 - daylight) * (1 - (state.trip?.onset ?? 0))
+    const club = uniforms.showClub.value * (1 - daylight) * (1 - (state.trip?.onset ?? 0))
+    const open = club * (1 - seated)
     // Compensate for the brighter film curve when reading on foot.
     uniforms.paper.value.set(state.isFocusingOnNotepad && !state.isBlackout ? .88 : 0, 1 - .46 * open)
+    // Hold the focus on desk close-ups, easing into the softer club lens
+    // while standing up or walking towards either staircase.
+    const distance = Math.max(camera.position.z, Math.abs(camera.position.x) - 5)
+    const wide = T.MathUtils.smoothstep(distance, 2.2, 8)
+    crt.uniforms.clubLens.value.set(club * (.58 + .42 * wide), club * wide)
     crt.uniforms.openView.value = open
     crt.uniforms.curve.value = .2 * (1 - daylight) * (1 - open)
     crt.uniforms.reading.value = text ? 1 : Math.max(.93 * daylight,.63 * seated)
@@ -232,6 +247,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
   const crt = new ShaderPass({ ...CRTShader, fragmentShader: finish })
   crt.uniforms.reading = { value: 0 }
   crt.uniforms.daylight = { value: 0 }
+  crt.uniforms.clubLens = { value: new T.Vector2() }
   crt.uniforms.openView = { value: 0 }
   crt.uniforms.curve = { value: .2 }
   crt.uniforms.lid = { value: 0 }

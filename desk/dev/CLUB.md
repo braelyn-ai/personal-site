@@ -2,6 +2,8 @@
 
 The steel door still opens onto Braelyn’s desk. Press Space and turn around to see where the music comes from. The desk sits on a gallery above a two-storey turbine hall. Stairs on both sides lead down to a packed dance floor between two [Funktion-One Dance Stacks](https://funktion-one.com/ranges/dance-stack/). Four moving heads sweep through the haze. A stereo feed covers the floor, with a quiet directional return on the stairs and either side of the stacks. The steelwork and the flyers draw on the photos and story in [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html).
 
+The camera softens the view across the hall and mutes the colour of the concrete and crowd. The moving heads pick out fine smoke as they sweep past. Focus sharpens for the desk and mixer, and daylight returns as you cross the warehouse threshold.
+
 ## Run locally
 
 From `desk/` with [Bun](https://bun.sh/) and a WebGL 2 browser, run
@@ -82,7 +84,7 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | `dev/src/meshes/pageLayout.ts`, `Notepad.ts` | Original sheet UV transform and shared coordinates for drawing and picking |
 | `dev/src/meshes/Terminal.ts`, `dev/src/terminalSession.ts` | Canvas layers on the glass, keyboard, viewport fit and WebSocket PTY |
 | `dev/src/sound.ts`, `dev/src/club/records.ts`, `rhythm.ts`, `acoustics.ts` | Full-track playback, tempo, delay, room acoustics, direct feeds at the front and rear and bass behind the stage |
-| `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, drifting haze, moving beams, bloom, CRT and reading mode |
+| `dev/lighting.js`, `dev/*.frag` | Indirect light, depth, beam scatter, lens diffusion, colour, bloom, CRT and reading mode |
 
 The seated camera sits at `(0.5, 3.04, 5.54)` with a 75° vertical field of view on a widescreen desktop. On narrow screens the lens widens to keep the desk controls visible. Looking only rotates the camera. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
 

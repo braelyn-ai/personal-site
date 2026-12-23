@@ -39,16 +39,16 @@ void main(){
     float side=mix(max(0.,dot(n,normalize(vec3(-1.,.4,-.23)))),
                    max(0.,dot(n,normalize(vec3(1.,.4,-.23)))),lateral);
     vec3 red=vec3(1.,.049,.011), cold=vec3(.39,.55,1.);
-    vec3 ambient=vec3(.012,.012,.021)+cue*.047+cold*.034*max(0.,n.y);
-    vec3 contour=cue*rear*.47+cold*.125*side+red*.062*side;
+    vec3 ambient=vec3(.010,.010,.015)+cue*.03+cold*.021*max(0.,n.y);
+    vec3 contour=cue*rear*.32+cold*.099*side+red*.041*side;
     vec3 key=backlight(world);
     vec3 lamps=normalize(vec3(mix(-14.6,14.6,lateral),16.75,world.z+7.)-world);
     vec3 fill=vec3(.21,.32,.50)*max(0.,dot(n,lamps));
-    contour+=key*(.26+1.36*rear)+fill*.19;
+    contour+=key*(.27+1.44*rear)+fill*.13;
     float sheen=pow(max(0.,dot(n,normalize(rim+eye))),18.);
     vec3 c=paint*(ambient+contour+light*2.7)*.91;
     c+=light*(edge*.18+.055);
-    c+=(edge*.53+sheen*.13)*contour*(.83+.24*energy+.16*kick);
+    c+=(edge*1.03+sheen*.17)*contour*(.83+.24*energy+.16*kick);
     // Narrow highlights pick out jewellery and the grain of black leather.
     float glint=pow(max(0.,dot(n,normalize(eye+vec3(.83,.57,.21)))),43.);
     c+=glint*(.027+.48*smoothstep(.16,.42,paint.b))*cold;

@@ -28,6 +28,11 @@ vec3 reflectedRoom(vec3 p,vec3 n,vec3 v,vec3 c,float rough,float metal){
     light+=stripReflection(n,v,up,f0,r)*vec3(.17,.27,.68);
     light+=stripReflection(n,v,normalize(vec3(.1,.34,-1.)),f0,r)*spill*.76;
     light+=c*max(dot(n,up),0.)*vec3(.018,.029,.08);
+    // A broad return from the beige computer housing brings out the
+    // painted sides of the miniatures even when they face away from the tube.
+    vec3 fromCase=vec3(-4.2,1.58,.12)-p;
+    float bounce=1./(1.+.69*dot(fromCase,fromCase));
+    light+=c*vec3(.132,.124,.103)*bounce*(.72+.28*n.y);
     // Warm pool under the existing task light.
     vec3 toKey=vec3(3.,4.,1.45)-p;
     light+=c*max(dot(n,normalize(toKey)),0.)*vec3(.096,.065,.028)*exp(-.30*dot(toKey.xz,toKey.xz));

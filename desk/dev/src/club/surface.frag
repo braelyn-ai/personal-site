@@ -199,14 +199,16 @@ void main(){
         float uplight = .24+.96*max(0.,dot(n,normalize(vec3(.41,-.88,-.49))));
         float lip = 1.-smoothstep(96.,102.,p.z);
         float high = smoothstep(-16.,2.,p.y);
-        vec3 fill = vec3(.66,.79,1.)*(.28+.28*high) + cue*.32;
-        vec3 toe = vec3(.31,.17,.52)*(.49+.94*band(p.y,-17.,7.));
-        float returnLight=.27*max(0.,dot(n,normalize(vec3(-.25,.78,-.6))));
+        // The tall cabinets live in shadow. Only the return from the stage
+        // and a direct hit from a moving head should pick out a whole horn.
+        vec3 fill=vec3(.44,.49,.59)*(.166+.106*high)+cue*.147;
+        vec3 toe=vec3(.062,.04,.085)*(.45+.8*band(p.y,-17.,7.));
         float fleck=smoothstep(.57,.84,grit)*.14;
-        c *= (.73+.47*stain+fleck)*(lip*lip*uplight*fill + toe*.38 + shafts*3.+returnLight*lip);
-        c += (.003+.042*edge)*lip*(vec3(.37,.4,.7)+cue);
+        vec3 bounce=backlight(world)*(.72+max(0.,n.y));
+        c *= (.62+.62*stain+fleck)*(lip*lip*uplight*fill+toe+bounce+shafts*2.7);
+        c += (.001+.026*edge)*lip*(vec3(.37,.4,.52)+cue);
         float ridge=pow(max(0.,dot(n,normalize(v+vec3(.33,-.77,-.32)))),23.);
-        c+=ridge*lip*(paint+.016)*vec3(.52,.46,.51);
+        c+=ridge*lip*(paint+.016)*vec3(.29,.27,.25);
         if (p.y < -12.8 && p.z>97.) {
             vec2 dots = fract(uv*5.);
             c *= .43+.57*smoothstep(.22,.38,length(dots-.5));
