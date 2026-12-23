@@ -1,6 +1,6 @@
-"""Fitted corner closet. The rail follows the diagonal between the two
-walls, facing the clear pane on the landing. Heights are above the floor."""
+"""Bedroom clothes rail, measured from the plaster in the bathroom alcove."""
 from mesh import *
+from interior import pad
 
 ebony, cherry, plum = 0x221d25, 0x6e3d2c, 0x492439
 sable, hide, wine, pewter = 0x17171c, 0x211f28, 0x772130, 0x959097
@@ -151,16 +151,19 @@ def buckle(p,w,h):
         box(.006,0,.004,w*.65,.004,.004,steel,CHROME)
 
 
-def showpiece():
-    # A harness top and a pair of articulated parachute trousers on a
-    # short valet rail. Loops, vinyl binding and webbing sit above the
-    # cloth so that the fittings read even from across the bedroom.
-    tube((0,hook,-.258),(0,hook,.027),.012,brass,STEEL,10)
+def cargo():
+    # Clip the waistband onto the bar of its own hanger. The two legs
+    # hang at slightly different angles below it.
     hanger(.161)
     for s in (-1,1):
-        for z in (-.03,.026):
-            beam((s*.139,1.796,z),(s*.149,1.942,0),.026,.009,sable,HIDE)
-        buckle((s*.143,1.862,.027),.029,.018)
+        box(s*.105,1.88,.036,.027,.077,.057,gunmetal,STEEL,.006)
+        box(s*.105,1.883,.069,.021,.027,.007,alloy,CHROME)
+    with group(None,(0,.453,0)):
+        trousers()
+
+
+def trousers():
+    for s in (-1,1):
         # Cinched cuffs, bellows at the knees and a wider thigh.
         with group(None,(s*.117,0,0),roll=s*.023):
             outline=[(.32,.069,.056),(.397,.071,.061),(.426,.096,.073),
@@ -190,6 +193,24 @@ def showpiece():
                     y=.654+.032*k
                     tube((.0+.005*k,y,.089),(.0+.005*k,y,.095),.004,steel,STEEL,6)
     drape([(1.233,.197,.082),(1.31,.178,.081),(1.422,.144,.069)],twill,FABRIC,7,.044)
+    drape([(1.37,.166,.094),(1.439,.15,.082)],sable,HIDE,5,0)
+    buckle((0,1.405,.095),.078,.046)
+    for j in (0,1):
+        curve([(-.106+.214*t,1.336-(.078+.044*j)*sin(pi*t),.088+.036*sin(pi*t))
+               for t in (i/20 for i in range(21))],.0034,pewter,CHROME,5)
+    for s in (-1,1):
+        ring((s*.109,1.344,.078),Z,.022,.005,alloy,CHROME,12,4)
+        beam((s*.107,1.36,.075),(s*.095,1.414,.066),.025,.012,sable,HIDE)
+        beam((s*.128,1.024,.103),(s*.109,1.325,.08),.029,.012,webbing,HIDE)
+        buckle((s*.119,1.276,.099),.031,.023)
+
+
+def harness():
+    hanger(.161)
+    for s in (-1,1):
+        for z in (-.03,.026):
+            beam((s*.139,1.796,z),(s*.149,1.942,0),.026,.009,sable,HIDE)
+        buckle((s*.143,1.862,.027),.029,.018)
     drape([(1.417,.141,.069),(1.488,.115,.063),(1.592,.125,.061),
            (1.747,.165,.063),(1.793,.152,.056),(1.802,.134,.05)],wine,FABRIC,5,.029)
     ring((0,1.679,.085),Z,.034,.006,alloy,CHROME,18,5)
@@ -203,17 +224,8 @@ def showpiece():
             x=s*(.038+k*.027)
             y=1.717+k*.027
             tube((x,y,.076-k*.011),(x,y,.082-k*.011),.0053,alloy,CHROME,7)
-        ring((s*.109,1.344,.078),Z,.022,.005,alloy,CHROME,12,4)
-        beam((s*.107,1.36,.075),(s*.095,1.414,.066),.025,.012,sable,HIDE)
-        beam((s*.128,1.024,.103),(s*.109,1.325,.08),.029,.012,webbing,HIDE)
-        buckle((s*.119,1.276,.099),.031,.023)
     beam((0,1.437,.072),(0,1.646,.074),.016,.005,webbing,HIDE)
     beam((0,1.437,.078),(0,1.646,.078),.005,.004,pewter,STEEL)
-    drape([(1.37,.166,.094),(1.439,.15,.082)],sable,HIDE,5,0)
-    buckle((0,1.405,.095),.078,.046)
-    for j in (0,1):
-        curve([(-.106+.214*t,1.336-(.078+.044*j)*sin(pi*t),.088+.036*sin(pi*t))
-               for t in (i/20 for i in range(21))],.0034,pewter,CHROME,5)
 
 
 def boot(height):
@@ -249,58 +261,120 @@ def handbag():
         tube(((i-3)*.033,.05,.07),((i-3)*.033,.05,.08),.005,alloy,STEEL,5)
 
 
+def curtain():
+    # A ceiling track runs the length of the wall. The curtain is bunched
+    # towards the bathroom and trails out past the boots at the hem.
+    box(0,3.151,.792,2.658,.035,.025,iron,STEEL,.006)
+    folds = 9
+    for i in range(folds+1):
+        x=1.299-i*.044
+        tube((x,3.153,.792),(x,3.087,.792),.006,gunmetal,STEEL,6)
+
+    def cloth(u,t):
+        a=tau*folds*u
+        pinch=sin(pi*t)**2
+        flutter=.47*t*sin(12*u+4*t)
+        x=1.299-u*(.396-.14*pinch+.131*t**6)+.012*t*sin(a)
+        y=3.116-3.065*t-.02*(.5-.5*cos(a))-.016*t**6*cos(29*u)
+        z=.792+(.069+.036*t-.043*pinch)*sin(a+flutter)+.046*pinch+.029*t*sin(43*u)
+        return x,y,z
+    rows=[[cloth(j/54,i/21) for j in range(55)] for i in range(22)]
+    strip(rows,0x592634,FABRIC,True)
+    curve([r[-1] for r in rows],.009,plum,FABRIC)
+    for i in (0,-1):
+        curve(rows[i],.006,plum,FABRIC)
+    # The tie gathers behind the outer fold, with two unequal loose tails.
+    for y in (1.424,1.461):
+        curve([(1.31,y,.85),(1.205,y-.04,.895),(1.046,y-.018,.894),
+               (1.025,y,.831),(1.063,y,.714),(1.242,y,.68)],.015,cherry,FABRIC)
+    for i in range(2):
+        x,y=1.043+i*.04,1.187-i*.105
+        curve([(1.07,1.412,.88),(x-.014,y+.118,.918),(x,y,.905)],.01,cherry,FABRIC)
+        lathe((x,y,.905),-Y,[(0,.017),(.03,.022),(.041,.016),(.113,.033)],brass,FABRIC,9)
+
+
+def laundry():
+    # A sloping rope basket with a soft liner and a sleeve over the rim.
+    lathe(origin,Y,[(0,.191),(.392,.239),(.411,.242),(.411,.223),(.302,.21)],0x986446,FABRIC,24)
+    for j in range(19):
+        ring((0,.026+.021*j,0),Y,.19+.00262*j,.011,tint(0xbf926a,.82+.12*cos(j*4)),FABRIC,24,4)
+    for s in (-1,1):
+        curve([(s*.215,.373,-.074),(s*.232,.466,-.06),(s*.231,.474,.048),
+               (s*.223,.371,.086)],.014,cherry,HIDE,6)
+    pad((0,.38,0),(.411,.169,.418),0xd3a898,.79,n=12)
+    pad((.052,.441,-.038),(.33,.145,.281),0x433240,.62,n=14)
+    curve([(.11,.45,-.04),(.081,.479,.091),(.052,.447,.21),(.04,.391,.253),
+           (.074,.267,.274),(.056,.178,.249)],[.085,.087,.075,.069,.059,.054],twill,FABRIC,10)
+    tube((.055,.186,.251),(.046,.145,.241),.053,webbing,FABRIC)
+
+
 def wardrobe():
-    with group('Wardrobe',(-8.501,0,-15.045),yaw=pi/4):
-        # A triangular carcass leaves the fanlight and door frame exposed.
-        # Oak edging, soft rose backing and a narrow light above the rail.
-        for s in (-1,1):
-            with group(None,(s*.531,1.363,-.531),yaw=-s*pi/4):
-                box(0,0,0,1.493,2.669,.04,0x985e57,TIMBER)
-            box(1.02*s,1.353,0,.055,2.631,.114,ebony,TIMBER,.009)
-            box(.997*s,1.36,.06,.008,2.607,.007,brass,STEEL)
-        for y in (.097,2.176,2.66):
-            mesh([(x,y+dy,z) for dy in (-.023,.023)
-                  for x,z in ((-1.014,.055),(1.014,.055),(0,-.974))],
-                 [(0,2,1),(3,4,5),(0,1,4,3),(1,2,5,4),(2,0,3,5)],cherry,TIMBER)
-            box(0,y,.052,2.069,.061,.061,ebony,TIMBER,.006)
-        box(0,.046,.017,2.051,.065,.074,ebony,TIMBER)
-        box(0,2.133,.033,1.863,.015,.022,0xffcf9a,LAMP)
-        tube((-.815,hook,-.258),(.815,hook,-.258),.015,brass,STEEL,12)
-        for s in (-1,1):
-            tube((s*.705,hook,-.258),(s*.705,2.161,-.258),.011,brass,STEEL,8)
+    # Local +Z points into the room and +X towards the bathroom. Leave
+    # the plaster showing between independent pipe brackets and shelf.
+    with group('Wardrobe',(-9.284,0,-14.53),yaw=pi/2):
+        curtain()
+        box(-.054,2.239,.241,2.483,.049,.473,cherry,TIMBER,.009)
+        tube((-1.03,hook,.397),(1.19,hook,.397),.016,graphite,STEEL,12)
+        for x in (-1.005,1.163):
+            tube((x,hook,.006),(x,hook,.415),.018,graphite,STEEL)
+            tube((x,hook,.002),(x,hook,.037),.067,iron,STEEL,12)
+            tube((x,hook,.398),(x,2.217,.398),.017,iron,STEEL)
+            tube((x,hook,.384),(x,hook,.422),.028,alloy,STEEL)
+            beam((x,1.975,.01),(x,2.217,.279),.026,.018,iron)
+        # Compressed shoulders in two bunches with a couple of empty hooks.
+        # Let the outer garments swivel into the gaps instead of pinning
+        # complete outfits flat across the front of the rail.
         garments=[
-            ('leather',0x302b33,1.316),('slip',0x412931,.691),('knit',0x423846,1.258),
-            ('coat',0x16161b,.532),('knit',0x39393f,1.112),('dress',sable,.62),
-            ('coat',0x252731,.7),('knit',0x443c44,1.172),('dress',0x531926,.513),
-            ('coat',sable,.827),('knit',0x494850,1.261),('slip',0x26202e,.676),
-            ('coat',0x26232a,.73),('leather',0x322930,1.329)]
-        for i,(style,tone,bottom) in enumerate(garments[1:],1):
-            s = 1 if i>=7 else -1
-            d = abs(i-6.5)
-            with group(None,(s*(.066+.079*d),0,-.258),-s*(1.331-.031*d+.12*sin(17*i))):
+            (-.847,-1.47,'coat',sable,.538),(-.748,-1.38,'knit',0x58414f,1.112),
+            (-.645,-1.54,'slip',wine,.613),(-.565,-1.39,'dress',sable,.827),
+            (-.471,-1.46,'coat',0x252731,.476),(-.345,-1.42,'knit',0x494850,1.265),
+            (-.254,-1.33,'slip',0x312935,.738),(-.143,-1.19,'coat',0x28272d,.673),
+            (.529,-1.52,'dress',ebony,.603),(.622,-1.36,'knit',0x4c3e44,1.24),
+            (.719,-1.54,'slip',0x521f2b,.514)]
+        for i,(x,a,style,tone,bottom) in enumerate(garments,1):
+            with group(None,(x,0,.397),a):
                 rail_piece(i,style,tone,bottom)
-        # Turn the two end hangers out on short swivels.
-        for s in (-1,1):
-            tube((s*.602,hook,-.258),(s*.702,hook,.074),.009,brass,STEEL,7)
-        with group(None,(-.693,0,.041),.286):
-            rail_piece(0,*garments[0])
-        with group(None,(.691,0,.046),-.154):
-            skirt()
-        showpiece()
-        for x,h in [(-.468,.383),(.429,.312)]:
-            for s in (-1,1):
-                with group(None,(x+s*.083,.121,-.09),.095*s-.1):
-                    boot(h+s*.008)
-        # Knitwear, an overnight bag and two ribboned shoeboxes.
-        with group(None,(-.523,2.194,-.095),.08):
-            handbag()
-        for i,tone in enumerate([sable,plum,0x542236,sable,0x4a424e,0x251a2b]):
-            with group(None,(.009*cos(i),2.223+i*.051,-.162),.073*sin(i*2)):
-                box(0,0,0,.408-.009*i,.056,.326,tone,FABRIC,.021)
-                box(.033,0,.162,.302,.008,.006,tint(tone,.76),FABRIC)
+        for x,a,make in ((-.019,-1.25,skirt),(.135,-.93,harness),(.347,-1.63,cargo)):
+            with group(None,(x,0,.397),a):
+                make()
+        for x,a in ((.462,-1.73),(.49,-1.361)):
+            with group(None,(x,0,.397),a):
+                hanger(.186)
+        with group(None,(.923,0,.397),-.459):
+            rail_piece(0,'leather',0x342f38,1.316)
+
+        for x,h,count in ((-.473,2.264,4),(-.018,2.264,5),(-.228,.014,3)):
+            for i,tone in enumerate([sable,plum,0x52454d,sable,0x742135][:count]):
+                with group(None,(x+.022*cos(i),h+.041+i*.075,.247),.141*sin(i*2+x)):
+                    pad(origin,(.414-.011*i,.088,.339),tone,.25,n=12)
+                    curve([(-.162,.007,.155),(-.08,0,.171),(.094,-.01,.167),(.174,0,.147)],
+                          .005,tint(tone,.76),FABRIC,4)
         for i in range(2):
-            with group(None,(.516-.022*i,2.195+i*.152,-.139),.132*i):
+            with group(None,(.465-.033*i,2.264+i*.151,.234),.126-.274*i):
                 box(0,.071,0,.391,.142,.263,ebony,TIMBER,.006)
                 box(0,.134,0,.399,.034,.271,0x61273b,TIMBER,.004)
                 box(0,.071,.133,.097,.042,.005,0xcdab82)
                 tube((0,.069,.136),(0,.069,.138),.011,ink,MATTE,8)
+        for x,z,h,a in ((.119,.454,.321,-.26),(.292,.49,.299,-.015),
+                        (.554,.793,.426,-.51),(.788,.688,.408,-.14)):
+            with group(None,(x,.014,z),a):
+                boot(h)
+        with group(None,(-.34,.014,.869),.221):
+            laundry()
+
+    # Shoulder bag and studded belt on the hooks beside the bathroom.
+    with group('Wardrobe',(-8.065,0,-15.89)):
+        box(0,1.825,0,.615,.093,.05,cherry,TIMBER,.008)
+        for x in (-.214,0,.214):
+            curve([(x,1.83,.014),(x,1.789,.073),(x,1.809,.098)],.011,steel,CHROME)
+            ball((x,1.822,.095),(.015,.021,.015),brass,STEEL,8,4)
+        with group(None,(-.165,.883,.089),-.121,roll=-.114):
+            handbag()
+        for s in (-1,1):
+            curve([(-.128+s*.129,1.092,.091),(-.152+s*.103,1.406,.066),
+                   (-.214+s*.011,1.815,.068),(-.214,1.821,.068)],.012,hide,HIDE)
+        for x,y in ((.19,.603),(.237,.846)):
+            beam((x,y,.057),(.214,1.806,.063),.04,.012,sable,HIDE)
+        buckle((.188,.636,.066),.061,.059)
+        for j in range(8):
+            ring((.236,.889+.051*j,.067),Z,.007,.0028,pewter,STEEL,7,3)

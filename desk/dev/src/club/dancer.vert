@@ -1,5 +1,8 @@
 uniform highp sampler2D poses;
 attribute vec4 skinIndex,skinWeight;
+#if !defined(VISITOR) && !defined(MONITORS)
+attribute vec4 gesture; // left grip, right grip, braid displacement in XZ
+#endif
 varying vec3 world, face, paint;
 varying float energy;
 #ifdef MONITORS
@@ -58,6 +61,29 @@ void main() {
         vec2 knuckle=vec2(1.91*side,5.56);
         vertex.xy=knuckle+fold*(position.xy-knuckle);
         direction.xy=fold*fold*direction.xy;
+    }
+#elif !defined(MONITORS)
+    // Close the fingers around two knuckles. The thumb and wristband
+    // keep their original shape. Each hand can release independently.
+    if(position.y<5.78 && (skinIndex.x==8. || skinIndex.x==14.)){
+        float side=sign(position.x);
+        float bend=(side<0. ? gesture.x : gesture.y)*(1.-smoothstep(.73,.88,position.z));
+        float a=bend*(1.-smoothstep(5.31,5.48,position.y));
+        float b=bend*1.12*(1.-smoothstep(5.59,5.78,position.y));
+        vec2 p=vec2(side*position.x,position.y);
+        vec2 end=vec2(1.81,5.39),base=vec2(1.92,5.69);
+        mat2 distal=mat2(cos(a),-sin(a),sin(a),cos(a));
+        mat2 knuckle=mat2(cos(b),-sin(b),sin(b),cos(b));
+        p=end+distal*(p-end);
+        p=base+knuckle*(p-base);
+        vertex.xy=vec2(side*p.x,p.y);
+        direction.x*=side;
+        direction.xy=knuckle*distal*direction.xy;
+        direction.x*=side;
+    }else if(skinIndex.x==2. && position.y<12.67 && position.z<-.38){
+        float tail=smoothstep(.38,1.08,-position.z)*smoothstep(0.,2.05,12.67-position.y);
+        vertex.xz+=tail*gesture.zw;
+        vertex.y+=.21*tail*dot(gesture.zw,gesture.zw);
     }
 #endif
     vec3 local=vec4(vertex,1.)*pose;

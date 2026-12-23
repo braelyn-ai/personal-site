@@ -66,13 +66,15 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | `scripts/club/crowd.py`, `hands.py`, `outfit.py`, `resident.py`, `monitors.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
-| `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancers, foot and hand placement, joint animation, sidesteps and moving shadows |
+| `dev/src/club/steps.ts` | Individual dance repertoires, wrist paths, footwork and cues from each record |
+| `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancer spacing, joint animation, sidesteps, foot contact and moving shadows |
 | `dev/src/club/guests.ts` | Positions, gestures and clearance around the pillars, railings and washroom |
 | `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
 | `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | White pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
-| `scripts/club/home/bedroom.py`, `exhaust.py` | Upstairs furniture, drapes and lighting, the Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
+| `scripts/club/home/bedroom.py`, `bedroom_art.py`, `wardrobe.py` | Upstairs furniture, plants, wall art, drapes, clothes rail and hanging garments |
+| `scripts/club/home/exhaust.py` | The Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
 | `scripts/club/rotary.py`, `dev/src/home/rotary.ts`, `details.ts` | Two-rotor exhaust synthesis, cabin playback and the orange-lit gauge cluster |
 | `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
 | `dev/src/home/plan.ts`, `mechanisms.ts`, `mirror.ts` | Routes, sliding doors, record player, lift, headlights, vehicle views, fridge, bedroom lock and vanity reflection |
@@ -105,9 +107,13 @@ Run `python scripts/club/rotary.py` from `desk/` with NumPy, SciPy and FFmpeg to
 
 The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code. Only the small WebP prints on the lift ship with the room.
 
-The dancers change moves after three to six bars, each on their own schedule. Wrist and foot targets blend over two beats before the inverse kinematics solve. The kick comes from the current record’s playback position. The tag on the stair pier and the washroom tiles shares a hand-traced alpha mask in `flyposting.ts`.
+The floor and balcony dancers change steps every three to six bars. The eight dancers with space at the edges change every two bars. Each person follows a sequence with a different starting point, lead foot and energy. Upper body targets blend over the final two beats before the inverse kinematics solve. Each planted boot keeps the position and angle of its landing until it lifts again.
 
-The workshop model stores surface identifiers and ambient visibility in its UV channels. Keep the 64 slots in `mesh.py` aligned with `daylight.frag`. Printed meshes use one of two 2048 × 2048 sheets. Match `placard` rectangles to `graphics.ts` for prints and `details.ts` for decals. The Blender export also bakes the floor map in `footprint.png`. The browser updates the directional shadow when the lift or headlights move.
+The current record’s playhead drives the kick and the crowd’s response to breaks. If you replace a record, update the pairs of beat numbers in `breaks` in `steps.ts`. Each pair marks where the bass drops out and where it returns. A record without cues still runs the normal steps.
+
+The workshop model stores surface identifiers and ambient visibility in its UV channels. Keep the 64 slots in `mesh.py` aligned with `daylight.frag`. Printed meshes use one of two 2048 × 2048 sheets. Match `placard` rectangles to `graphics.ts` for prints and `details.ts` for decals. The Blender export bakes the downstairs floor shadows in the red channel of `footprint.png` and the bedroom floor and wall shadows in green. The browser updates the directional shadow when the lift or headlights move.
+
+The tag on the stair pier and the washroom tiles share a hand-traced alpha mask in `flyposting.ts`.
 
 The bundled “Daybreak” track uses synthesized drums, keys, bass and surface noise. To regenerate it, install NumPy, SciPy, SoundFile and pyloudnorm in a Python environment, then run
 

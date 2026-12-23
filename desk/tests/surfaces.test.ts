@@ -365,6 +365,41 @@ async function workshop() {
     return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
 }
 
+test('the landing has a clear view of the clothes, gaps through to the plaster and boots on the floor', async () => {
+    const eye = new Vector3(-5.625,5.129,-12.558)
+    const { x, z, units } = entrance
+    expect(warehouseWalk(x+units*eye.z,z-units*eye.x,true,true)).toBeTrue()
+    // Sample the rail through the glass at ankle, waist and shoulder height.
+    const samples = [3.68,4.2,4.8,5.28].flatMap(height =>
+        Array.from({length:6}, (_,i) => ({
+            ray:new Ray(eye,new Vector3(-8.88,height,-14.32-.19*i).sub(eye).normalize()),
+            height, front:-Infinity, name:'',
+        })))
+    const hit = new Vector3()
+    for (const node of await workshop()) {
+        const name = node.getName()
+        if (!['Loft_Solid','BedroomDoor_Solid','Bedroom_Solid','Wardrobe_Solid'].includes(name)) continue
+        const transform = new Matrix4().fromArray(node.getWorldMatrix())
+        const [mesh] = node.getMesh()!.listPrimitives()
+        const positions = mesh.getAttribute('POSITION')!, indices = mesh.getIndices()!.getArray()!
+        const points = Array.from({length:positions.getCount()}, (_,i) =>
+            new Vector3().fromArray(positions.getElement(i,[])).applyMatrix4(transform))
+        for (const sample of samples) {
+            for(let i=0;i<indices.length;i+=3) {
+                if (sample.ray.intersectTriangle(points[indices[i]],points[indices[i+1]],points[indices[i+2]],false,hit)
+                    && hit.x>sample.front) {
+                    sample.front=hit.x
+                    sample.name=name
+                }
+            }
+        }
+    }
+    const clothes = samples.filter(p=>p.name==='Wardrobe_Solid')
+    expect(clothes.filter(p=>p.height>4 && p.front< -8.45).length).toBeGreaterThan(10)
+    expect(clothes.some(p=>p.height<4 && p.front> -8.6)).toBeTrue()
+    expect(samples.some(p=>p.height>4 && p.name==='Bedroom_Solid' && p.front< -9.25)).toBeTrue()
+})
+
 test('the exported cabinet and jack fit behind the lift posts and clear both aisles', async () => {
     const nodes = await workshop()
     const { x, z, units } = entrance

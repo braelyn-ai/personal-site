@@ -27,7 +27,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     const interactive = mechanisms(state,listener)
     const resolution = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 3072)
     // White leaves the floor lit while the baked contact shadows download.
-    const unshaded = new T.DataTexture(new Uint8Array([255]), 1, 1, T.RedFormat)
+    const unshaded = new T.DataTexture(new Uint8Array([255,255,255,255]), 1, 1)
     unshaded.needsUpdate = true
     const uniforms = {
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,

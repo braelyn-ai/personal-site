@@ -3,6 +3,7 @@ from math import exp
 from mesh import *
 from interior import pad, book, bone
 from plants import trailing
+from bedroom_art import decorations
 from wardrobe import wardrobe
 
 plaster, cream, wood = 0xe38780, 0xf1dfcd, 0x714939
@@ -90,6 +91,12 @@ def bedding():
             pad(origin,(.898,.57,.239),cream,.481,True,n=26)
         with group(None,(s*.421,.705,-.55),-.077*s,-.359,.035*s):
             pad(origin,(.798,.394,.238),0xbe696a if s<0 else 0xbb5757,.43,True,n=24)
+    with group(None,(.104,.731,-.354),.13,-.189,-.062):
+        pad(origin,(.764,.286,.232),0x6a2c3b,.54,True,n=22)
+        for i in range(-2,3):
+            x=.119*i
+            curve([(x-.045,.003,.117),(x,.069,.11),(x+.045,.003,.117),
+                   (x,-.06,.112),(x-.045,.003,.117)],.004,0xc1896c,FABRIC,4)
     # The returned edge of the duvet sits just in front of the pillows.
     # Integrate the fall over all three sides so the corner is continuous.
     def cover(u,t):
@@ -111,11 +118,11 @@ def bedding():
     strip([quilt[-1],[p+Y*.018-Z*.044 for p in quilt[-1]]],0xb8a397,FABRIC,True)
     # One loose, faded black knitted throw, folded lengthwise at the foot.
     throw = []
-    for j in range(10):
+    for j in range(16):
         row=[]
         for i in range(51):
-            u,t = i/25-1,j/9
-            p = cover(u,.472+t*.246+.038*u+.019*cos(4*u))
+            u,t = i/25-1,j/15
+            p = cover(u,.493+t*.309+.048*u+.019*cos(4*u))
             p.x += u**9*(.037+.046*sin(t*4+.81))
             p.y += .04+.008*sin(u*15+t*21)+.011*cos(t*15+u)
             row.append(p)
@@ -123,6 +130,25 @@ def bedding():
     strip(throw[::-1],0x332d35,FABRIC,True)
     for row in (throw[0],throw[-1]):
         curve(row,.008,coal,FABRIC,5)
+    for s in (-1,1):
+        for i,row in enumerate(throw):
+            p=row[0 if s<0 else -1]
+            stem=p+V((.009*s,-.031,.003))
+            curve([p,stem,stem+V((-.004,-.05-.021*sin(i*3),.007*cos(i)))],.006,coal,FABRIC,4)
+    for row in (throw[2],throw[-4],throw[-3]):
+        curve([p+Y*.006 for p in row],.006,0xa78376,FABRIC,5)
+    # A bent paperback on the duvet. Lift the open pages away from
+    # the spine, with a cloth bookmark trailing into the fold.
+    with group(None,(-.367,.675,.196),-.46,.041,.046):
+        for s in (-1,1):
+            box(s*.081,.006,0,.159,.012,.22,scarlet,TIMBER,.003)
+            box(s*.08,.017,0,.152,.022,.21,bone)
+            pages=[(s*x,y) for x,y in ((.002,.027),(.023,.055),(.062,.064),(.148,.041),(.155,.028))]
+            strip([[(x,y,z) for x,y in pages] for z in (-.105,.105)],cream,MATTE,True)
+            for i in range(10):
+                z=.069-.014*i
+                curve([(x,y+.003,z) for x,y in pages[1:4]],.002,0x765957,MATTE,4)
+        curve([(0,.034,-.04),(0,.035,.105),(.021,.014,.194)],.006,scarlet,FABRIC,4)
 
 
 def bedside(s):
@@ -252,7 +278,7 @@ def bathroom():
                 box(x,y,.051,.365,h-.081,.024,coal,TIMBER,.009)
         box(-1.133,1.027,.058,.068,.254,.028,gilt,STEEL,.007)
         ball((-1.133,1.049,.101),(.051,.059,.042),gilt,CHROME,9,5)
-    box(.867,1.597,-1.022,.153,3.194,2.044,ebon,TIMBER)
+    box(.867,1.597,-1.022,.153,3.194,2.044,plaster,STUCCO)
     box(-.74,1.579,-2.036,3.11,3.18,.091,0x353036,STUCCO)
     for j in range(10):
         for i in range(11):
@@ -321,10 +347,10 @@ def chamber():
             box(0,0,0,1.225,.014,.089,0xc3a087,TIMBER,.004)
     with group(None,(-4.267,1.762,-17.874)):
         print_above_bed()
-    # Flat woven oat rug with two ink stripes at the foot.
-    box(-4.267,.024,-15.661,3.397,.022,2.983,0xbda597,FABRIC,.008)
-    for z in (-14.296,-14.351):
-        box(-4.267,.036,z,3.397,.002,.023,coal,FABRIC)
+    # Woven wool with knotted fringe. Match the upper rug in carpet().
+    box(-4.267,.024,-15.661,3.397,.022,2.983,0x54413c,FABRIC,.008)
+    with group(None,(-4.267,.036,-15.661),tilt=-pi/2):
+        panel(0,0,0,3.387,2.974,bone,WEAVE,28,30)
     for i in range(64):
         x=-5.92+i*.0523
         tube((x,.025,-14.178),(x+.013*cos(7*i),.02,-14.119+.009*sin(2*i)),.006,bone,FABRIC,4)
@@ -344,3 +370,4 @@ def bedroom():
                     bedside(s)
         with group(None,(-3.88,0,-14.36)):
             pendant()
+        decorations()

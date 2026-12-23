@@ -11,6 +11,7 @@ export function vanityMirror(building: T.Scene, renderer: T.WebGLRenderer, mobil
     view.layers.set(4)
     room.layers.enable(4)
     building.getObjectByName('Bedroom_Glass')?.layers.enable(4)
+    building.getObjectByName('Wardrobe_Solid')?.layers.enable(4)
     building.getObjectByName('Loft_Solid')?.layers.enable(4)
     glass.updateWorldMatrix(true,false)
     const { position, normal } = glass.geometry.attributes

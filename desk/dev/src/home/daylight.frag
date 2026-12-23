@@ -19,10 +19,27 @@ float rect(vec2 p,vec2 span){return 1.-smoothstep(-.05,.05,max(abs(p.x)-span.x,a
 vec3 carpet(vec3 p) {
     // Two kilims share the weave and border, with different dyes.
     bool upper=p.y>2.;
-    vec2 uv=upper?(p.xz+vec2(4.035,15.268))/vec2(2.206,1.942)
+    vec2 uv=upper?(p.xz+vec2(4.267,15.661))/vec2(1.6935,1.487)
                  :(p.xz+vec2(5.906,3.181))/vec2(1.997,1.948);
+    if(upper) {
+        vec3 charcoal=vec3(.063,.036,.053), madder=vec3(.331,.073,.054);
+        vec3 sand=vec3(.518,.358,.232);
+        float edge=max(abs(uv.x),abs(uv.y));
+        float along=abs(uv.x)>abs(uv.y)?uv.y:uv.x;
+        // The small paired lozenges at the foot continue up both sides.
+        float diamond=abs(edge-.858)+abs(fract(along*6.5+.5)-.5)*.136;
+        float aa=max(.002,fwidth(edge)*.67);
+        vec2 tile=abs(fract(uv*vec2(2.,1.667)+.5)-.5);
+        vec3 field=mix(sand,madder,.24+.46*(1.-smoothstep(.17,.24,tile.x+tile.y)));
+        vec3 motif=mix(sand,madder,smoothstep(.014,.028,diamond));
+        vec3 border=mix(motif,charcoal,smoothstep(.057-aa,.057+aa,diamond));
+        vec3 col=mix(field,border,smoothstep(.745-aa,.745+aa,edge));
+        col=mix(col,madder,smoothstep(.945-aa,.945+aa,edge));
+        float band=min(min(abs(edge-.769),abs(edge-.937)),.984-edge);
+        return mix(sand,col,smoothstep(.009-aa,.009+aa,band));
+    }
     vec3 indigo=vec3(.024,.068,.071);
-    vec3 dye=upper?vec3(.16,.27,.25):vec3(.51,.095,.032);
+    vec3 dye=vec3(.51,.095,.032);
     vec3 yarn=vec3(.73,.567,.362);
     float edge=max(abs(uv.x),abs(uv.y));
     vec2 stitch=abs(fract(uv*vec2(2.25,2.25)+.5)-.5);
@@ -456,19 +473,23 @@ void main(){
         ambient+=vec3(.76,.882,1.096)*softLight(sill,n,1.73);
         ambient+=vec3(1.84,1.27,.85)*softLight(p-vec3(-1.64,4.983,-15.03),n,.92);
         ambient+=vec3(.87,.86,.98)*softLight(p-vec3(-7.363,5.139,-17.644),n,1.19);
-        // Warm light under the corner shelf, along the diagonal clothes rail.
-        vec3 rail=p-vec3(-8.48,5.653,-15.02);
-        rail.xz=mat2(.707,.707,-.707,.707)*rail.xz;
-        ambient+=vec3(1.31,1.04,.92)*pool(rail*vec3(.47,.56,1.5),.54);
-        // The large, flat rug needs contact below the bed between its
-        // vertices. The thin outer falloff keeps the seam off the boards.
-        if(p.y<3.574 && n.y>.7) {
-            vec2 bed=abs(p.xz+vec2(4.267,16.469))-vec2(1.014,1.099);
-            float d=length(max(bed,vec2(0.)));
-            vec2 tables=vec2(abs(p.x+4.267)-1.463,p.z+17.202);
-            vec2 stool=p.xz+vec2(2.203,14.642);
-            ao*=.38+.62*smoothstep(-.095,.277,d);
-            ao*=1.-.47*pool(vec3(tables,0.),.296)-.42*pool(vec3(stool,0.),.25);
+        // Light from the landing grazes the folds. Let the back of the
+        // alcove fall into shadow behind the rail and under the shelf.
+        if(p.x < -7.5) {
+            vec3 opening=p-vec3(-6.43,5.53,-12.97);
+            ambient+=vec3(.78,.76,.81)*softLight(opening,n,2.1);
+            ao*=.69+.31*smoothstep(-9.28,-8.49,p.x);
+        }
+        // The same texture holds the upstairs bake in green. Only the
+        // floor and walls need the higher resolution between vertices.
+        if(p.y<3.56 && n.y>.9 && (kind==3 || kind==20)) {
+            ao=texture2D(contact,vec2(9.5+p.x,-p.z)/19.,.5).g;
+        }else if(kind==6) {
+            float h=p.y-3.52;
+            if(abs(p.x+9.29)<.005) ao=texture2D(contact,vec2(-p.z-3.,.3+h)/19.,.75).g;
+            if(abs(p.x+.916)<.005) ao=texture2D(contact,vec2(28.+p.z,4.3+h)/19.,.75).g;
+            if(abs(p.z+17.893)<.005) ao=texture2D(contact,vec2(9.5+p.x,.3+h)/19.,.75).g;
+            if(abs(p.z+15.8995)<.005) ao=texture2D(contact,vec2(9.5+p.x,4.3+h)/19.,.75).g;
         }
     }
     ambient+=warmth*.21*pool(p-vec3(-8.86,3.54,-8.6),2.95);

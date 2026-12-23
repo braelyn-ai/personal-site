@@ -4,6 +4,7 @@ import type { AppState } from '../types'
 import type { Walk } from './walk'
 import { gallery } from './guests'
 import { choreographer, crowdLayout, joints } from './choreography'
+import { crowdCue } from './steps'
 import { periodOf } from './rhythm'
 import { eyeHeight } from './path'
 import { bay, driver, entrance } from '../home/plan'
@@ -68,6 +69,10 @@ export async function fillFloor(
             mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max*3),3)
             mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
         }
+        if (mat === material) {
+            const gesture = new THREE.InstancedBufferAttribute(new Float32Array(max*4),4)
+            geometry.setAttribute('gesture',gesture.setUsage(THREE.DynamicDrawUsage))
+        }
         mesh.name = name
         mesh.userData.moving = true
         mesh.frustumCulled = false
@@ -87,7 +92,7 @@ export async function fillFloor(
     const keys = batch('Keys',restMesh(scene.getObjectByName('Keys') as THREE.SkinnedMesh),material,2)
     const headphones = batch('Headphones',restMesh(scene.getObjectByName('Headphones') as THREE.SkinnedMesh),monitors,1)
     const resident = batch('Resident',restMesh(scene.getObjectByName('Resident') as THREE.SkinnedMesh),material,1)
-    const shade = batch('Foot contact',new THREE.PlaneGeometry(6.6,6).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
+    const shade = batch('Body shadow',new THREE.PlaneGeometry(6.6,6).rotateX(-Math.PI/2),new THREE.ShaderMaterial({
         transparent: true, depthWrite: false,
         vertexShader: `
             varying vec2 uv0;
@@ -99,8 +104,7 @@ export async function fillFloor(
             varying vec2 uv0;
             void main(){
                 vec2 q=uv0-.5;
-                vec2 r=vec2(abs(q.x)-.16,q.y);
-                float shadow=.62*(1.-smoothstep(.0,.48,length(q)))+.39*(1.-smoothstep(.0,.21,length(r)));
+                float shadow=.53*(1.-smoothstep(.0,.48,length(q)));
                 gl_FragColor=vec4(0.,0.,0.,shadow);
             }`,
     }),people.length)
@@ -112,15 +116,22 @@ export async function fillFloor(
             transparent: true, depthWrite: false,
             vertexShader: `
                 varying vec2 uv0;
+                varying float strength;
                 void main(){
                     uv0=uv;
+                    #ifdef USE_INSTANCING_COLOR
+                    strength=instanceColor.r;
+                    #else
+                    strength=1.;
+                    #endif
                     gl_Position=projectionMatrix*viewMatrix*instanceMatrix*vec4(position,1.);
                 }`,
             fragmentShader: `
                 varying vec2 uv0;
+                varying float strength;
                 void main(){
                     float d=length(uv0-.5);
-                    gl_FragColor=vec4(0.,0.,0.,.59*(1.-smoothstep(.0,.49,d)));
+                    gl_FragColor=vec4(0.,0.,0.,.59*strength*(1.-smoothstep(.0,.49,d)));
                 }`,
         }),2)
     const soles = ['bootL','bootR'].map(name => joints.indexOf(name))
@@ -132,7 +143,9 @@ export async function fillFloor(
     visitor.setColorAt(0,new THREE.Color(self,people[self].tint,1))
     visitor.count = 1
     passage.add(visitor,contact)
-    const footfalls = batch('Aisle footfalls',contact.geometry,contact.material,2*people.filter(p=>p.role==='edge'||p.role==='balcony'||'activity' in p).length)
+    const footfalls = batch('Crowd footfalls',contact.geometry,contact.material,2*people.length)
+    footfalls.setColorAt(0,new THREE.Color())
+    footfalls.instanceColor!.setUsage(THREE.DynamicDrawUsage)
     const batches = [...outfits.flat(),resident,headphones,keys,shade,footfalls]
     const matrix = new THREE.Matrix4(), spin = new THREE.Quaternion()
     const position = new THREE.Vector3(), scale = new THREE.Vector3()
@@ -220,6 +233,7 @@ export async function fillFloor(
     return () => {
         camera.updateWorldMatrix(true,false)
         const beat = state.softLights ? 0 : state.beat
+        crowdCue(palette.music,beat,state.track?.paused ? undefined : state.track?.dataset.record)
         firstPerson(beat)
         if (!room.visible) return
         frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -307,6 +321,8 @@ export async function fillFloor(
             if (mask) shadows.cast(mask,matrix,palette.data,i)
             if (!visible) continue
             mesh.setColorAt(mesh.count,tint.setRGB(i,dancer.tint,dancer.energy))
+            const g=palette.gestures, k=i*4
+            mesh.geometry.getAttribute('gesture').setXYZW(mesh.count,g[k],g[k+1],g[k+2],g[k+3])
             mesh.setMatrixAt(mesh.count++,matrix)
             if (role === 'dj') {
                 jointPoint(uniforms.palms.value[0],i,8,matrix,-1.79,5.73,.46)
@@ -317,14 +333,22 @@ export async function fillFloor(
                 keys.setColorAt(keys.count,tint)
                 keys.setMatrixAt(keys.count++,matrix)
             }
-            if (edge || upstairs || 'activity' in dancer) {
+            if (!dj) {
                 for (let foot=0;foot<2;foot++) {
                     footPosition(i,foot,matrix)
+                    // Soft contact fades as the heel lifts. Keep the oval
+                    // aligned with the actual toe even on a pivot step.
+                    const k=(i*joints.length+soles[foot])*12
+                    const angle=Math.atan2(palette.data[k+2],palette.data[k+10])
+                    const height=(boot.y-ground)/size-.85
+                    footfalls.setColorAt(footfalls.count,tint.setScalar(1-.94*THREE.MathUtils.smoothstep(height,0,1.52)))
                     boot.y = ground+.048
-                    footfalls.setMatrixAt(footfalls.count++,sole.copy(matrix).setPosition(boot))
+                    footfalls.setMatrixAt(footfalls.count++,sole.makeRotationY(angle).premultiply(matrix).setPosition(boot))
                 }
-            } else if (!dj) {
-                matrix.elements[13]+=.044
+            }
+            if (dancing || role==='corner') {
+                jointPoint(boot,i,0,matrix,0,7.36,0)
+                matrix.setPosition(boot.x,ground+.044,boot.z)
                 shade.setMatrixAt(shade.count++,matrix)
             }
         }
@@ -335,6 +359,7 @@ export async function fillFloor(
             if (!mesh.visible) continue
             mesh.instanceMatrix.needsUpdate = true
             if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+            if (mesh.material===material) mesh.geometry.getAttribute('gesture').needsUpdate = true
         }
     }
 }

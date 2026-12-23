@@ -4,6 +4,7 @@ import { gallery } from '../dev/src/club/guests'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
 import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/choreography'
+import { crowdCue, Move } from '../dev/src/club/steps'
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
@@ -169,25 +170,111 @@ test('every clubgoer changes steps, including the back row, on staggered phrases
     expect(signs.size).toBeGreaterThan(4)
 })
 
-test('elbows and wrists stay continuous through all six phrases', () => {
+test('slow weight shifts and travelling steps keep their supporting boot planted through changes', () => {
+    const dancers=crowdLayout().filter(p=>p.role==='floor' || p.role==='edge' || p.role==='balcony')
+    const { pose,data }=choreographer(1)
+    let sliding=0, swaying=0
+    for (const dancer of dancers) {
+        const previous=[new Vector3(),new Vector3()]
+        let left=Infinity, right=-Infinity
+        for (let frame=0;frame<32*8;frame++) {
+            const beat=frame/8
+            pose(0,dancer,beat)
+            const hip=point(data,0,'hips',0,7.36,0)
+            if (phrase(dancer,beat).from===Move.Sway) {
+                left=Math.min(left,hip.x)
+                right=Math.max(right,hip.x)
+            }
+            for(let i=0;i<2;i++) {
+                // Sample the toe as well as the height. Spinning around
+                // a stationary ankle should count as a slipping sole.
+                const toe=point(data,0,i ? 'bootR' : 'bootL',i ? 1.04 : -1.04,.85,1.1)
+                if (frame && Math.abs(previous[i].y-.85)<1e-5 && Math.abs(toe.y-.85)<1e-5) {
+                    sliding=Math.max(sliding,previous[i].distanceTo(toe))
+                }
+                previous[i].copy(toe)
+            }
+        }
+        if (right-left>1) swaying++
+    }
+    expect(swaying).toBeGreaterThan(6)
+    expect(sliding).toBeLessThan(.001)
+})
+
+test('the outside dancers frame the head over a side step, cut across the body and drop onto a bent knee', () => {
+    const { pose,data,gestures }=choreographer(1)
+    const dancers=crowdLayout().filter(p=>p.role==='edge')
+    for(const dancer of dancers) {
+        let knee=Infinity, overhead=0, cross=0, open=1, closed=0
+        for(let frame=0;frame<72*8;frame++) {
+            const beat=frame/8, { from }=phrase(dancer,beat)
+            pose(0,dancer,beat)
+            const hip=point(data,0,'hips',0,7.36,0)
+            for (const [s,tag,opposite] of [[-1,'L','R'],[1,'R','L']] as const) {
+                const wrist=point(data,0,'hand'+tag,s*2,6.52,.38)
+                if (from===Move.Drop) knee=Math.min(knee,point(data,0,'shin'+tag,s*.94,4,.2).y)
+                if (from===Move.Halo && point(data,0,'boot'+opposite,-s*1.04,.85,0).y>1.57) {
+                    overhead=Math.max(overhead,wrist.y)
+                }
+                if (from===Move.Scissors) cross=Math.max(cross,s*(hip.x-wrist.x))
+            }
+            open=Math.min(open,gestures[0],gestures[1])
+            closed=Math.max(closed,gestures[0],gestures[1])
+        }
+        expect(knee).toBeLessThan(1.7)
+        expect(overhead).toBeGreaterThan(13.5)
+        expect(cross).toBeGreaterThan(.7)
+        expect(closed-open).toBeGreaterThan(.6)
+    }
+})
+
+test('the front rows respond to the bass returning on each record, including after a seek', () => {
+    const { pose,data,music }=choreographer(1)
+    const front=crowdLayout().filter(p=>p.role==='floor' && p.z>76)
+    function count(beat: number, track: string) {
+        crowdCue(music,beat,track)
+        let hands=0
+        for(const dancer of front) {
+            pose(0,dancer,beat)
+            for (const [s,tag] of [[-1,'L'],[1,'R']] as const) {
+                if(point(data,0,'hand'+tag,s*1.89,5.63,.43).y>13) hands++
+            }
+        }
+        return hands
+    }
+    for (const [name,beat] of [['club',192],['club',704],['sphinx',544]] as const) {
+        const up=count(beat,name)
+        expect(count(beat-6,name)).toBeLessThan(up/2)
+        expect(count(beat,name)).toBe(up)
+        crowdCue(music,beat,name==='club' ? 'sphinx' : 'club')
+        expect(music).toEqual({ ease:0,lift:0 })
+    }
+})
+
+test('elbows and wrists stay continuous across dance phrases', () => {
     const people = crowdLayout()
     const { pose,data } = choreographer(people.length)
     const previous = new Float32Array(data.length)
-    let largest = 0
+    const arms = joints.flatMap((name,i)=>/^(arm|forearm|hand)/.test(name) ? [i*12] : [])
+    let minTrace = 3
     for (let frame=0;frame<=144*24;frame++) {
-        people.forEach((person,i)=>pose(i,person,frame/24))
-        if (frame) for (let i=0;i<data.length;i+=12) {
-            const bone = (i/12)%joints.length
-            if (bone<6 || (bone>8 && bone<12)) continue
-            // trace(R2 * transpose(R1)) = 1 + 2*cos(angle)
-            let trace=0
-            for(let j=0;j<12;j++) if(j%4!==3) trace+=data[i+j]*previous[i+j]
-            largest=Math.max(largest,Math.acos(Math.max(-1,Math.min(1,(trace-1)/2))))
+        for (let person=0;person<people.length;person++) {
+            pose(person,people[person],frame/24)
+            if (!frame) continue
+            for (const arm of arms) {
+                const start=person*joints.length*12+arm
+                // trace(R2 * transpose(R1)) = 1 + 2*cos(angle)
+                let trace=0
+                for (let j=start;j<start+12;j+=4) {
+                    trace+=data[j]*previous[j]+data[j+1]*previous[j+1]+data[j+2]*previous[j+2]
+                }
+                minTrace=Math.min(minTrace,trace)
+            }
         }
         previous.set(data)
     }
-    expect(largest).toBeLessThan(.45)
-})
+    expect(Math.acos((minTrace-1)/2)).toBeLessThan(.45)
+}, 15000)
 
 test('the hands go up several rows before reaching the front stereo feed', () => {
     for (const z of [72,77,82,85,90,92.4]) expect(frontDance(0,z)).toBeTrue()

@@ -185,6 +185,39 @@ def placard(p, w, h, region, yaw=0, tilt=0, roll=0, color=0xffffff, kind=PRINT):
 def tint(rgb, strength):
     return sum(min(255, max(0, int(((rgb >> shift) & 255)*strength))) << shift for shift in (16,8,0))
 
+
+def bedroom_light(tree, size, samples):
+    """Unfold the upper floor and the four plaster panels into the spare
+    green channel of the floor map. Axes here are Blender X, depth, up."""
+    values = [1.] * (size*size)
+    step = 19/size
+
+    def patch(u,v,w,h,start,right,up):
+        normal = right.cross(up)
+        rays = [right*d.x + up*d.y + normal*d.z for d in samples]
+        for j in range(int(v/step),int((v+h)/step)+1):
+            base = V(start)+up*((j+.5)*step-v)
+            for i in range(int(u/step),int((u+w)/step)+1):
+                p = base+right*((i+.5)*step-u)
+                if normal.z and abs(p.x+4.267)<1.70 and abs(p.y-15.661)<1.49:
+                    p.z = 3.562  # top of the rug
+                blocked = 0.
+                for d in rays:
+                    dist = tree.ray_cast(p,d,1.45)[3]
+                    if dist is not None:
+                        blocked += 1/(1+dist*3.1)
+                values[j*size+i] = max(.085,1-1.42*blocked/len(rays))
+
+    # In the shader the floor samples the same UVs as downstairs. The
+    # walls occupy two strips below it with room to filter at the edges.
+    patch(.14,13.,8.55,5.02,(-9.36,13.,3.538),X,Y)
+    patch(.14,.3,8.55,3.21,(-9.36,17.886,3.52),X,Z)
+    patch(.14,4.3,3.28,3.21,(-9.36,15.891,3.52),X,Z)
+    patch(10.,.3,5.,3.21,(-9.284,13.,3.52),Y,Z)
+    patch(10.,4.3,5.,3.21,(-.922,18.,3.52),-Y,Z)
+    return values
+
+
 def contact_light(tree, destination):
     """Measure incident diffuse light near the floor at 3 cm intervals.
 
@@ -197,6 +230,7 @@ def contact_light(tree, destination):
         z = sqrt((i+.5)/32)
         r = sqrt(1-z*z)
         samples.append(V((cos(i*2.39996)*r, sin(i*2.39996)*r, z)))
+    upper = bedroom_light(tree,size,samples)
     values = []
     for j in range(size):
         for i in range(size):
@@ -211,7 +245,7 @@ def contact_light(tree, destination):
                     if dist is not None:
                         blocked += 1/(1+dist*2.3)
             shade = max(.064,1-1.42*blocked/len(samples))
-            values.extend((shade,shade,shade,1.))
+            values.extend((shade,upper[j*size+i],shade,1.))
     field = bpy.data.images.new('Floor irradiance',width=size,height=size,alpha=False)
     field.colorspace_settings.name = 'Non-Color'
     field.pixels.foreach_set(values)
