@@ -5,6 +5,7 @@ varying vec3 localBody;
 #endif
 #ifdef SOLID
 uniform mat4 relaxHair;
+varying vec2 machinedUV;
 #endif
 void main(){
     vec4 p=modelMatrix*vec4(position,1.);
@@ -17,6 +18,8 @@ void main(){
         localBody=position*length(modelMatrix[0].xyz)*125.;
     #endif
     #ifdef SOLID
+        // Model-space metres keep oil marks on the rotating gear and shaft.
+        machinedUV=(position.xz+position.y*vec2(.31,.67))*length(modelMatrix[0].xyz)*.125;
         // The roots follow the head. Longer ends settle over her shoulders.
         if(floor(uv.x*64.)==35.){
             vec3 rest=(relaxHair*vec4(point,1.)).xyz;

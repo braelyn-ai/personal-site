@@ -9,6 +9,8 @@ export const soundLock = { clubX: -44.8, loftX: entrance.x - .29 * entrance.unit
 export const across = (z: number) => (entrance.z - z) / entrance.units
 export const depth = (x: number) => (x - entrance.x) / entrance.units
 export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
+// Open end of the engine on the rolling stand in rebuild.py.
+export const rebuild = { x: 7.08, y: 1.098, z: -10.47, yaw: -.60 }
 // Driver and lens in the RX-7's local frame, before the lift is raised.
 export const driver = { x: .369, eyeY: 1.121, eyeZ: -.447, baseY: -.33, baseZ: -.473 }
 export const fridgeHinge = { x: -.989, z: -17.214 }
@@ -24,6 +26,7 @@ export const enduros = [
     { mesh: 'FE501', name: 'Husqvarna FE 501s', x: 7.235, z: -3.295, yaw: -1.795, left: -3.57, right: -2.28, start: -2.66 },
 ].map(bike => ({ ...bike, sin: Math.sin(bike.yaw), cos: Math.cos(bike.yaw) }))
 const cs = Math.cos(bay.yaw), sn = Math.sin(bay.yaw)
+const standCos = Math.cos(rebuild.yaw), standSin = Math.sin(rebuild.yaw)
 const landing = 3.52
 
 // The two pocket doors never reveal the day and night scenes together.
@@ -85,6 +88,14 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (inside(8.72,-10.31,.54,.63) || inside(7.81,-11.39,.42,.45)) return false
     if (inside(6.26, -12.5, 3.34, .86) || inside(8.97, -6.72, .68, 2.82)) return false
     if (inside(8.09, -9.60, .55, .587)) return false
+    // Leave room to lean in over the block from the front and sides.
+    // Keep feet clear of the two crossbars, and shoulders off the post.
+    if (inside(rebuild.x, rebuild.z, 1, 1)) {
+        const x = u - rebuild.x, z = v - rebuild.z
+        const along = x * standSin + z * standCos
+        const side = Math.abs(x * standCos - z * standSin)
+        if (along > -.76 && along < .48 && side < (along > .16 ? .5 : .41)) return false
+    }
     if (inside(-.32, -11.42, 1, 1.35) || inside(1.61, -11.46, 1, 1.35)) return false
     // Bring collision into the rotated footprint of the car. Leave space
     // to walk around the nose and between either wing and the lift towers.

@@ -20,6 +20,7 @@ from ellie import guest
 from workshop import build_workshop
 from mural import build_mural
 from cameras import camera_shelf
+from rebuild import build_rebuild
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 dest = Path(sys.argv[-1]).resolve()
@@ -36,6 +37,7 @@ guest()
 build_workshop()
 build_mural()
 camera_shelf()
+build_rebuild()
 finish_scene(not os.environ.get('DRAFT_LOFT'),dest)
 bpy.ops.wm.save_as_mainfile(filepath=str(dest.with_suffix('.blend')))
 bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animations=False,

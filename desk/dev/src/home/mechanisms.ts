@@ -3,7 +3,7 @@ import * as T from 'three'
 import type { AppState } from '../types'
 import { seatedPitch } from '../club/path'
 import { actions as labels, type ActionId } from '../club/places'
-import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles } from './plan'
+import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, rebuild } from './plan'
 import { bySofa, seatEllie, website } from './ellie'
 
 type Action = { label: string, run(): void }
@@ -100,6 +100,16 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     platter.position.set(-8.884,.833,-2.931)
     const door = new T.Group()
     door.position.set(fridgeHinge.x,0,fridgeHinge.z)
+
+    // Match the 15 mm eccentricity, initial rotor phase and scale in
+    // rebuild.py. Dragging turns the shaft. Its offset journal carries
+    // the rotor round the bore while the gear turns it back on the pin.
+    const shaft = new T.Group(), rotor = new T.Group()
+    shaft.position.set(rebuild.x, rebuild.y, rebuild.z)
+    const phase = 3*.217 - rebuild.yaw
+    rotor.position.set(.0165*Math.cos(phase), 0, .0165*Math.sin(phase))
+    shaft.add(rotor)
+    let lastTurn = 0
 
     let lift = carriage.position.y, raised = true, lock = 0, opened = false, swing = 0
     const targets: T.Mesh[] = []
@@ -225,6 +235,19 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const items = [...helmets,...collection]
     const shelf = collection.map(item => item.action)
     const bayActions = [headlights,raise,cabin]
+    const engine = {
+        label: 'inspect '+labels.rebuild,
+        run() {
+            const { units } = entrance
+            const center = shaft.getWorldPosition(new T.Vector3())
+            const eye = new T.Vector3(.36*Math.cos(rebuild.yaw), .54, -.36*Math.sin(rebuild.yaw))
+                .multiplyScalar(units).add(center)
+            center.y -= .012*units
+            state.heldItem = { pivot: shaft, title: labels.rebuild, center, eye, width: .46*units, height: .41*units }
+            interact('rebuild')
+        },
+    }
+    const engineOnly = [engine], bench = [...bayActions,engine]
     const road = bikes.slice(0,motorcycles.length)
     const trail = bikes.slice(motorcycles.length).map(bike => bike.action)
     const bikesOnly = [...helmets.map(h => h.action),...road.map(bike => bike.action)]
@@ -232,6 +255,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const corner = [...trail,...bayActions]
 
     function mount(scene: T.Group) {
+        scene.add(shaft)
         for (const item of items) {
             const bounds = new T.Box3()
             for (const child of scene.children) if (child.name.startsWith(item.name+'_')) bounds.expandByObject(child)
@@ -248,9 +272,12 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
             if (name === 'FridgeDoor') door.attach(child)
+            if (name === 'Shaft13B') shaft.attach(child)
+            if (name === 'Rotor13B') rotor.attach(child)
             const item = items.find(h => name===h.name)
             if (item) item.inner.attach(child)
             const action = name.startsWith('Ellie') ? website :
+                ['Rebuild','Rotor13B','Shaft13B'].includes(name) ? engine :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
@@ -278,6 +305,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
         const nearBay = Math.hypot(x-bay.x,z-bay.z) < 5.7
+        if (Math.hypot(x-rebuild.x,z-rebuild.z)<2.6) return nearBay ? bench : engineOnly
         if (x > 3.65 && z > -6.48) return nearBay ? corner : trail
         if (z < -8.13 && z > -12.98 && x > -3.27 && x < 4.42) return nearBay ? both : bikesOnly
         const visiting = guest && bySofa(position)
@@ -314,7 +342,12 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function step(dt: number, eye?: T.Vector3) {
-        let moving = false
+        let moving = lastTurn !== shaft.rotation.y
+        if (moving) {
+            lastTurn = shaft.rotation.y
+            // The net rotation relative to the housing is one third of the shaft's.
+            rotor.rotation.y = -2 * lastTurn / 3
+        }
         if (eye && guest) guest(eye,dt,state.softLights)
         const ease = (value: number, target: number, speed: number) => {
             if (value === target) return value

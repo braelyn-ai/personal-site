@@ -26,13 +26,13 @@ export const actions = {
     stairs: 'Take the stairs', podium: 'Walk to podium', dance: 'Dance on the floor',
     dance_podium: 'Dance on the podium', hands: 'Raise hands', booth: 'Inspect DJ booth', poster: 'Why This poster',
     lift: 'Operate lift', lights: 'Pop-up headlights', cabin: 'Sit in RX-7', bedroom: 'Try bedroom door',
-    fridge: 'Open fridge', ellie: 'Visit Ellie', mt10: 'Yamaha MT-10 SP', duke: 'Super Duke',
+    rebuild: 'Mazda 13B', fridge: 'Open fridge', ellie: 'Visit Ellie', mt10: 'Yamaha MT-10 SP', duke: 'Super Duke',
     exc500: 'KTM 500 EXC-F', fe501: 'Husqvarna FE 501s', blue: 'Blue Shoei', orange: 'Orange Shoei',
     vinyl: 'Play or pause vinyl', moon_palace: 'Moon Palace sleeve', cold_earth: 'Cold Earth sleeve',
     local_record: 'Play local audio',
     // Historical visits can still contain the former photo viewer actions.
     photo_driver: 'Photo · driver’s seat', photo_hood: 'Photo · hood',
-    xt5: 'Fujifilm X-T5', mju: 'Olympus Stylus Epic', a7: 'Minolta α-7', gr3: 'Ricoh GR III', fe: 'Nikon FE',
+    xt5: 'Fujifilm X-T5', mju: 'Olympus Stylus Epic', a7: 'Minolta α-7', gr3: 'Ricoh GR III ING Edition', fe: 'Nikon FE',
 }
 
 export type ActionId = keyof typeof actions

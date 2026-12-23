@@ -306,33 +306,48 @@ def stylus_epic():
         tube((x,41,-16),(x,41,-18),2.65,black,RUBBER,12)
 
 
-def gr_iii():
-    body(0,0,0,109,61,25,6,enamel)
+def gr_iii_ing():
+    # ING Edition. Green leather on both sides, with the original graphite
+    # shell exposed around the controls and along the bottom of the grip.
+    leather, anodised, graphite = 0x147957, 0x16a677, 0x303235
+    body(0,0,0,109,61,25,6,graphite)
     box(0,50,12.5,101,.52,.45,black)
-    body(-37,3,6,35,50,28,8,rubber,HIDE)
-    body(-37,52,6,35,9,28,8,satin)
+    body(-37,0,6,35,4,28,6,graphite)
+    body(-37,4,6,35.6,46,28.8,6,leather,HIDE)
+    shell([(50,35,28,6,-37,6),(55,35,28,6,-37,6),(61,35,21,6,-37,3)],graphite)
+    grip((-36,54,13),Y,8,4,black,STEEL,28)
     dial(-40,61,-4,9,4,black,mode)
-    body(-27,61,5,16,2,9,4,steel,STEEL)
+    body(-27,61,5,16,1.3,9,4,black,STEEL)
+    body(-27,62.3,5,14,1.2,7,3.4,anodised,STEEL)
     tube((-12,61,1),(-12,62.2,1),3.7,black,RUBBER,14)
+    ring((-12,62.2,1),Y,3,.32,anodised,STEEL,20,5)
     box(11,62,0,19,2,16,black,STEEL,.65)
     for s in (-1,1):
-        box(11+8*s,63,0,2,1,16,steel,STEEL)
+        box(11+8*s,63,0,3,1,16,iron,STEEL)
+    box(11,63,0,13,.85,16,steel,STEEL,.3)
+    badge((11,63.58,0),10.5,8.5,(1952,1048,84,48),yaw=pi,tilt=-pi/2)
     badge((44,7,12.8),12,6,gr)
     tube((-15,51,12.5),(-15,51,14),2.6,0x513b2a,LENS,16)
     with group(None,(13,30,12)):
-        lathe(origin,Z,[(0,29),(3,29),(4,28),(4,26),(6,26),(7,24),
-                       (14,24),(15,23),(15,21),(20,21),(21,20),(21,13)],black,STEEL,40)
-        ring((0,0,5),Z,26,.42,steel,STEEL,36,4)
+        # A separate bevel lets the green ring catch light all around
+        # the black telescoping barrel, including when seen edge-on.
+        lathe(origin,Z,[(0,29),(2,29),(2,26),(6,26),(7,24),
+                       (14,24),(15,23),(15,21),(20,21),(21,20),(21,13)],black,STEEL,48)
+        lathe(origin,Z,[(2,28.8),(5.4,28.8),(6,28.15),(6,26),(5.5,25.9)],
+              anodised,STEEL,64,caps=False)
         badge((0,0,21.2),41,41,(1862,842,168,168))
         box(0,0,19.5,25,21,5,enamel,PLASTIC,2)
         element(22,9,0x226288)
+    # The rear thumb patch narrows around the circular selector.
+    shell([(y,right+54.8,7.6,3.2,(right-54.8)/2,-10.2) for y,right in
+           [(15,-48),(25,-48),(30,-45),(34,-37),(46,-37)]],leather,HIDE)
     screen(13,30,-14,75,52)
-    buttons(-43,52,-12.5,2)
-    buttons(-33,52,-12.5,2)
-    buttons(-42,10,-12.5,1)
-    selector(-38,26,-12.5)
-    grip((-36,54,13),Y,8,5,black,STEEL,24)
-    box(-42,58,-13,15,4,3,satin,PLASTIC,1)
+    box(-49,42,-14,6,7,2,black,RUBBER,.75)
+    box(-49,42,-15,4.7,5.7,1,leather,PLASTIC,.45)
+    for x,y in [(-31,34),(-43,7),(-31,7)]:
+        buttons(x,y,-12.5,1)
+    selector(-37,21,-12.5)
+    grip((-34,48,-10),Y,6.6,4,black,STEEL,24)
 
 
 def carton(x,y,z,yaw,mono):
@@ -371,7 +386,7 @@ def camera_shelf():
             ('FujiXT5',-415,93,.22,x_t5),
             ('OlympusMju',-212,142,-.13,stylus_epic),
             ('MinoltaA7',-14,99,-.07,alpha_seven),
-            ('RicohGR3',185,127,.23,gr_iii),
+            ('RicohGR3',185,127,.23,gr_iii_ing),
             ('NikonFE',385,89,-.29,nikon_fe),
         ]:
             with group(name,(x,0,z),yaw):

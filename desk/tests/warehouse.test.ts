@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test'
 import { Box3, BoxGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
-import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
+import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, rebuild, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { contactSheet } from '../dev/src/home/photos'
 import { crossfade } from '../dev/src/home/record'
@@ -279,7 +279,7 @@ test('all five cameras can be picked up from the sofa aisle, turned and put back
     const remote = new Vector3(far.x,eye.y,far.y)
     const row = [
         ['FujiXT5','Fujifilm X-T5'], ['OlympusMju','Olympus Stylus Epic'], ['MinoltaA7','Minolta α-7'],
-        ['RicohGR3','Ricoh GR III'], ['NikonFE','Nikon FE'],
+        ['RicohGR3','Ricoh GR III ING Edition'], ['NikonFE','Nikon FE'],
     ]
     const board = new Box3().setFromObject(scene.getObjectByName('CameraShelf_Solid')!)
     expect(depth(board.min.x)).toBeGreaterThan(-.29)
@@ -393,6 +393,47 @@ test('the tyre rack aisle leads to both supermotos and all the way around the li
     }
     const toolbox = at(8.09,-9.6)
     expect(walkable(toolbox.x,toolbox.y)).toBeFalse()
+})
+
+test('reach the open 13B from the tyre aisle and hand-turn the shaft without moving the stand', async () => {
+    const { scene, state, home } = await mountedWarehouse()
+    const spot = at(7.4,-5.7)
+    for (const next of [at(7.4,-9.3), at(6.6,-9.77)]) {
+        move(spot,next.x-spot.x,next.y-spot.y)
+        expect(spot.distanceTo(next)).toBeLessThan(.001)
+    }
+    const base = at(rebuild.x,rebuild.z)
+    const blocked = spot.clone()
+    move(blocked,base.x-spot.x,base.y-spot.y)
+    expect(blocked.distanceTo(base)/entrance.units).toBeWithin(.45,.58)
+    const eye = new Vector3(spot.x,eyeHeight(spot.x,spot.y),spot.y)
+    const top = new Vector3(base.x,entrance.floor+rebuild.y*entrance.units,base.y)
+    const ray = new Raycaster(eye,top.clone().sub(eye).normalize())
+    const action = home.hit(ray)
+    expect(action?.label).toBe('inspect Mazda 13B')
+    action!.run()
+    const item = state.heldItem!
+    expect(home.nearby(eye)).toEqual([])
+    expect(item.pivot.getWorldPosition(new Vector3()).distanceTo(top)).toBeLessThan(.001)
+    const stand = scene.getObjectByName('Rebuild_Solid')!
+    const rotor = scene.getObjectByName('Rotor13B_Solid')!
+    const shaft = scene.getObjectByName('Shaft13B_Solid')!
+    const fixed = stand.matrixWorld.clone()
+    const axis = new Vector3(1,0,0)
+    const direction = (obj: typeof rotor) => axis.clone().transformDirection(obj.matrixWorld)
+    const gearStart = direction(rotor), shaftStart = direction(shaft)
+    for (const turn of [Math.PI/2, -Math.PI/3, Math.PI*2, 0]) {
+        item.pivot.rotation.y = turn
+        expect(home.step(1/60).moving).toBeTrue()
+        scene.updateMatrixWorld()
+        expect(direction(rotor).angleTo(gearStart)).toBeCloseTo(Math.abs(turn)/3,5)
+        expect(direction(shaft).angleTo(shaftStart)).toBeCloseTo(Math.acos(Math.cos(turn)),5)
+        const journal = rotor.parent!.getWorldPosition(new Vector3())
+        expect(journal.distanceTo(top)/entrance.units).toBeCloseTo(.0165,5)
+        expect(stand.matrixWorld.equals(fixed)).toBeTrue()
+    }
+    state.heldItem = undefined
+    expect(home.hit(ray)).toBe(action)
 })
 
 test('the two warehouse jackets select their own records independently of the turntable', () => {

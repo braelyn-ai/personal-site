@@ -1,5 +1,8 @@
 varying vec3 world, point, face, paint;
 varying vec2 surface;
+#ifdef SOLID
+varying vec2 machinedUV;
+#endif
 uniform sampler2D grain, sunlight, atlas, contact, deck;
 uniform mat4 toSun;
 uniform float time, spin, lightSize, lock, height, fridgeLight, headlights, rpm;
@@ -303,6 +306,9 @@ void main(){
         #endif
     #endif
     vec2 uv=abs(n.y)>.68?p.xz:(abs(n.x)>.68?p.zy:p.xy);
+    #ifdef SOLID
+    if(kind==43)uv=machinedUV;
+    #endif
     float detail=noise2(uv*282.);
     float fine=noise2(uv*62.);
     float medium=noise2(uv*9.);
@@ -316,6 +322,19 @@ void main(){
         rough=kind==1?.38:.153;
         reflectivity=kind==1?.18:.61;
         col*=.89+.19*patina;
+    }else if(kind==43 || kind==44){
+        // The rotor retains a thin film of oil. On the rough housing it
+        // collects in pits and along the edges of the coolant passages.
+        float grit=noise2(uv*975.);
+        float wet=smoothstep(.27,.76,.44*fine+.36*detail+.20*medium);
+        bool machined=kind==43;
+        float film=machined ? .80+.19*wet : wet*wet*.87;
+        col*=mix(vec3(.74,.72,.69),vec3(.45,.32,.145),film);
+        col*=.56+.57*grit+.29*detail;
+        rough=mix(.56,.115,film);
+        metal=machined?.80:.55;
+        reflectivity=.115+.32*film;
+        n=normalize(n+vec3(detail-.5,grit-.5,fine-.5)*mix(.18,.024,film));
     }else if(kind==37){
         // Brushed titanium. Long soft reflections wrap the silencer,
         // with a finer band where the floor meets the right windows.
@@ -586,6 +605,14 @@ void main(){
     float lobe=pow(max(0.,dot(n,halfVector)),mix(194.,8.,rough));
     spec+=direct*lobe*fresnel*(2.5-rough);
     spec+=skylight*(.009+fresnel*.108)*(1.-rough)*(.68+.32*r.y);
+    if(kind==43){
+        // Warm oil in the recesses, narrow vertical reflections on the journals.
+        vec2 wall=r.xz/max(length(r.xz),.01);
+        float glint=pow(max(0.,dot(wall,vec2(-.76,.65))),26.);
+        glint+=.63*pow(max(0.,dot(wall,vec2(.15,.988))),78.);
+        spec=spec*vec3(.54,.36,.19)+.21*fresnel*vec3(1.,.51,.18);
+        spec+=glint*(1.-abs(n.y))*vec3(.82,.61,.41);
+    }
     vec3 lit=col*(ambient*ao+direct*mix(.62,1.,ao))*(1.-metal*.4)+spec*ao*mix(vec3(1.),col,metal*.62);
     gl_FragColor=vec4(max(vec3(.001),lit),1.);
 }

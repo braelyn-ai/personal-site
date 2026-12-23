@@ -31,6 +31,9 @@ export function cameraArt(c: CanvasRenderingContext2D) {
     type('A  125  1.4',1730,1023,126,23,ink,'bold 100px monospace')
     type('– · · · 0 · · · +     [24]',1730,1051,126,13)
     type('35mm 1:2.8',1953,1023,78,15,red)
+    // Engraved hot shoe cover on the green GR III.
+    type('GRow',1956,1050,76,19,chalk)
+    type('iNG',1956,1072,76,22,chalk)
 
     function ring(x: number, y: number, size: number, upper: string, lower: string, color: string) {
         c.save()

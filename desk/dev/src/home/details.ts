@@ -264,7 +264,8 @@ export async function details() {
             }
             type('km/h',-11,49,22,6,'#ababaa')
             type('MPH',-16,59,32,9,orange)
-            for (const [y,digits] of [[-36,'222802'],[21,'0000']] as const) {
+            // The mileage when the RX-7's engine came out for its rebuild.
+            for (const [y,digits] of [[-36,'227802'],[21,'0000']] as const) {
                 for (const [index,digit] of Array.from(digits).entries()) {
                     const x=(index-digits.length/2)*12
                     const trip=y>0 && index===3
