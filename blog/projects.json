@@ -1,5 +1,13 @@
 [
     {
+        "title": "braelyn.ai · Afterhours",
+        "slug": "braelyn-ai-afterhours",
+        "date": "2026-12-23",
+        "url": "https://braelyn.ai/",
+        "description": "Get up from my desk and turn around. There’s a Berlin techno club downstairs, a crowd dancing to the record and, through a side door, a warehouse with my RX-7 and our bikes.",
+        "cover": "https://braelyn.ai/afterhours.jpg"
+    },
+    {
         "title": "berghain.lol",
         "slug": "berghain-lol",
         "date": "2026-11-23",
@@ -16,11 +24,11 @@
         "cover": "https://passband.app/og.png"
     },
     {
-        "title": "braelyn.ai",
+        "title": "braelyn.ai · The original desk",
         "slug": "braelyn-ai",
         "date": "2025-12-10",
-        "url": "https://braelyn.ai",
-        "description": "My personal site: a 3D desk above a Berlin techno club, built in Three.js. The monitor runs a real Linux terminal, the bass comes up through the floor, and there are a lot of easter eggs.",
+        "url": "https://braelyn.ai/old/",
+        "description": "The first version of my Three.js desk above a Berlin techno club. The monitor runs a real Linux terminal, the bass comes up through the floor, and there are a lot of easter eggs.",
         "cover": "https://braelyn.ai/social.jpg"
     }
 ]

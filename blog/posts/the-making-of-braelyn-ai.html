@@ -4,22 +4,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="A deep dive into the technical architecture behind braelyn.ai - Three.js, custom GLSL shaders, WebSocket terminals, spatial audio, and hidden horror game Easter eggs.">
+    <meta name="description" content="How a trip to Berlin led to a 3D desk, and how the bass coming through the floor became a techno club you can walk into.">
     <meta name="keywords" content="Three.js, WebGL, 3D web development, GLSL shaders, xterm.js, E2B sandbox, spatial audio, web audio API, personal website, creative coding">
     <meta name="author" content="Braelyn Boynton">
     <meta property="og:title" content="The Making of Braelyn.ai">
-    <meta property="og:description" content="How a crisis of identity, a trip to Berlin, and the discovery of Berghain inspired the design of braelyn.ai.">
-    <meta property="og:image" content="https://blog.braelyn.ai/assets/me.jpg">
+    <meta property="og:description" content="How a trip to Berlin led to a 3D desk, and how the bass coming through the floor became a techno club you can walk into.">
+    <meta property="og:image" content="https://blog.braelyn.ai/assets/afterhours-floor.jpg">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html">
     <meta property="og:site_name" content="Braelyn's Blog">
     <meta property="article:published_time" content="2025-12-20">
+    <meta property="article:modified_time" content="2026-12-23">
     <meta property="article:author" content="Braelyn Boynton">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:creator" content="@braelyn_ai">
     <meta name="twitter:title" content="The Making of Braelyn.ai">
-    <meta name="twitter:description" content="How a crisis of identity, a trip to Berlin, and the discovery of Berghain inspired the design of braelyn.ai.">
-    <meta name="twitter:image" content="https://blog.braelyn.ai/assets/me.jpg">
+    <meta name="twitter:description" content="How a trip to Berlin led to a 3D desk, and how the bass coming through the floor became a techno club you can walk into.">
+    <meta name="twitter:image" content="https://blog.braelyn.ai/assets/afterhours-floor.jpg">
     <title>The Making of Braelyn.ai · Braelyn Boynton</title>
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
     <link rel="apple-touch-icon" href="../assets/icon.png">
@@ -39,16 +40,16 @@
           "@type": "BlogPosting",
           "@id": "https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html",
           "headline": "The Making of Braelyn.ai",
-          "description": "How a crisis of identity, a trip to Berlin, and the discovery of Berghain inspired the design of braelyn.ai.",
+          "description": "How a trip to Berlin led to a 3D desk, and how the bass coming through the floor became a techno club you can walk into.",
           "datePublished": "2025-12-20",
-          "dateModified": "2025-12-20",
+          "dateModified": "2026-12-23",
           "author": { "@id": "https://braelyn.ai/#braelyn" },
           "publisher": { "@id": "https://braelyn.ai/#braelyn" },
           "mainEntityOfPage": {
             "@type": "WebPage",
             "@id": "https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html"
           },
-          "image": "https://blog.braelyn.ai/assets/me.jpg",
+          "image": "https://blog.braelyn.ai/assets/afterhours-floor.jpg",
           "inLanguage": "en-US",
           "isPartOf": { "@id": "https://blog.braelyn.ai/#blog" }
         },
@@ -74,11 +75,39 @@
     <header>
         <p><a href="../">← Back to all posts</a></p>
         <h1>The Making of Braelyn.ai</h1>
-        <p><time datetime="2025-12-20">December 20, 2025</time></p>
+        <p><a href="#original" aria-label="Jump to the original post from December 20, 2025"><time datetime="2025-12-20">Dec 20, 2025</time></a> · Updated <time datetime="2026-12-23">Dec 23, 2026</time></p>
     </header>
 
     <main>
         <article>
+            <h2 id="afterhours">You can get up now</h2>
+            <p>
+                At <a href="https://braelyn.ai/old/">my original desk</a>, you could hear the bass coming through the floor.
+                Now you can go downstairs. Open <a href="https://braelyn.ai/">braelyn.ai</a>, press Space
+                (or tap <strong>stand</strong> on your phone) and turn around.
+            </p>
+            <a href="../assets/afterhours-floor.jpg">
+                <img src="../assets/afterhours-floor.jpg" width="1440" height="756" alt="The view from the dance floor, with two beams crossing above the crowd between the speaker stacks.">
+            </a>
+            <p>
+                Watch two people next to each other. One might be shuffling while the other barely shifts their weight.
+                The record’s playback position gives them the same beat. Each dancer changes steps every two to six bars.
+                To keep a planted boot from skating across the floor, I use inverse kinematics to work out where the knee
+                goes as the hips move.
+            </p>
+            <p>
+                All 16 outfits fit the same skeleton. I pack the joint positions and rotations for the whole crowd
+                into one texture, one row per person. A vertex shader reads the right row and moves the mesh.
+            </p>
+            <p>
+                Face the DJ and turn right to find the warehouse. Your browser starts fetching it on the way over,
+                so you can sit down at my desk without first downloading an entire RX-7.
+            </p>
+            <a href="../assets/afterhours-warehouse.jpg">
+                <img src="../assets/afterhours-warehouse.jpg" width="1440" height="756" loading="lazy" alt="My white RX-7 on the lift in the sunlit warehouse, with the kitchen and the stairs to the loft behind it.">
+            </a>
+            <hr>
+            <h2 id="original">The original desk · 2025</h2>
             <p>
                 The first time I visited Berlin, my life was in crisis. Everything that I knew, the life I had built, was all in question. I had recently come out, lost my closest friends because of it, and was on my first stop while traveling in search of finding myself truly.
             </p>
@@ -193,7 +222,7 @@
 
             <h3>Performance Considerations</h3>
             <p>
-                A 3D web experience needs to run on everything from gaming PCs to phones. Key optimizations include:                    fff
+                A 3D web experience needs to run on everything from gaming PCs to phones. Key optimizations include:
             </p>
             <ul>
                 <li><strong>Meshopt compression</strong> – Models are 60-80% smaller than uncompressed glTF</li>

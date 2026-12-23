@@ -187,8 +187,9 @@ def generate_sitemap(posts, rides, urbex, notes, projects):
         ET.SubElement(url, "lastmod").text = lastmod
 
     dated = [(e, modified_date(e)) for e in posts + rides + urbex]
-    latest = max((d for _, d in dated), default=None)
-    add(f"{BLOG_URL}/", max([latest] + [n["date"] for n in notes[:1]]))
+    entry_dates = [d for _, d in dated]
+    project_dates = [p["date"] for p in projects if p.get("date")]
+    add(f"{BLOG_URL}/", max(entry_dates + [n["date"] for n in notes[:1]] + project_dates, default=None))
     if posts:
         add(f"{BLOG_URL}/posts/", max(modified_date(p) for p in posts))
     if notes:
@@ -200,7 +201,7 @@ def generate_sitemap(posts, rides, urbex, notes, projects):
     if urbex:
         add(f"{BLOG_URL}/urbex/", max(modified_date(u) for u in urbex))
     if projects:
-        add(f"{BLOG_URL}/projects/", latest)
+        add(f"{BLOG_URL}/projects/", max(project_dates or entry_dates, default=None))
     for entry, lastmod in sorted(dated, key=lambda x: x[0]["date"], reverse=True):
         add(url_for(entry), lastmod)
 
