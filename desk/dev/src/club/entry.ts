@@ -24,10 +24,11 @@ export function loading(state: AppState) {
     status.setAttribute('role', 'status')
     status.textContent = 'loading…'
     status.hidden = false
-    return () => {
+    return (warehouseMessage = '') => {
         if (status.className !== 'loading') return
         if (!state.isIntro) {
-            status.hidden = true
+            if (warehouseMessage && status.textContent !== warehouseMessage) status.textContent = warehouseMessage
+            status.hidden = !warehouseMessage
             return
         }
         if (!state.doorUI) return

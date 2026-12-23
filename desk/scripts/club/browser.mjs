@@ -162,6 +162,19 @@ async function desktop(browser, url) {
     await page.addInitScript(() => {
         HTMLCanvasElement.prototype.requestPointerLock = () => Promise.reject(new Error('denied'))
     })
+    // Drop the floor shadows and interrupt the first model request. Hold
+    // the retry until the visitor has actually walked up to the inner door.
+    let attempts = 0, shadows = 0, resume
+    const paused = new Promise(resolve => { resume = resolve })
+    await page.route('**/footprint.png', route => {
+        shadows++
+        return route.fulfill({ status: 404 })
+    })
+    await page.route('**/warehouse.glb', async route => {
+        if (++attempts === 1) return route.fulfill({ status: 503 })
+        await paused
+        return route.continue()
+    })
     await page.goto(url)
     await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
     await page.keyboard.press('Enter')
@@ -195,6 +208,19 @@ async function desktop(browser, url) {
     await page.mouse.up()
     await page.mouse.move(254, 245)
     await page.locator('.keyboard-actions').getByText('DJ booth').waitFor({ state: 'attached' })
+    await page.mouse.move(617, 269)
+    await page.keyboard.down('w')
+    try {
+        await page.getByText('retrying warehouse…').waitFor()
+        resume()
+        await page.locator('.keyboard-actions').getByText('look inside the RX-7').waitFor({ state: 'attached' })
+        assert.ok(!await page.locator('#app').isVisible())
+        assert.equal(attempts, 2)
+        assert.equal(shadows, 1)
+    } finally {
+        resume()
+        await page.keyboard.up('w')
+    }
     await page.keyboard.press('Escape')
     await page.locator('.resume-look').waitFor()
     await page.keyboard.press('Escape')
@@ -204,7 +230,7 @@ async function desktop(browser, url) {
     assert.deepEqual(errors, [])
     assert.equal((await report()).device, 'desktop')
     await page.close()
-    console.log('Passed desktop Space, mouse look, E on the stairs, and cursor restoration.')
+    console.log('Passed desktop Space, mouse look, E on the stairs, warehouse recovery and cursor restoration.')
 }
 
 const server = await createServer({

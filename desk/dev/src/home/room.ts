@@ -26,9 +26,12 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     building.visible = false
     const interactive = mechanisms(state,listener)
     const resolution = Math.min(renderer.capabilities.maxTextureSize, mobile ? 2048 : 3072)
+    // White leaves the floor lit while the baked contact shadows download.
+    const unshaded = new T.DataTexture(new Uint8Array([255]), 1, 1, T.RedFormat)
+    unshaded.needsUpdate = true
     const uniforms = {
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
-        atlas: { value: null as T.Texture | null }, contact: { value: null as T.Texture | null },
+        atlas: { value: null as T.Texture | null }, contact: { value: unshaded as T.Texture },
         deck: { value: turntablePrint() },
         relaxHair: { value: interactive.relaxHair },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 }, rpm: { value: 0 },
@@ -84,18 +87,30 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
 
     let reflect: ReturnType<typeof vanityMirror>
     let prints: ReturnType<typeof contactSheet>
+    // Start the artwork once. A slow print or a missing shadow map must
+    // never lock the inner door or make us download the geometry again.
+    async function applyTexture(slot: T.IUniform<T.Texture | null>, image: Promise<T.Texture>) {
+        try {
+            const texture = await image
+            slot.value?.dispose()
+            slot.value = texture
+        } catch (error) {
+            console.warn('Workshop texture unavailable', error)
+        }
+    }
     let pending = false
-    let retry = 0
+    let retryAt = 0, failures = 0
     async function load(loader: GLTFLoader) {
-        if (state.warehouseReady || pending || performance.now() < retry) return
+        if (state.warehouseReady || pending || performance.now() < retryAt) return
         pending = true
         try {
-            const [{ scene }, sheet, contact, labels] = await Promise.all([
-                loader.loadAsync(warehouseUrl), graphics(), new T.TextureLoader().loadAsync(contactUrl), details(),
-            ])
-            uniforms.atlas.value = sheet
-            decals.value = labels
-            uniforms.contact.value = contact
+            const model = loader.loadAsync(warehouseUrl)
+            if (!failures) {
+                void applyTexture(uniforms.contact, new T.TextureLoader().loadAsync(contactUrl))
+                void applyTexture(uniforms.atlas, graphics())
+                void applyTexture(decals, details())
+            }
+            const { scene } = await model
             scene.traverse(child => {
                 if (!(child instanceof T.Mesh)) return
                 const kind = child.name.startsWith('Outside') && child.material.name === 'Solid' ? 'Outside' : child.material.name
@@ -108,7 +123,8 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             reflect = vanityMirror(building,renderer,mobile)
             state.warehouseReady = true
         } catch (error) {
-            retry = performance.now() + 6000
+            retryAt = performance.now() + 1000 * 2 ** Math.min(failures, 3)
+            failures++
             console.warn('Workshop model unavailable', error)
         } finally {
             pending = false
@@ -119,8 +135,11 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         const active = !state.isIntro && !state.isEmergencyStopped && state.clubReady
         // A brief flash of the floor in the desk sequence is not an
         // approach to the warehouse. Avoid loading the model over the cut.
-        if (active && !state.trip && camera.position.z > 28 && camera.position.x < 14) void load(loader)
-        building.visible = active && state.warehouseReady && camera.position.x < -61
+        const approaching = !state.trip && camera.position.z > 28 && camera.position.x < 14
+        const pastOuterDoor = camera.position.x < -61
+        if (active && !state.warehouseReady && (approaching || pastOuterDoor)) void load(loader)
+        building.visible = active && state.warehouseReady && pastOuterDoor
+        if (active && pastOuterDoor && !state.warehouseReady) return failures ? 'retrying warehouse…' : 'loading warehouse…'
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
         uniforms.rpm.value = state.engineRpm ?? 0

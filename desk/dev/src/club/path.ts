@@ -1,11 +1,11 @@
 import { MathUtils, Vector2 } from 'three'
 import { occupied } from './guests'
-import { entrance, onGallery, warehouseFloor, warehouseWalk } from '../home/plan'
+import { entrance, onGallery, soundLock, warehouseFloor, warehouseWalk } from '../home/plan'
 
 // Floor plan in Blender world coordinates (X, Z). Inset each edge so a
 // visitor can look straight down without putting the lens through a rail.
 export function walkable(x: number, z: number, homeReady = true, upper = false) {
-    if (x < -44.8) return warehouseWalk(x, z, homeReady, upper)
+    if (x < soundLock.clubX) return warehouseWalk(x, z, homeReady, upper)
     const side = Math.abs(x)
     if (z < -2 || z > 165.5 || side > 44.8 || occupied(x,z)) return false
     // Both side aisles continue behind the stacks. Pass either end of
@@ -38,9 +38,20 @@ export function walkable(x: number, z: number, homeReady = true, upper = false) 
 // rails, and substep long frames so the camera never crosses a narrow barrier.
 export function move(position: Vector2, dx: number, dz: number, homeReady = true, upper = false) {
     const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / .5)
+    if (!steps) return upper
+    const stepX = dx / steps
     for (let i = 0; i < steps; i++) {
-        if (walkable(position.x + dx / steps, position.y, homeReady, upper)) position.x += dx / steps
-        if (walkable(position.x, position.y + dz / steps, homeReady, upper)) position.y += dz / steps
+        const x = position.x + stepX
+        let stepZ = dz / steps
+        if (walkable(x, position.y, homeReady, upper)) position.x = x
+        else if (Math.abs(dx) > Math.abs(dz) && Math.abs(position.y - entrance.z) < soundLock.halfOpening &&
+            ((position.x >= soundLock.clubX && x < soundLock.clubX) ||
+             (position.x <= soundLock.loftX && x > soundLock.loftX))) {
+            // The eye is inside the opening but a shoulder caught the jamb.
+            // Spend this blocked step sliding inwards, without turning the view.
+            stepZ = Math.sign(entrance.z - position.y) * Math.abs(stepX)
+        }
+        if (walkable(position.x, position.y + stepZ, homeReady, upper)) position.y += stepZ
         upper = onGallery(position.x, position.y, upper)
     }
     return upper

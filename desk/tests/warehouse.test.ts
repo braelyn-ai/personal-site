@@ -84,6 +84,40 @@ test('the entire sound lock can be walked in both directions without using a doo
     }
 })
 
+test('walking at either visible edge slides past the jamb without pulling in passers-by', () => {
+    for (const sign of [-1, 1]) for (const side of [-1, 1]) {
+        const x = sign < 0 ? -40 : -81
+        const p = new Vector2(x, entrance.z + side * 4.5)
+        for (let i = 0; i < 180; i++) {
+            const prev = p.clone()
+            move(p, sign * .25, 0)
+            expect(p.distanceTo(prev)).toBeLessThanOrEqual(.25)
+            expect(walkable(p.x, p.y)).toBeTrue()
+        }
+        expect(sign * (p.x - x)).toBeGreaterThan(42)
+        expect(Math.abs(p.y - entrance.z)).toBeLessThan(3.08)
+
+        const wall = new Vector2(x, entrance.z + side * 5)
+        move(wall, sign * 12, 0)
+        expect(Math.abs(wall.x - x)).toBeLessThan(5)
+        expect(wall.y).toBe(entrance.z + side * 5)
+        const along = wall.clone()
+        move(along, 0, -side * 10)
+        expect(along.x).toBe(wall.x)
+        expect(along.y).toBe(entrance.z - side * 5)
+    }
+})
+
+test('an angled approach can reverse while loading and resume when the inner door opens', () => {
+    const p = new Vector2(0, 62)
+    move(p, -88, 33, false)
+    expect(p.x).toBeWithin(-69.61, -69)
+    move(p, 31, 0, false)
+    expect(p.x).toBeGreaterThan(-44.8)
+    move(p, -41, 0, true)
+    expect(p.x).toBeLessThan(entrance.x)
+})
+
 test('the floating steps rise continuously to a locked door and an upstairs gallery', () => {
     const p = at(-7.3,-5.22)
     let upper = move(p,0,1.16*8)

@@ -2,6 +2,7 @@ import { interact } from '../easterEggs'
 import { periodOf } from './rhythm'
 import * as THREE from 'three'
 import type { AppState } from '../types'
+import { soundLock } from '../home/plan'
 import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, routeToFloor, routeToPodium,
     seatedPitch, stepDistance } from './path'
 
@@ -83,7 +84,7 @@ export class Walk {
             !inspecting(this.state) && this.state.clubReady
     }
 
-    get inPassage() { return this.position.x < -44.8 }
+    get inPassage() { return this.position.x < soundLock.clubX }
     get changingSeat() { return !!this.transfer }
     get upstairs() { return this.upper }
     get downstairs() { return this.inPassage || this.position.y >= 25 }

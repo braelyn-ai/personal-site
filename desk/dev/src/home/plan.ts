@@ -3,6 +3,9 @@ import { MathUtils } from 'three'
 // The passage is on the west wall (negative X). In the workshop we
 // measure in metres, with -Z ahead as you enter, +X on the window side.
 export const entrance = { x: -74, z: 79, floor: -27, units: 8 }
+// Inset the walking lane for shoulders. The door frames themselves have
+// 4.63 units of clearance on either side of the centreline.
+export const soundLock = { clubX: -44.8, loftX: entrance.x - .29 * entrance.units, halfOpening: 4.6 }
 export const across = (z: number) => (entrance.z - z) / entrance.units
 export const depth = (x: number) => (x - entrance.x) / entrance.units
 export const bay = { x: 2.26, z: -5.75, yaw: -.96 }
@@ -48,7 +51,7 @@ export function warehouseFloor(x: number, z: number, upper = false) {
 
 export function warehouseWalk(x: number, z: number, ready: boolean, upper = false) {
     const u = across(z), v = depth(x)
-    if (v > -.29) return Math.abs(u) < .385 && (ready || x >= -69.6)
+    if (x > soundLock.loftX) return Math.abs(u) < .385 && (ready || x >= -69.6)
     if (Math.abs(u) > 9.09 || v < -17.91) return false
 
     // A continuous path up the floating treads, across the gallery and

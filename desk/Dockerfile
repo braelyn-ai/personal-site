@@ -29,6 +29,13 @@ FROM nginx:alpine
 # Copy built assets from builder
 COPY --from=builder /app/dist /usr/share/nginx/html
 
+# Tabs opened before a deploy may still ask for the previous warehouse
+# filenames when they reach the dance floor. Keep the aliases private.
+RUN cd /usr/share/nginx/html/dev/assets && mkdir -p /srv/warehouse && \
+    ln -s "$PWD"/warehouse-*.glb /srv/warehouse/warehouse.glb && \
+    ln -s "$PWD"/footprint-*.png /srv/warehouse/footprint.png && \
+    test -s /srv/warehouse/warehouse.glb && test -s /srv/warehouse/footprint.png
+
 # Copy custom nginx config for SPA routing
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 

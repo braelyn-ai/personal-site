@@ -195,9 +195,8 @@ function start(renderer: THREE.WebGLRenderer) {
     const animate = createAnimationLoop({
         walk,
         updateRoom(time) {
-            updateLoading()
             hall.update(time)
-            home.update(time, loader)
+            updateLoading(home.update(time, loader))
             updateControls()
         },
         beforeRender: budget.beforeRender,

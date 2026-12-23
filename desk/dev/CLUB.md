@@ -88,7 +88,7 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 
 The seated camera sits at `(0.5, 3.04, 5.54)` with a 75° vertical field of view on a widescreen desktop. On narrow screens the lens widens to keep the desk controls visible. Looking only rotates the camera. Positive Z leads to the club. The gallery floor is at Y = −9, the dance floor at Y = −27 and the top of the podium at Y = −22. The Blender scripts convert Three.js coordinates to `(x, -z, y)`. Keep `path.ts` in sync when changing rail, stair and column positions.
 
-The warehouse uses metres. Its door maps to `(-74, -27, 79)` in club coordinates. The room extends along negative X with eight scene units per metre. The two leaves of each sliding door close before the other pair opens. The club and workshop share the short corridor, so you can turn back while the new model downloads.
+The warehouse uses metres. Its door maps to `(-74, -27, 79)` in club coordinates. The room extends along negative X with eight scene units per metre. The two leaves of each sliding door close before the other pair opens. At either end, walking into the edge of the opening slides your shoulder clear of the frame. You can turn back while the warehouse loads. The inner door opens as soon as the geometry is ready, even if the artwork or floor shadows are still downloading.
 
 To regenerate models, install Blender 4.5 LTS on the command path and use a fully populated media folder. The script prints the temporary directory containing the editable hall, the dancer lineup, the warehouse and the intermediate exports.
 
@@ -118,6 +118,8 @@ ffmpeg -i /tmp/daybreak.wav -codec:a libmp3lame -b:a 160k -metadata title=Daybre
 
 The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Credits](public/credits.txt) are also served at `/dev/credits.txt`.
 
+An open tab may reach the dance floor after a deployment. If the requested warehouse model or shadow map has rotated out, nginx uses the private links in `/srv/warehouse` to serve the current file with `Cache-Control: no-store`. Keep the model names, material slots and coordinate system compatible with the previous client when updating these two assets.
+
 ## Verify and build
 
 ```sh
@@ -126,7 +128,7 @@ bun run build
 bun run preview
 ```
 
-Install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser or `--desktop` to check standing, mouse look, E and the seated cursor. The touch test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
+Install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser or `--desktop` to check standing, mouse look, E and the seated cursor. The desktop test interrupts the warehouse download and withholds the floor shadows, then checks that the door opens on retry. The touch test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
 
 Vite builds the homepage and admin first, then bundles the preview into `dist/dev/`. The preview uses absolute asset paths under `/dev/` so both `/dev` and `/dev/` work on nginx. The Docker context omits original media. Set the bucket URL for production. The preview defaults to the public bucket inside Docker. For an independent static deployment from an LFS pointer checkout, set the bucket and blog URLs explicitly when building. The Vite preview proxy only runs locally.
 
