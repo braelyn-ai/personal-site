@@ -112,8 +112,8 @@ export function seatedPitch(yaw: number, fov: number, drop: number, behind: numb
     return Math.atan2(-drop, .55-behind*Math.cos(yaw)) + MathUtils.degToRad(fov/2)
 }
 
-export function stepDistance(lateral: number, slope: number) {
-    return 5.84 * (1-.39*Math.abs(lateral)) * (1-.68*Math.abs(slope))
+export function stepDistance(lateral: number, slope: number, run = 0) {
+    return (5.84+1.52*run) * (1-.39*Math.abs(lateral)) * (1-.68*Math.abs(slope))
 }
 
 export function nearChair(x: number, z: number) {

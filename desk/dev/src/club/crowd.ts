@@ -5,6 +5,7 @@ import type { Walk } from './walk'
 import { gallery } from './guests'
 import { choreographer, crowdLayout, joints, wardrobeSize } from './choreography'
 import { crowdCue } from './steps'
+import { passingCrowd } from './sidestep'
 import { periodOf } from './rhythm'
 import { eyeHeight } from './path'
 import { bay, driver, entrance } from '../home/plan'
@@ -157,12 +158,10 @@ export async function fillFloor(
     const frustum = new THREE.Frustum()
     const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,7,118))
     const corner = new THREE.Box3(new THREE.Vector3(-47,-27,121),new THREE.Vector3(47,-9,167))
-    const shifts = people.map(() => ({ offset:new THREE.Vector2(), side:new THREE.Vector2() }))
-    const lastStep = new THREE.Vector2(), travel = new THREE.Vector2()
+    const passing = passingCrowd(people,palette.music)
     const tint = new THREE.Color()
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const detail = mobile ? 20 : 29
-    let previous = -1
     let lastPose = -1
     const posed = new Set<number>()
 
@@ -245,22 +244,19 @@ export async function fillFloor(
         // or a turn of the head shouldn't part the crowd.
         const px = visitor.visible ? walk.position.x : camera.position.x
         const pz = visitor.visible ? walk.position.y : camera.position.z
-        travel.set(px,pz).sub(lastStep)
-        const cut = travel.lengthSq() >= 12
-        const crossing = !cut && travel.lengthSq() > .001
-        travel.normalize()
-        lastStep.set(px,pz)
+        const now = performance.now() / 1000
+        const period = periodOf(state.track)
+        // Take the step even outside the frustum. Looking back over your
+        // shoulder should catch someone stepping back into their spot.
+        passing.update(px,pz,now,beat,period,camera.position.y < -4,walk.course)
         const inClub = frustum.intersectsBox(floor) && throughDoors(floor)
         const inCorner = camera.position.z > 104 && frustum.intersectsBox(corner)
         if (!inClub && !inCorner) {
             for (const mesh of batches) mesh.visible = false
             return
         }
-        const now = performance.now() / 1000
         const casting = shadows.begin(now)
-        const elapsed = previous < 0 ? 1 : Math.min(.25,now-previous)
-        previous = now
-        const tick = Math.floor(beat * periodOf(state.track) * 60)
+        const tick = Math.floor(beat * period * 60)
         if (tick !== lastPose) {
             lastPose = tick
             posed.clear()
@@ -272,50 +268,28 @@ export async function fillFloor(
             const { x,z,size,breadth,yaw,role } = dancer
             if (role === 'visitor') continue
             if (role === 'corner' || role === 'washroom' ? !inCorner : !inClub) continue
-            let clearance = 1
-            const edge = role==='edge'
-            const dancing = role==='floor' || edge
+            const step = passing.states[i]
+            const dancing = !!step
             const dj = role === 'dj'
             const upstairs = role==='gallery' || role==='balcony'
             const ground = upstairs ? gallery.floor : dj ? -23.66 : -27
+            const cx = x+(step?.offset.x ?? 0), cz = z+(step?.offset.y ?? 0)
             const mask = casting && (dancing || role==='pillar' || upstairs) ?
-                shadows.affects(x,z,ground+7) : 0
-            sphere.center.set(x,ground+7,z)
+                shadows.affects(cx,cz,ground+7) : 0
+            sphere.center.set(cx,ground+7,cz)
             const visible = frustum.intersectsSphere(sphere)
             if (!visible && !mask) continue
-            const dx = x-px, dz = z-pz
-            const distance = Math.hypot(dx,dz)
-            // Pick a side as the visitor approaches, then keep it until
-            // they've passed. A radial push alone would carry a dancer
-            // down the aisle and snap them back through the camera.
-            const { offset: shift, side } = shifts[i]
-            const near = dancing && distance<7.8 && camera.position.y < -4
-            if (!near || cut) side.set(0,0)
-            if (near && side.lengthSq()===0) {
-                if (edge && Math.abs(x)>32) {
-                    // Give way across the aisle, away from the adjacent
-                    // columns, instead of backing up into a speaker stack.
-                    side.set(Math.sign(x),0)
-                } else if (crossing) side.set(travel.y,-travel.x)
-                else if (distance<.001) side.set(1,0)
-                else side.set(dx,dz).normalize()
-                if (dx*side.x+dz*side.y<0) side.negate()
-            }
-            const reach = near ? THREE.MathUtils.clamp((edge ? 5.94 : 5.12)-dx*side.x-dz*side.y,0,edge ? 6.1 : 5.32) *
-                (1-THREE.MathUtils.smoothstep(distance,3.8,7.8)) : 0
-            if (cut) shift.copy(side).multiplyScalar(reach)
-            else {
-                shift.x = THREE.MathUtils.damp(shift.x, side.x*reach, 15, elapsed)
-                shift.y = THREE.MathUtils.damp(shift.y, side.y*reach, 15, elapsed)
-            }
-            if (near) {
-                if (Math.hypot(dx+shift.x,dz+shift.y)<1.9) continue
-                clearance = THREE.MathUtils.smoothstep(distance,3.4,6.8)
-            }
-            position.set(x+shift.x,ground,z+shift.y)
+            const distance = Math.hypot(cx-px,cz-pz)
+            if (step && distance<1.9 && camera.position.y < -4) continue
+            position.set(cx,ground,cz)
             const mesh = dj ? resident : outfits[dancer.outfit][distance < detail ? 0 : 1]
-            if (!posed.has(i)) {
-                palette.pose(i,dancer,beat,clearance)
+            if (step?.active) {
+                // A step has its own clock, including with music motion off.
+                palette.dancePose(i,dancer,beat,1-step.tuck,step)
+                posed.delete(i)
+                changed = true
+            } else if (!posed.has(i)) {
+                palette.pose(i,dancer,beat)
                 changed = true
                 posed.add(i)
             }

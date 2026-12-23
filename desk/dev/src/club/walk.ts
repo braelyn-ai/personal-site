@@ -19,6 +19,7 @@ export function clearFocus(s: AppState) {
 }
 
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
+const walkSpeed = 16, runSpeed = 26
 const clamp = THREE.MathUtils.clamp
 const stage = new THREE.Vector2(0, 100)
 const shortest = (angle: number) => Math.atan2(Math.sin(angle),Math.cos(angle))
@@ -30,6 +31,9 @@ export class Walk {
     readonly target = new THREE.Vector3()
     readonly eye = new THREE.Vector3()
     readonly stick = new THREE.Vector2()
+    // Requested direction before acceleration. People can read a change
+    // of course before the visitor has shed their previous momentum.
+    readonly course = new THREE.Vector2()
     readonly pressed = new Set<string>()
     readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     readonly direction = new THREE.Vector3()
@@ -54,7 +58,7 @@ export class Walk {
     armLift = 0
     private startYaw = 0
     private startPitch = 0
-    readonly gait = { phase: 0, weight: 0, forward: 0, lateral: 0, slope: 0, breath: 0 }
+    readonly gait = { phase: 0, weight: 0, run: 0, forward: 0, lateral: 0, slope: 0, breath: 0 }
     private previous = new THREE.Vector2()
     private upper = false
     private dancingAt = ''
@@ -69,6 +73,12 @@ export class Walk {
             if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement) &&
                 (this.atDesk ? this.stand() : this.raiseHands())) {
                 e.preventDefault()
+                return
+            }
+            // Track the two modifiers separately. Leave Shift+Tab and
+            // browser shortcuts alone, including while using the terminal.
+            if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                this.pressed.add(e.code)
                 return
             }
             if (!keys.has(e.code)) return
@@ -198,8 +208,9 @@ export class Walk {
     stop() {
         this.pressed.clear()
         this.stick.set(0, 0)
+        this.course.set(0, 0)
         this.velocity.set(0, 0)
-        this.gait.weight = 0
+        this.gait.weight = this.gait.run = 0
     }
 
     look(dx: number, dy: number, touch: boolean) {
@@ -282,11 +293,13 @@ export class Walk {
         const d = this.delta.subVectors(this.position,this.previous)
         const distance = d.length()
         this.previous.copy(this.position)
-        if (this.cut || this.motion.matches || !this.enabled || dt<=0 || distance>3) {
-            gait.weight = gait.breath = 0
+        if (this.cut || this.motion.matches || !this.enabled || dt<=0 || distance>3.4) {
+            gait.weight = gait.breath = gait.run = 0
             return 0
         }
-        const pace = Math.sqrt(Math.min(1,distance/(16*dt)))
+        const pace = Math.sqrt(Math.min(1,distance/(walkSpeed*dt)))
+        const run = this.touring || this.onFloor ? 0 : THREE.MathUtils.smoothstep(distance/dt,walkSpeed+1,runSpeed)
+        gait.run = THREE.MathUtils.damp(gait.run,run,14,dt)
         gait.weight = THREE.MathUtils.damp(gait.weight,pace,16,dt)
         gait.breath = Math.sin(performance.now()*.0023)
         if (distance>.0001) {
@@ -299,13 +312,14 @@ export class Walk {
             gait.lateral += (-(c*d.x+s*d.y)/distance-gait.lateral)*ease
             // A half cycle advances by one step, including short steps on
             // stairs. Keep the tempo tied to travel even after a slow frame.
-            const length = stepDistance(gait.lateral,gait.slope)
+            const length = stepDistance(gait.lateral,gait.slope,gait.run)
             gait.phase = (gait.phase + Math.PI*distance/(length*Math.max(.3,pace)))%(2*Math.PI)
         }
         return gait.weight
     }
 
     update(dt: number, aspect: number) {
+        this.course.set(0,0)
         this.switchShot(this.state.trip?.shot ?? 0)
         const view = deskView(aspect)
         if (!this.enabled) {
@@ -395,9 +409,14 @@ export class Walk {
         } else {
             this.yaw += turn * dt * 1.9 * this.sensitivity
             const c = Math.cos(this.yaw), s = Math.sin(this.yaw)
-            this.delta.set(dx * c + dz * s, dx * s - dz * c).clampLength(0, 1).multiplyScalar(this.sensitivity)
-            this.velocity.lerp(this.delta, 1 - Math.exp(-dt * 14))
-            this.upper = move(this.position, this.velocity.x * dt * 16, this.velocity.y * dt * 16, this.state.warehouseReady, this.upper)
+            const run = (held('ShiftLeft') || held('ShiftRight')) && !this.onFloor && !this.state.pixelationAnimationStartTime
+            const pace = run ? runSpeed/walkSpeed : this.sensitivity
+            this.course.set(dx * c + dz * s, dx * s - dz * c).clampLength(0, 1).multiplyScalar(pace)
+            this.velocity.lerp(this.course, 1 - Math.exp(-dt * 14))
+            // Don't carry running momentum onto the dance floor, including
+            // when coming back through either door with Shift still held.
+            if (this.onFloor) this.velocity.clampLength(0,1)
+            this.upper = move(this.position, this.velocity.x * dt * walkSpeed, this.velocity.y * dt * walkSpeed, this.state.warehouseReady, this.upper)
             if (this.enabled && !this.state.pixelationAnimationStartTime && this.velocity.lengthSq()>.001 &&
                 nearChair(this.position.x,this.position.y)) this.sit(view)
         }

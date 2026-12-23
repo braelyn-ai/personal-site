@@ -366,6 +366,36 @@ async function workshop() {
     return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
 }
 
+test('the middle workshop shelf has all six labelled bottles and both kinds of bike parts beside Mazdatrix', async () => {
+    const node=(await workshop()).find(n=>n.getName()==='Shelving_Print')!
+    const world=new Matrix4().fromArray(node.getWorldMatrix())
+    const [mesh]=node.getMesh()!.listPrimitives()
+    const uv=mesh.getAttribute('TEXCOORD_0')!, position=mesh.getAttribute('POSITION')!
+    // Sample one corner per printed face on the middle tier, using
+    // the same sheet coordinates as scripts/club/home/parts.py.
+    const labels=(u: number,v: number)=>{
+        const points=[]
+        for(let i=0;i<uv.getCount();i++) {
+            const [x,y]=uv.getElement(i,[])
+            if (Math.abs(x*2048-u)>.4 || Math.abs(y*3072-v)>.4) continue
+            const p=new Vector3().fromArray(position.getElement(i,[])).applyMatrix4(world)
+            if(p.y>1 && p.y<1.46) points.push(p)
+        }
+        return points
+    }
+    const premix=labels(1312,1770), oil=labels(1532,1770)
+    expect(premix).toHaveLength(3)
+    expect(oil).toHaveLength(3)
+    const yamaha=labels(1660,1622), ktm=labels(1572,1622)
+    expect(yamaha).toHaveLength(6)
+    expect(ktm).toHaveLength(6)
+    const groups = [labels(648,1587),premix,oil,yamaha,ktm]
+    for (let i=0;i<groups.length;i++) {
+        expect(groups[i].some(p=>p.x<8.82)).toBeTrue()
+        if (i) expect(Math.max(...groups[i-1].map(p=>p.z))).toBeLessThan(Math.min(...groups[i].map(p=>p.z)))
+    }
+})
+
 test('the landing has a clear view of the clothes, gaps through to the plaster and boots on the floor', async () => {
     const eye = new Vector3(-5.625,5.129,-12.558)
     const { x, z, units } = entrance

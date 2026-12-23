@@ -1,5 +1,6 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
 import { steps } from './steps'
+import type { Sidestep } from './sidestep'
 import type { Walk } from './walk'
 import { stepDistance } from './path'
 import { gallery, guests, type Guest } from './guests'
@@ -339,8 +340,11 @@ export function choreographer(count: number) {
         }
     }
 
-    function dancePose(person: Dancer, beats: number, clearance: number) {
-        const { center, hips, chest, head, hands, boots, pitch, grip, trail } = sample(person,beats,clearance)
+    function dancePose(index: number, person: Dancer, beats: number, clearance: number, step?: Sidestep) {
+        row = index
+        const motion = sample(person,beats,clearance)
+        step?.apply(motion)
+        const { center, hips, chest, head, hands, boots, pitch, grip, trail } = motion
         grip.toArray(gestures,4*row)
         if (longHair.has(person.outfit)) trail.toArray(gestures,4*row+2)
         q.setFromEuler(euler.set(hips.x,hips.y,hips.z,'YXZ'))
@@ -402,7 +406,7 @@ export function choreographer(count: number) {
         row = index
         if ('activity' in dancer) return guestPose(dancer,beats)
         const { energy, phase, role } = dancer
-        if (role==='floor' || role==='edge' || role==='balcony') return dancePose(dancer,beats,clearance)
+        if (role==='floor' || role==='edge' || role==='balcony') return dancePose(index,dancer,beats,clearance)
         const dj = role === 'dj', player = role === 'visitor', waiting = role === 'corner'
         const count = beats + Math.round(phase) + (player ? 0 : .022*sin(phase*34))
         const step = PI*count, long = PI*(beats+phase)/4
@@ -425,7 +429,8 @@ export function choreographer(count: number) {
         const shift = speed*sin(cycle)
         const breath = idle*(gait?.breath ?? 0)
         const along = gait?.forward ?? 0, across = gait?.lateral ?? 0, climb = gait?.slope ?? 0
-        const length = player ? stepDistance(across,climb) : 0
+        const run = gait?.run ?? 0
+        const length = player ? stepDistance(across,climb,run) : 0
         const armSwing = speed*cos(cycle-.17)*along
         // Settle over the back heel, leaving the other foot half a step
         // ahead. Extend the knees as the walking bounce dies away.
@@ -443,7 +448,7 @@ export function choreographer(count: number) {
             // The sternum follows the knees, shoulders counter-rotate the
             // hips. Head nods hit a fraction after the shoulders.
             const roll = .103*push*sin(step+.75)*(1-idle)-.052*shift
-            rotate(1,0,waist,player ? .01+lean*.19*dance+.062*speed+.013*breath+(driving ? .026 : .102)*seat : lean,
+            rotate(1,0,waist,player ? .01+lean*.19*dance+(.062+.066*run*along)*speed+.013*breath+(driving ? .026 : .102)*seat : lean,
                 -turn*.74*(1-idle)+.15*armSwing,roll)
             const lookUp = dj ? smoothstep(cos(long*.25-.84),.55,.97) : 0
             const nodPhase = 2*step-.59
@@ -465,13 +470,16 @@ export function choreographer(count: number) {
                 // swing the boot rolls off the toe, passes under the hip
                 // and reaches forward again, easing into heel strike.
                 const t = (cycle/(2*PI)+(side ? 0 : .5)) % 1
-                const forward = .5-2*t+2*MathUtils.smootherstep(t,.5,1)
+                // Shorter ground contact leaves a brief flight phase in a
+                // run. Keep the same ground speed while the boot is down.
+                const contact = .5-.115*run
+                const forward = contact-2*t+2*MathUtils.smootherstep(t,contact,1)
                 const ahead = forward*length*speed
-                const swing = smoothstep(t,.48,.68)*(1-smoothstep(t,.71,.99))
-                const toe = smoothstep(t,.31,.52)*(1-smoothstep(t,.55,.81))
+                const swing = smoothstep(t,contact-.02,contact+.18)*(1-smoothstep(t,.71,.99))
+                const toe = smoothstep(t,contact-.19,contact+.02)*(1-smoothstep(t,.55,.81))
                 const heel = smoothstep(t,.85,.98)+1-smoothstep(t,0,.1)
                 rock = speed*(.29*toe-.095*heel)*along
-                const rise = (.79+.72*Math.abs(climb))*swing*speed+Math.max(1.18*rock,-.747*rock)
+                const rise = (.79+.57*run+.72*Math.abs(climb))*swing*speed+Math.max(1.18*rock,-.747*rock)
                 // Open the stance for a sidestep. The trailing foot closes
                 // the gap without crossing through the planted ankle.
                 const spread = 1.04+.117*restWeight+speed*Math.max(-.2,.5*length*Math.abs(across)-.48)
@@ -571,8 +579,8 @@ export function choreographer(count: number) {
                     // pumping up and down when the hips roll.
                     const swing = s*armSwing
                     const follow = s*speed*along*cos(cycle-.43)
-                    const upper = -.073-.384*swing+.014*breath
-                    const lower = .314+.043*s-.492*follow+.047*speed
+                    const upper = -.073-(.384+.17*run)*swing-.29*run+.014*breath
+                    const lower = .314+.043*s-(.492+.13*run)*follow+.047*speed+.61*run
                     const reachAcross = .31*across*stride
                     const out = .727+.062*s+.023*breath+.11*speed+.147*swing
                     const scale = Math.sqrt(1-((out+s*reachAcross)/4.55)**2)
@@ -599,5 +607,5 @@ export function choreographer(count: number) {
             }
         }
     }
-    return { data, gestures, pose, music }
+    return { data, gestures, pose, dancePose, music }
 }

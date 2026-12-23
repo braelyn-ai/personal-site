@@ -239,6 +239,89 @@ export async function graphics() {
     type('13B',1377,1258,218,87,ink,undefined,.13)
     type('DEWALT',1070,1668,222,55,ink)
     for (const y of [1659,1729]) fill(1068,y,229,6,ink)
+
+    // Oil cases above the number plate. The small labels sit on their
+    // sides in the strip above the coffee bags (home/parts.py).
+    const racing = '#ba1935', teal = '#00816a', orange = '#ff6412'
+    function profile(x:number,y:number,r:number) {
+        c.save()
+        c.translate(x,y)
+        c.scale(r,r)
+        c.fillStyle = racing
+        c.fill(new Path2D('M0 25L9 16Q12 1 31 2Q49 4 70 0L64 10Q46 6 29 10L32 14Q46 10 60 15L54 21Q44 17 34 20L36 24Q43 21 51 24L45 31Q39 29 37 31L39 35L43 34L34 47Q28 40 14 42L7 40V35L4 33L6 31L3 30L5 27ZM11 18L15 23L23 17Z'))
+        c.restore()
+    }
+    function motorex(x:number,y:number,w:number,h:number) {
+        fill(x,y,w,h,teal)
+        fill(x,y,w,h*.085,'#ffda27')
+        type('MOTOREX',x+w*.05,y+h*.23,w*.9,h*.61,'white','900 100px Arial',.09)
+    }
+    fill(12,205,244,44,'#faf9f3')
+    profile(15,210,.67)
+    type('idemitsu',64,213,94,23,'#343338')
+    type('ROTARY',165,210,80,12,ink)
+    type('PREMIX',165,226,76,15,racing)
+    motorex(272,205,244,44)
+
+    c.save()
+    c.translate(1516,1642)
+    c.rotate(Math.PI/2)
+    fill(0,0,128,204,'#252629')
+    c.fillStyle = racing
+    c.fill(new Path2D('M0 0H128V104Q82 144 0 157Z'))
+    c.fillStyle = '#f9f8f2'
+    c.fill(new Path2D('M0 0H128V94Q82 140 0 152Z'))
+    profile(28,7,1.14)
+    type('idemitsu',7,66,114,21,'#454346')
+    type('ROTARY RACING',8,96,98,10,ink)
+    type('ROTARY',37,143,84,15,'#faf8f2',undefined,.09)
+    type('PREMIX',20,162,100,21,'#ff3648',undefined,.09)
+    type('1 QT / 946 mL',11,190,75,9,paper)
+    c.restore()
+
+    c.save()
+    c.translate(1736,1642)
+    c.rotate(Math.PI/2)
+    fill(0,0,128,204,'#ccccca')
+    fill(0,0,128,24,ink)
+    type('10W | 50',18,4,91,16,paper)
+    type('MOTOR OIL',43,29,79,10,ink)
+    type('POWER',10,44,112,25,ink,'900 100px Georgia')
+    type('SYNT',36,73,86,25,ink,'900 100px Georgia')
+    fill(0,102,128,65,'#a51a25')
+    fill(0,102,128,17,ink)
+    type('FULLY SYNTHETIC',6,106,116,9,paper)
+    for (const x of [18,60]) {
+        circle(x,150,13,'#410f18')
+        circle(x,150,9,'#a7202b')
+    }
+    c.fillStyle = '#410f18'
+    c.fill(new Path2D('M17 150L27 133L40 135L47 129L59 128L48 132L62 150L43 135L39 152Z M23 133L19 124L29 125L31 131Z'))
+    type('4T',79,123,45,24,paper,undefined,.1)
+    type('1 L',93,152,23,10,paper)
+    motorex(0,167,128,37)
+    c.restore()
+
+    // The part numbers face the aisle. Turn the carton art onto each end too.
+    for (const [i,colour] of [orange,'#cb1728'].entries()) {
+        c.save()
+        c.translate(1648+i*88,1358)
+        c.rotate(Math.PI/2)
+        fill(0,0,264,76,colour)
+        if (i===0) {
+            c.fillStyle = ink
+            c.fill(new Path2D('M7 46L18 9H41L37 24L57 9H110L106 22H94L87 46H65L72 22H60L46 31L59 46H32L28 36L25 46Z M95 46L106 9H128L127 26L139 9H162L151 46H132L137 27L124 46H112L112 28L107 46Z'))
+        } else {
+            type('YAMAHA',6,13,158,30,'white','900 100px Arial')
+        }
+        type('GENUINE PARTS',10,54,143,13,i?'white':ink,undefined,.08)
+        fill(172,4,88,68,'#fdf9f1')
+        type(i ? 'MT-10 SP' : '500 EXC-F',176,10,79,14,ink)
+        for (let j=0;j<29;j++) fill(178+j*2.7,30,1+(j*j%3)*.43,21+j%4,ink)
+        type(i ? 'SPROCKET' : 'OIL FILTER',178,57,76,10,ink)
+        c.restore()
+    }
+
     // Both tea cartons open toward the room. The Yorkshire box has a
     // miniature of the dales behind the red label.
     c.save()

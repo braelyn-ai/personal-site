@@ -28,6 +28,19 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../styles.css?v=12">
+    <style>
+        details {
+            margin: 2rem 0;
+            border-block: 1px solid var(--border);
+        }
+        summary {
+            padding: 1rem 0;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        summary::marker, summary:hover { color: var(--accent); }
+        summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    </style>
     <script src="../theme.js?v=5"></script>
     <script defer src="../slurp.js?v=3"></script>
     <script defer src="../sidebar.js?v=4"></script>
@@ -80,28 +93,21 @@
 
     <main>
         <article>
-            <h2 id="afterhours">You can get up now</h2>
+            <h2 id="afterhours">Version 2.0 · You can get up now</h2>
             <p>
-                At <a href="https://braelyn.ai/old/">my original desk</a>, you could hear the bass coming through the floor.
-                Now you can go downstairs. Open <a href="https://braelyn.ai/">braelyn.ai</a>, press Space
-                (or tap <strong>stand</strong> on your phone) and turn around.
+                I wanted to try the new Astra and Opus models for 3D scene development.
+                Remember the bass under <a href="https://braelyn.ai/old/">my old desk</a>?
+                Press Space (or tap <strong>stand</strong>) on <a href="https://braelyn.ai/">braelyn.ai</a> and turn around.
             </p>
             <a href="../assets/afterhours-floor.jpg">
                 <img src="../assets/afterhours-floor.jpg" width="1440" height="756" alt="The view from the dance floor, with two beams crossing above the crowd between the speaker stacks.">
             </a>
             <p>
-                Watch two people next to each other. One might be shuffling while the other barely shifts their weight.
-                The record’s playback position gives them the same beat. Each dancer changes steps every two to six bars.
-                To keep a planted boot from skating across the floor, I use inverse kinematics to work out where the knee
-                goes as the hips move.
+                After the one-shot, I synced the dancers to the record and used inverse kinematics
+                to keep one boot planted as they step around you.
             </p>
             <p>
-                All 16 outfits fit the same skeleton. I pack the joint positions and rotations for the whole crowd
-                into one texture, one row per person. A vertex shader reads the right row and moves the mesh.
-            </p>
-            <p>
-                Face the DJ and turn right to find the warehouse. Your browser starts fetching it on the way over,
-                so you can sit down at my desk without first downloading an entire RX-7.
+                I even used photos of my RX-7 to match the gauges and get the pop-ups sitting flush.
             </p>
             <a href="../assets/afterhours-warehouse.jpg">
                 <img src="../assets/afterhours-warehouse.jpg" width="1440" height="756" loading="lazy" alt="My white RX-7 on the lift in the sunlit warehouse, with the kitchen and the stairs to the loft behind it.">
@@ -140,7 +146,8 @@
             I hope you enjoy it! There are a TON of little easter eggs. See what you can find! Thank you for reading!
         </p>
 
-            <h2>The Technical Deep Dive</h2>
+            <details id="original-tech">
+                <summary>Original desk · Technical deep dive</summary>
             <p>
                 Building an immersive 3D personal site that feels like stepping into a real space required work I had not previously explored.
             </p>
@@ -235,6 +242,8 @@
             <p>
                 Previous to LLM codegen tools, this project would have taken me months to complete. Managing state and animations in a way that feels cohesive in action would have been tremendously difficult. Instead of painstakingly adjusting position and animation constants, I could ask Claude to "move the object to the right and animate more quickly." This kept me in the creativer flow and able to focus on the design and implementation of the project.
             </p>
+
+            </details>
 
             <p>
                 I had a ton of fun making this! I'm really proud of it. Let me know what you think! <a href="https://x.com/braelyn_ai" target="_blank">@braelyn_ai</a>.

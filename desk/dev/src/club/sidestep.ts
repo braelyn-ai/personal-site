@@ -1,0 +1,241 @@
+import { MathUtils, Vector2, Vector4 } from 'three'
+import type { Dancer } from './choreography'
+import { walkable } from './path'
+import { steps, type Movement } from './steps'
+
+const { smoothstep, smootherstep, lerp } = MathUtils
+
+// One pair of footsteps, relative to the dancer's original place on the
+// floor. The takeoff marks can come from the dance or a previous sidestep.
+export class Sidestep {
+    readonly offset = new Vector2()
+    readonly target = new Vector2()
+    progress = 1
+    tuck = 0
+    delay = 0
+    private duration = 1
+    private reversing = false
+    private readonly from = new Vector2()
+    private readonly local = new Vector2()
+    private readonly feet = [new Vector4(), new Vector4()]
+    private readonly takeoff = [new Vector4(), new Vector4()]
+    private readonly landing = [new Vector4(), new Vector4()]
+    private readonly pitch = new Vector2()
+    private readonly heel = new Vector2()
+    private startTuck = 0
+    private startTurn = 0
+    private turn = 0
+    private twist = 0
+    private lead = 0
+
+    constructor(readonly person: Dancer) {}
+
+    get active() { return this.progress<1 || this.target.lengthSq()>0 }
+
+    reset() {
+        this.progress = 1
+        this.turn = this.tuck = this.delay = 0
+        this.offset.set(0,0)
+        this.target.set(0,0)
+    }
+
+    begin(destination: Vector2, seconds: number, dance: Movement) {
+        this.from.copy(this.offset)
+        this.startTuck = this.tuck
+        this.startTurn = this.turn
+        const { breadth, yaw, phase } = this.person
+        const c = Math.cos(yaw), s = Math.sin(yaw)
+        const x = destination.x-this.from.x, z = destination.y-this.from.y
+        this.local.set(c*x-s*z, s*x+c*z).divideScalar(breadth)
+        this.lead = (Math.abs(this.local.x)<.2 ? Math.sin(phase) : this.local.x)>0 ? 1 : 0
+        const returning = destination.lengthSq()===0
+        this.twist = returning ? 0 : (this.lead ? 1 : -1)*(.46+.13*Math.cos(phase*3))*Math.min(1,this.local.length()/2)
+        this.heel.copy(this.active ? this.pitch : dance.pitch)
+        for (let i=0; i<2; ++i) {
+            const side = i*2-1
+            this.takeoff[i].copy(this.active ? this.feet[i] : dance.boots[i])
+            if (returning) this.landing[i].copy(dance.boots[i])
+            else this.landing[i].set(side*.95,.85,-side*.28*this.twist,side*.13+.32*this.twist)
+        }
+        this.target.copy(destination)
+        this.reversing = false
+        this.progress = 0
+        this.duration = seconds
+    }
+
+    advance(dt: number, blocked: boolean, urgent: boolean) {
+        // If the visitor doubles back during recovery, pull the leading
+        // foot back along its arc. The other foot is still carrying weight.
+        const returning = this.target.lengthSq()===0
+        if (returning && blocked && this.progress<.54) this.reversing = true
+        const pace = this.reversing ? -1.5 : urgent && !returning ? 1.5 : 1
+        const t = this.progress = MathUtils.clamp(this.progress+pace*dt/this.duration,0,1)
+        const body = smoothstep(t,.11,.88)
+        const transfer = smoothstep(t,0,.81)
+        this.offset.lerpVectors(this.from,this.target,body)
+        this.tuck = lerp(this.startTuck,this.target.lengthSq() ? 1 : 0,transfer)
+        this.turn = lerp(this.startTurn,this.twist,transfer)
+        // Subtract the root's travel from each ankle independently. While
+        // a sole is planted it stays at a fixed point in world space.
+        const settle = 1-smoothstep(t,0,.14)
+        const lift = .42+.42*Math.min(1,this.local.length()/3)
+        for (let i=0; i<2; ++i) {
+            const flight = i===this.lead ? smootherstep(t,.055,.465) : smootherstep(t,.535,.945)
+            const rise = 4*flight*(1-flight)
+            const foot = this.feet[i].lerpVectors(this.takeoff[i],this.landing[i],flight)
+            foot.x += this.local.x*(flight-body)
+            foot.z += this.local.y*(flight-body)
+            // Finish settling a heel already in the air as the weight shifts.
+            foot.y = .85+(foot.y-.85)*settle+rise*lift
+            this.pitch.setComponent(i,this.heel.getComponent(i)*settle+rise*(.29-.38*flight))
+        }
+        if (this.reversing && t===0) {
+            this.target.copy(this.from)
+            this.progress = 1
+        }
+    }
+
+    // Keep dancing from the waist up. Load the supporting knee, settle
+    // over the leading foot and draw the elbows in as the visitor passes.
+    apply({ boots, pitch, center, hips, chest, head, hands }: Movement) {
+        const { progress, tuck, turn, local } = this
+        const transfer = Math.sin(Math.PI*progress)
+        pitch.copy(this.pitch)
+        for (let i=0; i<2; ++i) {
+            boots[i].copy(this.feet[i])
+            hands[i].x = lerp(hands[i].x,(i*2-1)*1.48,tuck*.62)
+            hands[i].z = lerp(hands[i].z,1.56,tuck*.59)
+        }
+        center.x = center.x*(1-.79*tuck) - .081*local.x*Math.sin(2*Math.PI*progress)
+        center.z *= 1-.81*tuck
+        // A wide travelling move can leave the trailing ankle well outside
+        // the hips. Carry weight between both marks until the foot releases.
+        const balance = .78*transfer*transfer
+        center.x = lerp(center.x,(boots[0].x+boots[1].x)*.5,balance)
+        center.z = lerp(center.z,(boots[0].z+boots[1].z)*.5,balance)
+        center.y = lerp(center.y,6.91,.54*tuck)-(.13+.24*Math.min(1,local.length()/3))*transfer*transfer
+        hips.y = lerp(hips.y,.34*turn,.75*tuck)
+        chest.y = lerp(chest.y,turn,.78*tuck)
+        chest.z -= .028*local.x*transfer
+        head.y -= .76*turn
+    }
+}
+
+// Probe gaps to either side of the projected path once per step. Prefer
+// the nearest side unless a neighbour, column or wall is in the way.
+function landing(out: Vector2, step: Sidestep, nearby: Sidestep[], nx: number, nz: number, across: number, space: number) {
+    const { x,z } = step.person
+    const { x:ox,y:oz } = step.offset
+    const lateral = across+nx*ox+nz*oz
+    const side = lateral<0 ? -1 : 1
+    let best = Infinity
+    out.copy(step.offset)
+    for (const sign of [side,-side]) {
+        const width = space-sign*lateral
+        if (width<=0 || width>6.5) continue
+        for (const skew of [0,.5,-.5,.87,-.87]) for (const less of [0,.72,1.3]) {
+            if (width<=less) continue
+            const reach = sign*Math.min(width-less,4.52/Math.hypot(1,skew))
+            const dx = ox+(nx-nz*skew)*reach, dz = oz+(nz+nx*skew)*reach
+            const scale = Math.max(1,Math.hypot(dx,dz)/4.78)
+            const tx=x+dx/scale, tz=z+dz/scale
+            if (!walkable(tx,tz) || !walkable((x+ox+tx)/2,(z+oz+tz)/2) ||
+                Math.abs(tx)>43.5 || Math.abs(tx)>28 && tz<39.4) continue
+            const gap = sign*(across+nx*dx/scale+nz*dz/scale)
+            // Crossing in front is only worth it from near the centreline.
+            let cost = skew*skew + 3*(space-gap)**2 + (sign===side ? 0 : 1.65+6*Math.abs(lateral))
+            if (cost>=best) continue
+            for (const other of nearby) {
+                const rx=tx-other.person.x, rz=tz-other.person.z
+                const room = Math.min(Math.hypot(rx,rz), Math.hypot(rx-other.target.x,rz-other.target.y),
+                    Math.hypot(rx-other.offset.x,rz-other.offset.y))
+                cost += 2*Math.max(0,5-room)**2+5*Math.max(0,3.8-room)**2
+            }
+            if (cost<best) {
+                out.set(dx/scale,dz/scale)
+                best = cost
+                if (cost===0) return
+            }
+        }
+    }
+}
+
+export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0]) {
+    const states = people.map(p=>p.role==='floor' || p.role==='edge' ? new Sidestep(p) : undefined)
+    const dancers = states.filter((p): p is Sidestep => !!p)
+    const neighbours = dancers.map(a=>dancers.filter(b=>a!==b &&
+        (a.person.x-b.person.x)**2+(a.person.z-b.person.z)**2 < 15**2))
+    const sample = steps(music)
+    const spot = new Vector2(), home = new Vector2(), heading = new Vector2()
+    let lastX=0, lastZ=0, previous=-1
+
+    function update(px: number, pz: number, now: number, beat: number, period: number, onLevel: boolean, course?: Vector2) {
+        const dt = now-previous
+        const vx=px-lastX, vz=pz-lastZ, travel=Math.hypot(vx,vz)
+        const cut = previous<0 || dt>.45 || travel>3.5
+        previous=now
+        lastX=px
+        lastZ=pz
+        const speed = !cut && dt>0 ? Math.min(26,travel/dt) : 0
+        // Prefer steering input through a turn. Guided walks and coasting
+        // use actual displacement. Looking around in place has no heading.
+        if (speed<=.7) heading.set(0,0)
+        else if (course?.lengthSq()) heading.copy(course).normalize()
+        else heading.set(vx/travel,vz/travel)
+        const { x:ux, y:uz } = heading
+        // Account for the last few centimetres of momentum in a turn.
+        const coast = speed>.7 ? Math.min(.045/dt,1.2/travel) : 0
+        const x0=px+vx*coast, z0=pz+vz*coast
+
+        for (let i=0; i<dancers.length; ++i) {
+            const step = dancers[i]
+            if ((cut || !onLevel) && step.active) step.reset()
+            if (!onLevel) continue
+            const p=step.person, dx=p.x-x0, dz=p.z-z0
+            if (!step.active && dx*dx+dz*dz>18*18) continue
+            const ahead = dx*ux+dz*uz, across = dx*uz-dz*ux
+            const space = (p.role==='edge' ? 4.65 : 4.19)+.17*Math.sin(p.phase)
+            const seconds = period*(1.15+.12*Math.cos(p.phase*2))
+            const distance = Math.hypot(dx,dz)
+            // Check the committed landing spot as well as home. A hard
+            // turn into someone's new spot can prompt one more short step.
+            const tx=dx+step.target.x, tz=dz+step.target.y
+            const along = tx*ux+tz*uz
+            const margin = step.active ? 2.95 : space-.42
+            const approaching = along>0 && along<speed*(seconds+.1)+1.2 && Math.abs(tx*uz-tz*ux)<margin
+            const close = Math.hypot(tx,tz)<margin-.24
+            // Finish transferring weight before changing course. Replanning
+            // with both legs spread would yank the hips off the support foot.
+            if ((approaching || close) && step.progress===1) {
+                if (approaching) landing(spot,step,neighbours[i],uz,-ux,across,space)
+                else {
+                    const d = Math.hypot(tx,tz)
+                    const nx = d ? tx/d : 1, nz = d ? tz/d : 0
+                    landing(spot,step,neighbours[i],nx,nz,dx*nx+dz*nz,space)
+                }
+                if (spot.distanceToSquared(step.target)>.15) {
+                    const time = approaching ? MathUtils.clamp((along-2)/speed,.27,seconds) : seconds
+                    step.begin(spot,time,sample(p,beat,1))
+                    step.delay=.26+.26*p.tint
+                }
+            }
+            if (!step.active) continue
+            if (distance<space+1.6 || ahead>0 && ahead<speed && Math.abs(across)<space) {
+                step.delay=.26+.26*p.tint
+            } else if (step.progress===1 && (step.delay-=dt)<=0) {
+                // Both boots of the underlying routine touch down on a kick.
+                // Rejoin that exact pair of marks, even after a long pause.
+                const kick = Math.ceil(beat+1)
+                step.begin(home,(kick-beat)*period,sample(p,beat===0 ? 0 : kick,1))
+                continue
+            }
+            if (step.progress<1) {
+                const x=dx+step.offset.x, z=dz+step.offset.y
+                const front=x*ux+z*uz
+                const urgent=front>0 && front<speed*.34 && Math.abs(x*uz-z*ux)<2.78
+                step.advance(cut ? 1 : Math.max(0,dt),approaching || close,urgent)
+            }
+        }
+    }
+    return { states, update }
+}

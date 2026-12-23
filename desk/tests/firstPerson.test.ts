@@ -29,6 +29,60 @@ function inRoom(run: (walk: Walk, state: AppState, step: (frames: number) => voi
     }
 }
 
+test('either Shift key runs outside the crowd, with no speed bonus for diagonals or visual sequences', () => {
+    for (const shift of ['ShiftLeft','ShiftRight']) inRoom((walk,state,step) => {
+        walk.atDesk=false
+        walk.position.set(-16,14)
+        walk.yaw=0
+        walk.pressed.add('KeyD')
+        walk.pressed.add(shift)
+        step(50)
+        expect(walk.position.x+16).toBeWithin(24,25)
+        expect(walk.gait.run).toBeGreaterThan(.99)
+        walk.pressed.delete(shift)
+        step(22)
+        expect(walk.gait.run).toBeLessThan(.01)
+        walk.stop()
+        walk.position.set(-11,11)
+        walk.pressed.add('KeyD')
+        walk.pressed.add('KeyS')
+        walk.pressed.add(shift)
+        step(25)
+        expect(Math.hypot(walk.position.x+11,walk.position.y-11)).toBeWithin(11,12)
+        walk.stop()
+        state.pixelationAnimationStartTime=1234
+        walk.position.set(0,12)
+        walk.pressed.add(shift)
+        walk.pressed.add('KeyA')
+        step(50)
+        expect(walk.position.x).toBeWithin(-5.3,-4.9)
+        expect(walk.gait.run).toBe(0)
+    })
+})
+
+test('holding Shift down the stairs and through the sound lock restores walking on the floor', () => {
+    for (const stairs of [true,false]) inRoom((walk,state,step)=>{
+        state.warehouseReady=true
+        walk.atDesk=false
+        walk.position.set(stairs ? 38 : -68,stairs ? 22 : 79)
+        walk.yaw=stairs ? Math.PI : 0
+        walk.pressed.add('ShiftLeft')
+        walk.pressed.add(stairs ? 'KeyW' : 'KeyD')
+        step(26)
+        expect(walk.onFloor).toBeFalse()
+        expect(walk.gait.run).toBeGreaterThan(.95)
+        step(30)
+        expect(walk.onFloor).toBeTrue()
+        const at=walk.position.clone()
+        step(20)
+        expect(walk.position.distanceTo(at)).toBeCloseTo(6.4,4)
+        expect(walk.gait.run).toBeLessThan(.01)
+        walk.stop()
+        step(50)
+        expect(state.dance).toBeGreaterThan(.95)
+    })
+})
+
 test('look and stride slow together, steering both glimpses and returning to the same spot', () => {
     inRoom((walk,state,step) => {
         walk.pitch = walk.yaw = 0

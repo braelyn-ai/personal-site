@@ -2,6 +2,7 @@
 from mesh import *
 from fc import centre, angle
 from plants import herbs
+from parts import spares
 
 cherry, oxide, enamel = 0xc01810, 0x7d170d, 0xf0ac20
 cream, indigo, beige = 0xf5ebca, 0x213346, 0xb98d5d
@@ -319,12 +320,18 @@ def shelving():
         for y in (.127,.988,1.624,2.246):
             box(0,y,-.002,2.971,.05,.654,0xb4ada1,STEEL)
             box(0,y-.018,.32,2.98,.081,.038,0xd95619,STEEL)
-        for i in range(5):
-            x = -1.087+i*.509
-            box(x,1.223,-.053,.449,.415,.437,tint(beige,uniform(.93,1.21)),FABRIC,.006)
-            box(x,1.398,-.053,.455,.109,.453,beige,FABRIC,.004)
-            placard((x,1.34,.177),.441,.099,(648,1440,523,147))
-            placard((x-.093,1.161,.171),.173,.068,(648,1606,380,147))
+        # Keep two rotary orders at eye level. Stack the smaller parcels
+        # next to the tyres, leaving room for the open stock up here.
+        for x,y,z,angle,h in ((-1.144,1.013,-.053,.046,.44),(-.658,1.013,.018,-.028,.44),
+                              (.053,.152,-.041,-.021,.312),(.539,.152,-.057,.011,.312),
+                              (.288,.464,-.039,.089,.261)):
+            with group(None,(x,y,z),angle):
+                box(0,h/2,0,.449,h,.437,tint(beige,uniform(.93,1.21)),FABRIC,.006)
+                box(0,h-.054,0,.455,.108,.453,beige,FABRIC,.004)
+                box(0,h+.001,0,.045,.002,.451,0x96673b,MATTE)
+                placard((0,h-.111,.229),.441,.099,(648,1440,523,147))
+                placard((-.093,.058,.22),.154,.056,(648,1606,380,147))
+        spares()
         for i in range(4):
             x=(-1.5+i)*.649
             box(x,1.808,0,.581,.312,.491,0x33404b,STEEL,.026)
@@ -332,12 +339,14 @@ def shelving():
             box(x,1.89,.245,.18,.063,.015,ink)
         for i in range(4):
             with group(None,(-1.06+i*.25,.479,.03),roll=pi/2): spare()
-        for i in range(5):
-            x=.174+.22*i
+        for i in range(3):
+            x=.882+.216*i
             box(x,.365,.127,.189,.416,.197,choose((cherry,enamel,blue)),PAINT,.016)
             box(x,.392,.232,.149,.181,.019,cream,PAINT)
             placard((x,.39,.244),.124,.083,(1360,1255,238,93))
             tube((x+.036,.548,.123),(x+.036,.621,.123),.038,ink)
+        for x in (-.973,.972):
+            box(x,1.89,.254,.136,.038,.002,choose((cherry,enamel,blue)))
         for j in range(3):
             with group(None,(1.943,.114+.222*j,0)): spare()
         with group(None,(-2.141,0,-.013),-.27): parts_box()

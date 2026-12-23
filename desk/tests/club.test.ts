@@ -1,10 +1,11 @@
 import { expect, test } from 'bun:test'
-import { Matrix4, Vector3 } from 'three'
+import { Matrix4, Vector2, Vector3 } from 'three'
 import { gallery } from '../dev/src/club/guests'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
 import { choreographer, crowdLayout, joints, phrase, wardrobeSize } from '../dev/src/club/choreography'
 import { crowdCue, Move } from '../dev/src/club/steps'
+import { passingCrowd } from '../dev/src/club/sidestep'
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
 import { roomMix } from '../dev/src/club/acoustics'
@@ -49,6 +50,97 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     const transform = (i: number) => x*data[i]+y*data[i+1]+z*data[i+2]+data[i+3]
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
+
+test('passing a dancer plants one boot at a time, holds the gap and rejoins the current beat', () => {
+    for (const [yaw, speed, period] of [[.67,16,secondsPerBeat],[-1.38,6,sphinx.period],[2.5,26,secondsPerBeat]]) {
+        const dancer = {...crowdLayout()[0],yaw,x:0,z:60}
+        const { dancePose, pose, data, music } = choreographer(1)
+        const { update, states } = passingCrowd([dancer],music)
+        const step = states[0]!
+        const yAxis = new Vector3(0,1,0)
+        const foot = (s: number) => point(data,0,s===1 ? 'bootR' : 'bootL',s*1.04,.85,0)
+            .multiplyScalar(dancer.breadth).applyAxisAngle(yAxis,yaw)
+            .add(new Vector3(step.offset.x,0,step.offset.y))
+        let last: Vector3[] = []
+        let planted=0, moving=0
+        let still=0
+        for(let i=0;i<60*(38/speed+3);i++) {
+            const time=i/60
+            const beats=40+time/period
+            const z=40+Math.min(20,time*speed)+Math.max(0,(time-20/speed-1)*speed)
+            update(.28,z,time,beats,period,true)
+            if (!step.active) {
+                if (last.length) {
+                    pose(0,dancer,beats)
+                    for (const [j,s] of [-1,1].entries()) expect(foot(s).distanceTo(last[j])).toBeLessThan(.02)
+                }
+                last=[]
+                continue
+            }
+            dancePose(0,dancer,beats,1-step.tuck,step)
+            const feet=[foot(-1),foot(1)]
+            if (last.length && step.progress<1) {
+                const travel = feet.map((p,j)=>Math.hypot(p.x-last[j].x,p.z-last[j].z))
+                if (Math.max(...travel)>.01) moving++
+                if (Math.min(...travel)<.00001) planted++
+                expect(Math.min(...travel)).toBeLessThan(.001)
+            }
+            if (z===60) {
+                expect(step.offset.x).toBeLessThan(-3.5)
+                expect(step.offset.y).toBe(0)
+                if (still) expect(step.offset.x).toBe(still)
+                still=step.offset.x
+            }
+            last=feet
+        }
+        expect(still).toBeLessThan(0)
+        expect(planted).toBeGreaterThan(45)
+        expect(moving).toBeGreaterThan(30)
+        expect(step.active).toBeFalse()
+        expect(step.offset.length()).toBe(0)
+    }
+})
+
+test('only the dancers in the path step aside, including by a blocked column with the beat paused', () => {
+    const roster=crowdLayout()
+    const people = [{...roster[0],x:-27.5,z:48},...roster.filter(p=>p.x>-21)]
+    const { states,update } = passingCrowd(people,{ease:0,lift:0})
+    for (const [i,p] of people.entries()) expect(!!states[i]).toBe(p.role==='floor' || p.role==='edge')
+    const near=states[0]!
+    for(let i=0;i<=80;i++) {
+        const z=39+16*i/60
+        update(-27,z,i/60,0,secondsPerBeat,true)
+        if (Math.abs(z-near.person.z)<1) {
+            expect(near.offset.x).toBeGreaterThan(2.9)
+            expect(walkable(near.person.x+near.offset.x,near.person.z+near.offset.y)).toBeTrue()
+        }
+        expect(states.slice(1).some(s=>s?.active)).toBeFalse()
+    }
+    update(-27,52,1.35,0,secondsPerBeat,false)
+    expect(states.some(s=>s?.active)).toBeFalse()
+})
+
+test('turning through the crowd keeps a gap, including an immediate reversal across the same row', () => {
+    const { states,update } = passingCrowd(crowdLayout(),{ease:0,lift:0})
+    const visitor=new Vector2(21,76), course=new Vector2(), velocity=new Vector2()
+    const dt=1/60
+    let time=0, nearest=Infinity
+    for (const [x,z] of [[11,84],[18,86],[27,68],[18,76]]) {
+        course.set(x,z).sub(visitor)
+        const frames=Math.ceil(course.length()/(16*dt))
+        course.normalize()
+        for(let i=0;i<frames;i++) {
+            velocity.lerp(course,1-Math.exp(-14*dt))
+            visitor.addScaledVector(velocity,16*dt)
+            update(visitor.x,visitor.y,time,time/secondsPerBeat,secondsPerBeat,true,course)
+            for (const s of states) if (s) {
+                nearest=Math.min(nearest,Math.hypot(s.person.x+s.offset.x-visitor.x,s.person.z+s.offset.y-visitor.y))
+            }
+            time+=dt
+        }
+    }
+    expect(nearest).toBeGreaterThan(1.9)
+})
 
 test('both balconies have dancers moving to the beat behind the people on the rail', () => {
     const dancers = crowdLayout().filter(person=>person.role==='balcony')
@@ -326,7 +418,7 @@ test('standing still relaxes the first-person rig and walking swings opposite ar
     // The head is omitted from the first-person model.
     for (let i=0;i<data.length;i++) if (i<24 || i>=36) expect(data[i]).toBeCloseTo(resting[i],5)
     for(const phase of [0,Math.PI]) {
-        pose(0,visitor,0,1,0,0,{phase,weight:1,forward:1,lateral:0,slope:0,breath:0})
+        pose(0,visitor,0,1,0,0,{phase,weight:1,run:0,forward:1,lateral:0,slope:0,breath:0})
         const left=point(data,0,'handL',-2,6.52,.38)
         const right=point(data,0,'handR',2,6.52,.38)
         const leg=point(data,0,'bootR',1.04,.85,0).z-point(data,0,'bootL',-1.04,.85,0).z
@@ -374,7 +466,7 @@ test('the palms clear both raised knee panels throughout a seated breath', () =>
     const visitor = crowdLayout().find(p => p.role==='visitor')!
     const { pose, data } = choreographer(1)
     for (const breath of [-1,0,1]) {
-        pose(0,visitor,0,1,0,0,{phase:0,weight:0,forward:0,lateral:0,slope:0,breath},1)
+        pose(0,visitor,0,1,0,0,{phase:0,weight:0,run:0,forward:0,lateral:0,slope:0,breath},1)
         for (const s of [-1,1]) {
             const side = s < 0 ? 'L' : 'R'
             // Nearest opposing surfaces on the mesh. The back hand rests
@@ -393,7 +485,7 @@ test('the walking elbows open behind the shoulders and the heels roll over the t
     const visitor = crowdLayout().find(p => p.role==='visitor')!
     const { pose, data } = choreographer(1)
     for (const phase of [0,Math.PI]) {
-        pose(0,visitor,0,1,0,0,{phase,weight:1,forward:1,lateral:0,slope:0,breath:0})
+        pose(0,visitor,0,1,0,0,{phase,weight:1,run:0,forward:1,lateral:0,slope:0,breath:0})
         const side = phase ? 'L' : 'R'
         const s = phase ? -1 : 1
         const shoulder = point(data,0,'arm'+side,s*1.55,11.03,0)
@@ -415,7 +507,7 @@ test('flat forward, backward and sideways steps have a stationary support foot',
         let anchor: Vector3 | undefined
         for (let f=0; f<100; f++) {
             const t=f/100
-            pose(0,visitor,0,1,0,0,{phase:t*2*Math.PI,weight:1,forward,lateral,slope:0,breath:0})
+            pose(0,visitor,0,1,0,0,{phase:t*2*Math.PI,weight:1,run:0,forward,lateral,slope:0,breath:0})
             const a = point(data,0,'bootR',1.04,.85,0)
             const b = point(data,0,'bootL',-1.04,.85,0)
             expect(a.x-b.x).toBeGreaterThan(.87)
@@ -426,6 +518,26 @@ test('flat forward, backward and sideways steps have a stationary support foot',
             expect(Math.hypot(support.x-anchor!.x,support.z-anchor!.z)).toBeLessThan(.005)
         }
     }
+})
+
+test('a running stride has a planted push-off, a flight phase and a longer reach', () => {
+    const visitor = crowdLayout().find(p => p.role==='visitor')!
+    const { pose, data } = choreographer(1)
+    const length=stepDistance(0,0,1)
+    expect(length).toBeGreaterThan(stepDistance(0,0))
+    let flight=0, anchor=0
+    for(let i=0;i<100;i++) {
+        const phase=i*Math.PI/50
+        pose(0,visitor,0,1,0,0,{phase,weight:1,run:1,forward:1,lateral:0,slope:0,breath:0})
+        const ankle = point(data,0,'bootR',1.04,.85,0)
+        if (i===0) anchor=ankle.z
+        if (i<38) expect(ankle.z+i*length/50).toBeCloseTo(anchor,4)
+        // A raised heel during push-off still has the toe on the ground.
+        const sole = (s: number) => Math.min(...[-.7,1.18].map(z=>
+            point(data,0,s===1 ? 'bootR' : 'bootL',s*1.04,0,z).y))
+        if (sole(1)>.04 && sole(-1)>.04) flight++
+    }
+    expect(flight).toBeWithin(2,30)
 })
 
 test('the podium hears the unfiltered feed and both bathroom entrances lose treble', () => {

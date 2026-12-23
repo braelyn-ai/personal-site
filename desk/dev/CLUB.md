@@ -28,7 +28,7 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 
 - Click or tap **enter**, or press Enter. Music starts on entry. The system’s reduced motion setting holds the lights and dancers still, skips guided travel and shortens the hidden sequence to a gentle dissolve.
 - Approaching the chair seats you facing the desk. You can turn up to 80° either way. Use the purple cursor to click objects and drag to turn. Press Space to stand.
-- On foot, move the mouse to look. When the dot turns into a pointing hand, click or press E. Escape releases the mouse. Click to resume. Use WASD to walk, left and right arrows to turn, and up and down arrows to move forward and back.
+- On foot, move the mouse to look. When the dot turns into a pointing hand, click or press E. Escape releases the mouse. Click to resume. Use WASD to walk, left and right arrows to turn, and up and down arrows to move forward and back. Hold Shift to run outside the dance floor. Keep it held to resume running when you leave the crowd.
 - On touchscreens, tap **stand** in place of the left stick. Move with that stick while looking with the other thumb. Tap objects to interact.
 - Walk down either flight or tap the steps or railing to follow it. Move or drag to take over. **desk** returns home. Leave a close-up by tapping outside the object, swiping down or pressing Escape. On the monitor, start the swipe at the top so you can still scroll through terminal history.
 - Look down anywhere to see your outfit, boots, tattoo and jewellery. Stop anywhere on the dance floor or on the rear platform to dance. In the front centre or on the platform, tap empty space or press Space to raise both hands. Walk to stop dancing. The platform is also tappable from the floor.
@@ -67,12 +67,13 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/steps.ts` | Individual dance repertoires, wrist paths, footwork and cues from each record |
-| `dev/src/club/crowd.ts`, `choreography.ts`, `shadows.ts` | Dancer spacing, joint animation, sidesteps, foot contact and moving shadows |
+| `dev/src/club/crowd.ts`, `choreography.ts`, `sidestep.ts`, `shadows.ts` | Dancer spacing, joint animation, sidesteps, foot contact and moving shadows |
 | `dev/src/club/guests.ts` | Positions, gestures and clearance around the pillars, railings and washroom |
 | `dev/src/club/markings.ts`, `visitor.frag`, `dancer.vert` | Tattoos, freckling, metal highlights and finger motion |
 | `dev/src/animations/exposure.ts`, `afterimage.ts`, `dream.frag`, `particles.ts`, `tunnel.ts` | White pixelation, the original striped GIF, particle choreography and two glimpses of the club |
 | `dev/src/club/path.ts`, `walk.ts` | Walkable floor plan, stair heights, collision and guided route |
 | `scripts/club/warehouse.py`, `scripts/club/home/` | Workshop architecture, fixtures, greenery, vehicles, printed surfaces, baked occlusion and music |
+| `scripts/club/home/parts.py`, `dev/src/home/graphics.ts` | KTM filters, Yamaha sprocket, Motorex oil and Idemitsu rotary premix beside the Mazdatrix cartons |
 | `scripts/club/home/bedroom.py`, `bedroom_art.py`, `wardrobe.py` | Upstairs furniture, plants, wall art, drapes, clothes rail and hanging garments |
 | `scripts/club/home/exhaust.py` | The Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
 | `scripts/club/rotary.py`, `dev/src/home/rotary.ts`, `details.ts` | Two-rotor exhaust synthesis, cabin playback and the orange-lit gauge cluster |
@@ -110,6 +111,8 @@ The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted sub
 Keep the order of `clubwear.looks` and the sleeve radii in `choreography.ts` in sync. The `_FABRIC` attribute holds a finish per vertex. The shader adds dye variation, mesh stockings and highlights to both detail levels. A pass at load time separates repeated silhouettes without changing the walking routes.
 
 The floor and balcony dancers change steps every three to six bars. The eight dancers with space at the edges change every two bars. Each person follows a sequence with a different starting point, lead foot and energy. Upper body targets blend over the final two beats before the inverse kinematics solve. Each planted boot keeps the position and angle of its landing until it lifts again.
+
+On the floor, dancers read the visitor’s movement, choose an open spot beside the path and take two steps. The first boot lands before the second lifts. They keep the gap open while the visitor stands there, then step back onto the marks for an upcoming kick. The steps run on elapsed time so a fixed beat or a turn of the camera won’t freeze someone mid-stride.
 
 The current record’s playhead drives the kick and the crowd’s response to breaks. If you replace a record, update the pairs of beat numbers in `breaks` in `steps.ts`. Each pair marks where the bass drops out and where it returns. A record without cues still runs the normal steps.
 

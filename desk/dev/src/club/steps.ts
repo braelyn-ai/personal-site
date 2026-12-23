@@ -100,7 +100,7 @@ function movement() {
         boots:[new Vector4(),new Vector4()], pitch:new Vector2(),
     }
 }
-type Movement = ReturnType<typeof movement>
+export type Movement = ReturnType<typeof movement>
 
 // The landing mark is a function of the actual impact beat, independent
 // of the changing upper-body blend. Keep its yaw as well as its position.
