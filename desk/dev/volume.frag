@@ -124,12 +124,12 @@ void main(){
             float low=1.-smoothstep(-15.,12.,p.y);
             float density=(.018+.009*low)*smoothstep(19.,37.,p.z);
             float transmission=exp(-density*ds);
-            vec3 color=vec3(.011,.013,.015)+cue*.011;
-            color+=vec3(.018,.021,.024)*exp(-bay*.25-abs(side-44.+(12.-p.y)*.45)*.15);
-            color+=vec3(.061,.010,.005)*exp(-abs(p.y+14.)*.19-abs(side-31.)*.29);
+            vec3 color=vec3(.01,.012,.019)+cue*.036;
+            color+=vec3(.034,.068,.135)*exp(-bay*.25-abs(side-44.+(12.-p.y)*.45)*.15);
+            color+=vec3(.161,.018,.006)*exp(-abs(p.y+14.)*.19-abs(side-31.)*.29);
             float bank=length(vec2(side-15.,p.z-92.));
-            color+=(stage*.033+vec3(.022,.016,.011))*exp(-bank*.089-abs(p.y+7.)*.094);
-            color+=stage*.119*exp(-abs(p.z-108.)*.144-abs(p.y+6.)*.059-side*.047);
+            color+=(stage*.081+vec3(.022,.016,.011))*exp(-bank*.089-abs(p.y+7.)*.094);
+            color+=stage*.21*exp(-abs(p.z-108.)*.144-abs(p.y+6.)*.059-side*.047);
             fog+=color*trans*(1.-transmission);
             trans*=transmission;
         }

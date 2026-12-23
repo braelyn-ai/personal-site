@@ -244,7 +244,8 @@ def bench():
 
 
 def trolley():
-    with group('ToolCart',(3.88,0,-11.532),-.14):
+    # Tuck behind the control post. The drawers open towards the windows.
+    with group(None,centre,angle), group('ToolCart',(1.54,0,-1.14),pi/2):
         for i in (-1,1):
             for j in (-1,1):
                 x,z = i*.416,j*.21
@@ -267,7 +268,8 @@ def trolley():
                for y,z in ((1.041,.166),(1.041,.298),(1.016,.321),(.894,.333),(.767,.354))],0x367eb1,FABRIC,True)
 
 def jack():
-    with group(None,(5.19,0,-11.54),-1.339):
+    # Point the saddle at the opposite rear wheel, clear of the lift arm.
+    with group(None,centre,angle), group(None,(-1.39,0,-1.35),pi/2):
         for s in (-1,1):
             box(s*.117,.09,0,.028,.108,.672,enamel,STEEL,.007)
             for x,z,r in ((.126,.297,.049),(.138,-.264,.038)):

@@ -1,10 +1,10 @@
 import { expect, test } from 'bun:test'
-import { Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
+import { Box3, Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 import { seatEllie } from '../dev/src/home/ellie'
-import { enduros, entrance } from '../dev/src/home/plan'
+import { bay, enduros, entrance, warehouseWalk } from '../dev/src/home/plan'
 import { bikeView } from '../dev/src/home/mechanisms'
 
 const sheet = new Texture()
@@ -364,6 +364,35 @@ async function workshop() {
     const bytes = await Bun.file(file).arrayBuffer()
     return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
 }
+
+test('the exported cabinet and jack fit behind the lift posts and clear both aisles', async () => {
+    const nodes = await workshop()
+    const { x, z, units } = entrance
+    const c = Math.cos(bay.yaw), s = Math.sin(bay.yaw)
+    for (const name of ['ToolCart_Solid','BayFloor_Solid']) {
+        const node = nodes.find(n => n.getName() === name)!
+        const transform = new Matrix4().fromArray(node.getWorldMatrix())
+        const positions = node.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!
+        const bounds = new Box3(), p = new Vector3()
+        let clearance = Infinity
+        for (let i=0; i<positions.getCount(); i++) {
+            p.fromArray(positions.getElement(i,[])).applyMatrix4(transform)
+            // The jack shares a mesh with floor stripes, the far toolbox and the kneeling mat.
+            if (name==='BayFloor_Solid' && (p.y<.015 || p.x>6 || p.z>-6)) continue
+            clearance = Math.min(clearance,5.2-p.x,p.z+9.3)
+            expect(warehouseWalk(x+units*p.z,z-units*p.x,true)).toBeFalse()
+            const u = p.x-bay.x, v = p.z-bay.z
+            bounds.expandByPoint(p.set(u*c-v*s,p.y,u*s+v*c))
+        }
+        expect(bounds.min.y).toBeWithin(-.01,.03)
+        expect(bounds.max.y).toBeGreaterThan(.9)
+        expect(bounds.min.z).toBeGreaterThan(-1.9)
+        expect(bounds.max.z).toBeLessThan(-.55)
+        if (name==='ToolCart_Solid') expect(bounds.min.x).toBeGreaterThan(1.15)
+        else expect(bounds.max.x).toBeLessThan(-1)
+        expect(clearance).toBeGreaterThan(.45)
+    }
+})
 
 test('the parked enduros touch the floor, clear each other and fit the inspection frame', async () => {
     const nodes = await workshop()

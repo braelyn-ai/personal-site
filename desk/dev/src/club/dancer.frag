@@ -39,8 +39,8 @@ void main(){
     float side=mix(max(0.,dot(n,normalize(vec3(-1.,.4,-.23)))),
                    max(0.,dot(n,normalize(vec3(1.,.4,-.23)))),lateral);
     vec3 red=vec3(1.,.049,.011), cold=vec3(.39,.55,1.);
-    vec3 ambient=vec3(.010,.010,.015)+cue*.03+cold*.021*max(0.,n.y);
-    vec3 contour=cue*rear*.32+cold*.099*side+red*.041*side;
+    vec3 ambient=vec3(.010,.010,.015)+cue*.051+cold*.021*max(0.,n.y);
+    vec3 contour=cue*rear*.4+cold*.115*side+red*.06*side;
     vec3 key=backlight(world);
     vec3 lamps=normalize(vec3(mix(-14.6,14.6,lateral),16.75,world.z+7.)-world);
     vec3 fill=vec3(.21,.32,.50)*max(0.,dot(n,lamps));

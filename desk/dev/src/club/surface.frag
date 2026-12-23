@@ -201,7 +201,7 @@ void main(){
         float high = smoothstep(-16.,2.,p.y);
         // The tall cabinets live in shadow. Only the return from the stage
         // and a direct hit from a moving head should pick out a whole horn.
-        vec3 fill=vec3(.44,.49,.59)*(.166+.106*high)+cue*.147;
+        vec3 fill=vec3(.4,.49,.68)*(.166+.106*high)+cue*.29;
         vec3 toe=vec3(.062,.04,.085)*(.45+.8*band(p.y,-17.,7.));
         float fleck=smoothstep(.57,.84,grit)*.14;
         vec3 bounce=backlight(world)*(.72+max(0.,n.y));

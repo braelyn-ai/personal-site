@@ -216,7 +216,7 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     }
 })
 
-test('both prints on the front of the hydraulic post block lift hits and need no click', async () => {
+test('the lift controls are accessible from the aisle and both prints block lift hits', async () => {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
     const { MeshoptDecoder } = await import('meshoptimizer')
     const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)
@@ -230,6 +230,17 @@ test('both prints on the front of the hydraulic post block lift hits and need no
     scene.scale.setScalar(entrance.units)
     scene.updateMatrixWorld()
     const c = Math.cos(bay.yaw), s = Math.sin(bay.yaw)
+    const controls = (side: number) => at(bay.x+side*c-.12*s,bay.z-side*s-.12*c)
+    const aisle = at(5.2,-4.14), panel = controls(1.79), visitor = controls(2.44)
+    const p = aisle.clone()
+    move(p,visitor.x-p.x,visitor.y-p.y,true)
+    expect(p.distanceTo(visitor)).toBeLessThan(.001)
+    const origin = new Vector3(p.x,-14,p.y)
+    const button = new Vector3(panel.x,entrance.floor+1.367*entrance.units,panel.y)
+    expect(home.hit(new Raycaster(origin,button.sub(origin).normalize()))?.label).toBe('raise or lower the lift')
+    move(p,aisle.x-p.x,aisle.y-p.y,true)
+    expect(p.distanceTo(aisle)).toBeLessThan(.001)
+
     const post = (along: number) => at(bay.x-1.547*c+along*s, bay.z+1.547*s+along*c)
     const spot = post(1.1)
     expect(walkable(spot.x,spot.y)).toBeTrue()
@@ -278,17 +289,19 @@ test('the tyre rack aisle leads to both supermotos and all the way around the li
         state.vehicle = undefined
     }
     expect(actions.some(a => a.label.includes('MT-10'))).toBeFalse()
-    // No collision with the old tool cart or jack, even on a long step.
+    // Reach both sides of the bay and retrace the tyre aisle on a long step.
     for (const [u,v] of [[5.2,-4.14],[5.2,-9.3],[1.16,-9.3],[1.16,-8.1],
-        [1.16,-9.3],[7.4,-9.3],[7.4,-4.5]]) {
+        [1.16,-9.3],[7.4,-9.3],[7.4,-4.5],[5.2,-4.5],[5.2,-1.7],[0,-1.7]]) {
         const next = at(u,v)
         move(p,next.x-p.x,next.y-p.y,true)
         expect(p.distanceTo(next)).toBeLessThan(.001)
     }
-    for (const [u,v] of [[3.88,-11.53],[5.2,-11.54],[8.09,-9.6]]) {
-        const tools = at(u,v)
-        expect(walkable(tools.x,tools.y)).toBeFalse()
+    for (const [u,v] of [[3.88,-11.53],[5.2,-11.54],[4.84,-4.14],[1.16,-8.24]]) {
+        const old = at(u,v)
+        expect(walkable(old.x,old.y)).toBeTrue()
     }
+    const toolbox = at(8.09,-9.6)
+    expect(walkable(toolbox.x,toolbox.y)).toBeFalse()
 })
 
 test('the two warehouse jackets select their own records independently of the turntable', () => {

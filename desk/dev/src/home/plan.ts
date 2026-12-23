@@ -81,13 +81,16 @@ export function warehouseWalk(x: number, z: number, ready: boolean, upper = fals
     if (inside(4.51, -.51, 2.01, .54)) return false
     if (inside(8.72,-10.31,.54,.63) || inside(7.81,-11.39,.42,.45)) return false
     if (inside(6.26, -12.5, 3.34, .86) || inside(8.97, -6.72, .68, 2.82)) return false
-    // All three mobile tool stations park against the bench and rack.
-    if (inside(3.88, -11.53, .783, .596) || inside(5.37, -11.585, .79, .422)) return false
     if (inside(8.09, -9.60, .55, .587)) return false
     if (inside(-.32, -11.42, 1, 1.35) || inside(1.61, -11.46, 1, 1.35)) return false
     // Bring collision into the rotated footprint of the car. Leave space
     // to walk around the nose and between either wing and the lift towers.
-    const a = Math.abs((u - bay.x) * cs - (v - bay.z) * sn)
+    const side = (u - bay.x) * cs - (v - bay.z) * sn
     const b = (u - bay.x) * sn + (v - bay.z) * cs
+    // Both tools sit behind their respective posts in the lift's frame.
+    // Allow for the cart's end handle and the jack's sloping pump lever.
+    if (Math.abs(side - 1.54) < .55 && Math.abs(b + 1.18) < .79) return false
+    if (Math.abs(side + 1.57) < .73 && Math.abs(b + 1.35) < .37) return false
+    const a = Math.abs(side)
     return !(a < 1.12 && Math.abs(b) < 2.46 || a < 1.95 && Math.abs(b + .12) < .53)
 }

@@ -2,7 +2,7 @@ varying vec2 vUv;
 uniform sampler2D tDiffuse;
 uniform vec2 resolution;
 uniform float time,vignetteStrength,reading,daylight,lid,openView,curve;
-uniform vec2 clubLens;
+uniform float clubLens;
 float noise(vec2 p){vec3 h=fract(p.xyx*.1031);h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
 float lightness(vec3 c){
   float l=dot(c,vec3(.26,.65,.09));
@@ -45,26 +45,25 @@ void main(){
   vec2 q=vUv-.5;
   vec2 uv=.5+q*(1.+curve*pow(length(q),2.5));
   if(any(notEqual(uv,clamp(uv,0.,1.)))){gl_FragColor=vec4(0.,0.,0.,1.);return;}
-  float grade=clubLens.x, diffusion=clubLens.y;
   vec3 c=vec3(0.);
-  if(diffusion<1.){
+  if(clubLens<1.){
     vec2 shift=vec2(mix(min(.00165,2.1/resolution.x),.00013,max(openView,reading)),0.);
     c=vec3(texture2D(tDiffuse,uv+shift).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-shift).b);
     if(daylight>.6 || openView>.6) c=smoothEdges(uv,c);
   }
-  if(diffusion>0.) c=mix(c,lens(uv),diffusion);
+  if(clubLens>0.) c=mix(c,lens(uv),clubLens);
   float edge=1.-smoothstep(.306,.612,length(uv-.5));
   float vignette=mix(1.,edge,vignetteStrength*(1.-.82*reading)*(1.-.74*openView));
-  vignette*=1.-grade*(.29-.23*reading)*smoothstep(.26,.705,length(q));
+  vignette*=1.-clubLens*(.29-.23*reading)*smoothstep(.26,.705,length(q));
   c*=vignette;
-  if(grade>0.){
+  if(clubLens>0.){
     float y=dot(c,vec3(.26,.65,.09));
-    // Keep some of the red in the lamps but mute the spill on the crowd.
+    // Preserve the red lamps while holding back colour in the deepest shadows.
     float red=smoothstep(.04,.31,c.r-max(c.b,c.g));
-    float chroma=.41+.095*smoothstep(.04,.28,y)+.22*red;
+    float chroma=.82+.055*smoothstep(.04,.28,y)+.095*red;
     vec3 muted=mix(vec3(y),c,chroma);
-    float exposure=.655+.285*smoothstep(.035,.38,y)+.073*reading;
-    c=mix(c,muted*exposure,grade);
+    float exposure=.76+.19*smoothstep(.035,.38,y)+.069*reading;
+    c=mix(c,muted*exposure,clubLens);
   }
   vec3 negative=max(vec3(0.),c*1.41-.0028);
   // Gentle toe and a luminance-preserving shoulder for the red and white cues.
@@ -79,14 +78,14 @@ void main(){
   film=mix(film,mix(printLight,film,.23),openView);
   film*=(1.-(.035-.027*reading)*(1.-daylight)*(1.-openView)*(1.-sin(uv.y*800.+time*2.)));
   float grain=noise(gl_FragCoord.xy+fract(time)*273.)-.5;
-  film+=vignette*mix(.006+grain*.005,.0013+grain*.0041,openView)*(1.-reading*.76)*(1.-grade);
-  if(grade>0.){
+  film+=vignette*mix(.006+grain*.005,.0013+grain*.0041,openView)*(1.-reading*.76)*(1.-clubLens);
+  if(clubLens>0.){
     float y=dot(film,vec3(.26,.65,.09));
     // Cool blacks, a warmer shoulder and fine monochrome grain.
-    vec3 tint=mix(vec3(.845,.945,.97),vec3(1.,.992,.94),smoothstep(.012,.29,y));
-    vec3 silver=film*tint*mix(.846,1.025,smoothstep(.008,.22,y));
+    vec3 tint=mix(vec3(.80,.91,1.13),vec3(1.025,.99,.96),smoothstep(.012,.29,y));
+    vec3 silver=film*tint*mix(.90,1.015,smoothstep(.008,.22,y));
     silver+=vec3(.0011,.00114,.00118)+(.0012+.021*sqrt(max(y,.0)))*grain;
-    film=mix(film,silver,grade);
+    film=mix(film,silver,clubLens);
   }
   // Occlude the bloomed frame. The upper lid sweeps most of the way
   // down while the lower lid only rises a little. Both meet on one arc.
