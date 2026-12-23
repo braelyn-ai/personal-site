@@ -22,7 +22,7 @@ ZONES = set("""
 ACTIONS = set("""
     enter social stand sit stairs podium hands dance dance_podium booth poster
     terminal notebook article github bagel ipod r1 rx7 powder scope button emergency
-    lift lights cabin bedroom fridge ellie mt10 duke exc500 fe501 blue orange
+    lift lights cabin rebuild bedroom fridge ellie mt10 duke exc500 fe501 blue orange
     vinyl moon_palace cold_earth local_record photo_driver photo_hood
     xt5 mju a7 gr3 fe
 """.split())
