@@ -31,25 +31,25 @@ function rail(side: number, along: number, activity: 'hang' | 'watch' | 'listen'
 // Pairs share a glance between phrases. Leave gaps along the rail for
 // the pillars, their collars and the cables running along the windows.
 rail(-1,55.8,'watch',1,5,1.015,.97,2.1)
-rail(-1,62.2,'listen',-1,2,.992,.91,4.2)
+rail(-1,62.2,'listen',-1,10,.992,.91,4.2)
 rail(-1,83.8,'hang',1,0,1.024,1.02,6.6)
-rail(-1,104.7,'watch',-1,6,.99,.97,8.5)
-rail(1,59.2,'hang',-1,3,1,.948,3.8)
+rail(-1,104.7,'watch',-1,15,.99,.97,8.5)
+rail(1,59.2,'hang',-1,9,1,.948,3.8)
 rail(1,78.2,'listen',-1,7,1.02,1.02,5.6)
 rail(1,84.8,'watch',1,1,.988,.923,7.3)
 rail(1,106.7,'hang',1,4,1.032,1,1.5)
-rail(0,39.7,'watch',1,6,1.009,.958,9.3)
+rail(0,39.7,'watch',1,8,1.009,.958,9.3)
 
 // Backs against the unlit faces of the piers, toes clear of the plinth.
 add({role:'pillar',activity:'fold',lead:1},-32.74,52.10,0,2,.996,.966,1.7)
-add({role:'pillar',activity:'rest',lead:-1},32.72,51.98,0,6,1.011,.984,4.1)
-add({role:'pillar',activity:'ear',lead:-1},32.83,75.98,0,4,.956,.978,6.1)
+add({role:'pillar',activity:'rest',lead:-1},32.72,51.98,0,15,1.011,.984,4.1)
+add({role:'pillar',activity:'ear',lead:-1},32.83,75.98,0,13,.956,.978,6.1)
 add({role:'pillar',activity:'rest',lead:-1},-32.66,91.96,Math.PI,3,1.033,.989,11.3)
 
 add({role:'washroom',activity:'rinse',lead:1},-8.4,127.85,Math.PI,7,1.006,.981,9.27)
-add({role:'washroom',activity:'hair',lead:-1},8.4,127.81,Math.PI,3,.962,.96,2.62)
+add({role:'washroom',activity:'hair',lead:-1},8.4,127.81,Math.PI,12,.962,.96,2.62)
 add({role:'washroom',activity:'wait',lead:1},6.76,148.38,-.275,0,1.026,1.034,6.34)
-add({role:'washroom',activity:'talk',lead:1},34.54,147.45,.818,1,.985,.945,7.1)
+add({role:'washroom',activity:'talk',lead:1},34.54,147.45,.818,14,.985,.945,7.1)
 add({role:'washroom',activity:'listen',lead:-1},40.16,152.68,-2.324,5,1.05,1.021,3.6)
 add({role:'washroom',activity:'rest',lead:1},-37.39,134.31,0,4,.972,.933,4.99)
 

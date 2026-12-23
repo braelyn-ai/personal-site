@@ -3,7 +3,7 @@ import { Matrix4, Vector3 } from 'three'
 import { gallery } from '../dev/src/club/guests'
 import { clubRig } from '../dev/src/club/rig'
 import { crowdShadows } from '../dev/src/club/shadows'
-import { choreographer, crowdLayout, joints, phrase } from '../dev/src/club/choreography'
+import { choreographer, crowdLayout, joints, phrase, wardrobeSize } from '../dev/src/club/choreography'
 import { crowdCue, Move } from '../dev/src/club/steps'
 import { beatClock, secondsPerBeat, sphinx } from '../dev/src/club/rhythm'
 import { buildup, exposure, tripDuration } from '../dev/src/animations/exposure'
@@ -17,7 +17,7 @@ test('the floor keeps a route to the decks and enough space for each dancer', ()
     expect(crowd.length).toBeGreaterThanOrEqual(80)
     expect(people.filter(p => p.role==='dj')).toHaveLength(1)
     expect(people.filter(p => p.role==='visitor')).toHaveLength(1)
-    expect(new Set(crowd.map(p => p.outfit)).size).toBe(8)
+    expect(new Set(crowd.map(p => p.outfit)).size).toBe(wardrobeSize)
     expect(new Set(crowd.map(p => p.style)).size).toBe(7)
     for (const [i,p] of crowd.entries()) {
         expect(p.z).toBeWithin(42,90)
@@ -28,6 +28,20 @@ test('the floor keeps a route to the decks and enough space for each dancer', ()
         }
     }
     expect(crowdLayout()).toEqual(people)
+})
+
+test('all sixteen looks are distributed across the room, with no neighbouring repeats', () => {
+    const people = crowdLayout()
+    const floor = people.filter(p => p.role==='floor' || p.role==='edge' || p.role==='pillar')
+    expect(wardrobeSize).toBe(16)
+    for (const p of people) expect(p.outfit).toBeWithin(0,wardrobeSize)
+    for (let i=0;i<wardrobeSize;i++) {
+        const group = floor.filter(p => p.outfit===i)
+        expect(group.length).toBeWithin(5,8)
+        for (const [j,p] of group.entries()) for (const q of group.slice(0,j)) {
+            expect(Math.hypot(p.x-q.x,p.z-q.z)).toBeGreaterThan(16)
+        }
+    }
 })
 
 function point(data: Float32Array, row: number, name: string, x: number, y: number, z: number) {

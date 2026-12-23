@@ -3,7 +3,7 @@ import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import type { Walk } from './walk'
 import { gallery } from './guests'
-import { choreographer, crowdLayout, joints } from './choreography'
+import { choreographer, crowdLayout, joints, wardrobeSize } from './choreography'
 import { crowdCue } from './steps'
 import { periodOf } from './rhythm'
 import { eyeHeight } from './path'
@@ -70,6 +70,10 @@ export async function fillFloor(
             mesh.instanceColor.setUsage(THREE.DynamicDrawUsage)
         }
         if (mat === material) {
+            // The DJ and door keys share the shader and have no fabric dye.
+            if (!geometry.hasAttribute('_fabric')) {
+                geometry.setAttribute('_fabric',new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count),1))
+            }
             const gesture = new THREE.InstancedBufferAttribute(new Float32Array(max*4),4)
             geometry.setAttribute('gesture',gesture.setUsage(THREE.DynamicDrawUsage))
         }
@@ -80,7 +84,7 @@ export async function fillFloor(
         room.add(mesh)
         return mesh
     }
-    const outfits = Array.from({length:8}, (_,i) => {
+    const outfits = Array.from({length:wardrobeSize}, (_,i) => {
         const n = people.filter(p => p.outfit === i && p.role !== 'dj').length
         return ['Dancer','Distant'].map(prefix => {
             const name = prefix+i

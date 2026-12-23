@@ -1,7 +1,22 @@
-varying vec3 world, face, paint;
+varying vec3 world, face, paint, rest;
 varying float energy;
-#ifdef MONITORS
-varying vec3 rest;
+#ifndef MONITORS
+varying vec3 finish; // gloss, hardware, mesh
+// Wrap a diamond knit around the limbs in the bind pose. Fade each thread
+// direction to its average coverage once it is smaller than a pixel.
+float fishnet(vec3 p){
+    float arm=step(1.435,abs(p.x));
+    vec2 leg=vec2(1.04-.194*smoothstep(3.,6.,p.y),.204*exp(-pow(abs(p.y-4.)*1.52,2.)));
+    vec2 sleeve=vec2(2.-.103*(p.y-6.5),.38-.093*(p.y-6.5));
+    vec2 radial=vec2(abs(p.x),p.z)-mix(leg,sleeve,arm);
+    vec2 grid=atan(radial.x,radial.y)*mix(12.,9.,arm)/6.283185+p.y*vec2(3.43,-3.43);
+    vec2 a=fwidth(grid);
+    vec2 width=clamp(a*.49,.015,.48);
+    vec2 distance=abs(fract(grid+.5)-.5);
+    vec2 net=smoothstep(.086-width,.086+width,distance);
+    net=mix(net,vec2(.828),smoothstep(.15,.83,a));
+    return net.x*net.y;
+}
 #endif
 uniform vec3 cue;
 uniform float time,kick;
@@ -9,6 +24,10 @@ void main(){
     vec3 n=normalize(face);
     vec3 eye=normalize(cameraPosition-world);
     float edge=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+    vec3 base=paint;
+#ifndef MONITORS
+    if(finish.z>.001) base*=mix(1.,.026+.52*fishnet(rest),finish.z);
+#endif
     if(world.z>119.){
         // The masonry shields this corner from all four moving heads.
         // A red fan light comes through the grille and the nearest strip
@@ -22,7 +41,7 @@ void main(){
         float fan=max(0.,dot(n,normalize(vec3(-.14,.42,1.))))*(.18+.82*back);
         vec3 green=vec3(.39,.73,.75), ember=vec3(1.,.04,.013);
         vec3 ambient=green*(.024+.16*bounce+(.057+.23*bounce)*(1.-back))+ember*.38*fan;
-        vec3 c=paint*ambient+edge*(green*.079*bounce+ember*.22*fan);
+        vec3 c=base*ambient+edge*(green*.079*bounce+ember*.22*fan);
         float metal=smoothstep(.15,.43,paint.b);
         c+=green*pow(max(0.,dot(normalize(eye+strip),n)),25.)*(.018+1.23*metal);
         c+=metal*green*(.2+.49*edge);
@@ -46,7 +65,7 @@ void main(){
     vec3 fill=vec3(.21,.32,.50)*max(0.,dot(n,lamps));
     contour+=key*(.27+1.44*rear)+fill*.13;
     float sheen=pow(max(0.,dot(n,normalize(rim+eye))),18.);
-    vec3 c=paint*(ambient+contour+light*2.7)*.91;
+    vec3 c=base*(ambient+contour+light*2.7)*.91;
     c+=light*(edge*.18+.055);
     c+=(edge*1.03+sheen*.17)*contour*(.83+.24*energy+.16*kick);
     // Narrow highlights pick out jewellery and the grain of black leather.
@@ -54,6 +73,11 @@ void main(){
     c+=glint*(.027+.48*smoothstep(.16,.42,paint.b))*cold;
     float reflected=pow(max(dot(n,normalize(lamps+eye)),0.),31.);
     c+=vec3(.47,.67,1.)*reflected*(.029+.019*energy)*(.34+.68*edge);
+#ifndef MONITORS
+    // Short, directional reflections on vinyl, chain links and boot buckles.
+    c+=(contour+light)*finish.x*(.14*sheen+.11*edge+.24*reflected);
+    c+=finish.y*(cue+light+key)*(.15+.45*edge+.93*glint+.72*reflected);
+#endif
     c+=key*edge*(.31+rear*.76);
     c*=.14+.86*height;
     // Warm practicals under the side galleries catch a back or a wrist
@@ -62,16 +86,16 @@ void main(){
         vec3 lamp=vec3(sign(world.x)*41.,-11.45,world.z<68.?56.:80.)-world;
         float pool=smoothstep(29.,36.,abs(world.x))/(1.+.014*dot(lamp,lamp));
         float lit=max(0.,dot(n,normalize(lamp)));
-        c+=vec3(1.,.43,.18)*pool*((.19+.65*lit)*paint+(.04+.25*lit)*edge);
+        c+=vec3(1.,.43,.18)*pool*((.19+.65*lit)*base+(.04+.25*lit)*edge);
     }
     if(world.y>-9.){
         // A thin blue edge against the clerestory. Leave the underside
         // of a forearm dark where it folds over the rail.
         vec3 window=normalize(vec3(world.x*.035,.35,-.84));
         float wash=max(0.,dot(n,window));
-        c+=cold*(paint*(.093+.49*wash)+edge*(.047+.28*wash));
+        c+=cold*(base*(.093+.49*wash)+edge*(.047+.28*wash));
         vec3 behind=normalize(vec3(sign(world.x)*2.,.83,1.4));
-        c+=vec3(.98,.44,.17)*(.19*paint+.17*edge)*max(0.,dot(n,behind));
+        c+=vec3(.98,.44,.17)*(.19*base+.17*edge)*max(0.,dot(n,behind));
     }
     if(world.z>99. && world.y<-9.){
         // The small work lamps on the decks catch the mixer, hands and

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config dev/vite.config.js",
+    "build": "vite build",
     "preview": "vite preview",
     "test:browser": "node scripts/club/browser.mjs"
   },

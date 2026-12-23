@@ -1,6 +1,6 @@
 # Lighting and capture
 
-The [club preview](CLUB.md) runs at `/dev` and `/dev/` with its own Vite build. It keeps the original capture route for the desk baker. [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html) and the [desk notes](../IDEAS.md) explain the Berlin inspiration, the sound below the desk and the small discoveries around the room.
+The [club](CLUB.md) runs at `/` and `/dev/`. The desk baker still captures at `/dev/`. The original desk runs at `/old/`. [The Making of Braelyn.ai](../../blog/posts/the-making-of-braelyn-ai.html) and the [desk notes](../IDEAS.md) explain the Berlin inspiration, the sound below the desk and the small discoveries around the room.
 
 ## What stays in the scene
 

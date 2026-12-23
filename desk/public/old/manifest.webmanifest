@@ -1,0 +1,13 @@
+{
+  "name": "Braelyn AI · The original desk",
+  "short_name": "Original desk",
+  "start_url": "/old/",
+  "scope": "/old/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050505",
+  "theme_color": "#050505",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

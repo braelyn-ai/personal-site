@@ -3,32 +3,38 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { resolve } from 'path'
 
-// Match nginx when opening the preview without a trailing slash. Vite would
-// otherwise fall back to the homepage and resolve relative imports from /.
-function previewPath(server) {
-  server.middlewares.use((req, res, next) => {
-    if (!/^\/dev(?:\?|$)/.test(req.url)) return next()
-    res.writeHead(307, { Location: req.url.replace('/dev', '/dev/') })
-    res.end()
+// Match nginx's explicit entry pages. Otherwise Vite's SPA fallback opens
+// the club when someone visits /old without the trailing slash.
+function entryPaths(server) {
+  server.middlewares.use((req, _res, next) => {
+    req.url = req.url.replace(/^\/(old|dev)(?=\?|$)/, '/$1/index.html')
+    next()
   })
 }
 
-export default defineConfig(({ command, mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
-
-  return {
-    ...(command === 'serve' ? media(env) : {}),
-    plugins: [
-      react(),
-      { name: 'preview-path', configureServer: previewPath, configurePreviewServer: previewPath },
-    ],
-    build: {
-      rollupOptions: {
-        input: {
-          main: resolve(__dirname, 'index.html'),
-          admin: resolve(__dirname, 'admin.html'),
+export default defineConfig(({ mode }) => ({
+  ...media(loadEnv(mode, process.cwd(), '')),
+  plugins: [
+    react(),
+    { name: 'entry-paths', configureServer: entryPaths, configurePreviewServer: entryPaths },
+  ],
+  build: {
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        dev: resolve(__dirname, 'dev/index.html'),
+        old: resolve(__dirname, 'old/index.html'),
+        admin: resolve(__dirname, 'admin.html'),
+      },
+      output: {
+        // Both club pages share one scene. Cache its large libraries across edits.
+        manualChunks(id) {
+          if (id.includes('/node_modules/@xterm/')) return 'xterm'
+          if (id.endsWith('/three/build/three.core.js')) return 'three-core'
+          if (id.endsWith('/three/build/three.module.js')) return 'three-webgl'
+          if (id.endsWith('/lights/RectAreaLightTexturesLib.js')) return 'area-lights'
         },
       },
     },
-  }
-})
+  },
+}))

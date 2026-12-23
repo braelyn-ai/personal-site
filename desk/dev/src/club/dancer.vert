@@ -2,15 +2,15 @@ uniform highp sampler2D poses;
 attribute vec4 skinIndex,skinWeight;
 #if !defined(VISITOR) && !defined(MONITORS)
 attribute vec4 gesture; // left grip, right grip, braid displacement in XZ
+attribute float _fabric;
+varying vec3 finish;
 #endif
-varying vec3 world, face, paint;
+varying vec3 world, face, paint, rest;
 varying float energy;
 #ifdef MONITORS
 attribute float _socket;
-varying vec3 rest;
 #endif
 #ifdef VISITOR
-varying vec3 rest;
 attribute float _shade;
 varying float contact,arm;
 uniform float beat,dance,driving;
@@ -25,8 +25,8 @@ void main() {
     mat3x4 pose=joint(int(skinIndex.x),actor);
     if(skinWeight.y>.001) pose=pose*skinWeight.x+joint(int(skinIndex.y),actor)*skinWeight.y;
     vec3 vertex=position, direction=normal;
-#ifdef VISITOR
     rest=position;
+#ifdef VISITOR
     // Both arms share the body's skin colour. Select by joint so ink
     // can wrap round the shoulder without bleeding onto the torso.
     vec2 upper=step(vec2(6.),skinIndex.xy)-step(vec2(9.),skinIndex.xy)+step(vec2(12.),skinIndex.xy);
@@ -90,7 +90,6 @@ void main() {
 #ifdef MONITORS
     // The DJ moves in place. The far end of the coiled lead and plug
     // remain in booth space while the head and shoulders move above it.
-    rest=position;
     local=mix(local,position,_socket);
 #endif
     world=(instanceMatrix*vec4(local,1.)).xyz;
@@ -103,6 +102,29 @@ void main() {
     paint=color.rgb;
 #else
     paint=color.rgb*mix(vec3(.57,.63,.94),vec3(1.13,.91,.68),tone);
+#ifndef MONITORS
+    // Per-person dyes stay constant when switching to the far rig. Colour
+    // and finish are separate so a cuff or a print can catch a white light.
+    float kind=floor(_fabric+.5);
+    float dye=fract(.618034*float(actor)+tone*.356);
+    vec3 cloth=dye<.19 ? vec3(1.27,.55,.57) : dye<.37 ? vec3(.54,.77,1.15) :
+               dye<.56 ? vec3(.82,.93,.69) : dye<.73 ? vec3(.46,.43,.48) :
+               dye<.87 ? vec3(1.32,1.24,1.14) : vec3(.94,.68,1.11);
+    finish=vec3(0.);
+    if(kind==1.) paint*=cloth;
+    if(kind==2.){
+        paint*=mix(vec3(1.),cloth,.48);
+        finish.x=1.;
+    }
+    if(kind==3.) finish.y=1.;
+    if(kind==4.) finish.z=1.;
+    if(kind==5.) paint*=mix(vec3(.87),cloth.bgr,.45);
+    if(kind==6.) paint*=mix(vec3(1.),cloth,.52);
+    if(kind==7.){
+        paint*=mix(vec3(.51,.48,.42),vec3(1.83,1.26,.94),fract(dye*2.9));
+        finish.x=.37;
+    }
+#endif
 #endif
     energy=instanceColor.b;
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);

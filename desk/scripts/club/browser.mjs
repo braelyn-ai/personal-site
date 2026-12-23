@@ -245,7 +245,7 @@ try {
         ? await webkit.launch({ headless: !headed })
         : await chromium.launch({ headless: !headed, args: ['--enable-unsafe-swiftshader'] })
     if (process.argv.includes('--desktop')) {
-        await desktop(browser, new URL('/dev', server.resolvedUrls.local[0]).href)
+        await desktop(browser, new URL(process.argv.includes('--dev') ? '/dev' : '/', server.resolvedUrls.local[0]).href)
     } else {
         await touch(browser)
     }
@@ -322,7 +322,7 @@ async function touch(browser) {
         await tap(24, 46)
         await controls.waitFor({ state: 'attached' })
     }
-    await page.goto(new URL('/dev', server.resolvedUrls.local[0]).href)
+    await page.goto(new URL(process.argv.includes('--dev') ? '/dev/' : '/', server.resolvedUrls.local[0]).href)
     await checkAcoustics(page)
     await page.locator('.keyboard-actions').getByText('enter', { exact: true }).waitFor({ state: 'attached' })
     assert.equal(await page.locator('.audio, .lights, .back, .floor, .podium').count(), 0)

@@ -134,7 +134,7 @@ export function clubDashboard(data: ClubReport) {
        ['Interactions',count(data.interactions),count(data.interacted)+' visits']].map(([name,value,note]) =>
       `<div><span>${name}</span><strong>${value}</strong><small>${note}</small></div>`).join('')}
     </div>
-    ${v ? '' : '<p class="club-empty">No recorded visits in this selection. The maps will fill in as people explore /dev.</p>'}
+    ${v ? '' : '<p class="club-empty">No recorded visits in this selection. The maps will fill in as people explore the club.</p>'}
     <div class="overview-split">${heatmap()}${areas(data)}</div>
     <div class="detail-split">
       ${history(data)}
@@ -143,7 +143,7 @@ export function clubDashboard(data: ClubReport) {
       ${discoveries(data)}
     </div>
     ${ranking('Movement between areas','Direct transitions',transitions,v,'Route',8)}
-    <p class="club-note about">A visit starts when /dev loads. Visible time excludes hidden tabs. Active time pauses after a minute without input or movement. Distances include guided walks. The maps use each visitor’s standing or seated position, excluding the entrance screen, visual sequences and the Backrooms. Reach is the share of visits that triggered the action. Refresh to see new activity.</p>
+    <p class="club-note about">A visit starts when the club loads at / or /dev/. Visible time excludes hidden tabs. Active time pauses after a minute without input or movement. Distances include guided walks. The maps use each visitor’s standing or seated position, excluding the entrance screen, visual sequences and the Backrooms. Reach is the share of visits that triggered the action. Refresh to see new activity.</p>
   </div>`;
 }
 

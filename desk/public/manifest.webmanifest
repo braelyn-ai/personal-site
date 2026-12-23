@@ -3,7 +3,7 @@
   "short_name": "braelyn.ai",
   "start_url": "/",
   "display": "fullscreen",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#050505",
   "theme_color": "#050505",
   "icons": [

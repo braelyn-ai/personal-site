@@ -22,6 +22,44 @@ export type Dancer = {
     tint: number
 } & ({ role: 'floor' | 'edge' | 'balcony' | 'dj' | 'visitor' | 'corner' } | Guest)
 
+// Sleeve radii at the elbow, in the same order as clubwear.looks.
+const sleeves = [
+    .51,.297,.33,.559,.329,.279,.309,.557,
+    .309,.297,.33,.329,.309,.279,.297,.309,
+]
+export const wardrobeSize = sleeves.length
+const longHair = new Set([1,7,9,14,15])
+
+// Keep repeats well apart, including the people on the outside of the
+// floor. The original seeded choice breaks ties without changing poses,
+// timing or the walking space between people.
+function dressFloor(people: Dancer[]) {
+    const worn = Array.from({length:wardrobeSize}, () => [] as Dancer[])
+    for (const p of people) {
+        if (p.role==='edge' || p.role==='pillar') worn[p.outfit].push(p)
+    }
+    // Work in rows so a lone gap in a dense area is never filled last.
+    const floor = people.filter(p=>p.role==='floor').sort((a,b)=>a.z-b.z)
+    for (const p of floor) {
+        let best = Infinity
+        const start = p.outfit
+        for (let j=0;j<wardrobeSize;j++) {
+            const index = (start+j)%wardrobeSize
+            const matches = worn[index]
+            let cost = matches.length
+            for (const other of matches) {
+                const d2 = (p.x-other.x)**2+(p.z-other.z)**2
+                cost += Math.max(0,23*23-d2)/36
+            }
+            if (cost<best) {
+                p.outfit = index
+                best = cost
+            }
+        }
+        worn[p.outfit].push(p)
+    }
+}
+
 // Relax tight pairs once at load time. Keep the two open aisles, the
 // staggered rows and the reserved space for the travelling steps.
 function makeRoom(people: Dancer[]) {
@@ -74,7 +112,7 @@ export function crowdLayout(): Dancer[] {
         const style = taste<quiet ? (taste < quiet*.53 ? 0 : 6) : 1+Math.floor((taste-quiet)/(1-quiet)*5)
         const yaw = Math.atan2(-x, 102 - z) + (random() - .5) * 1.43 + (i % 7 === 0 ? 1.7 : 0)
         people.push({
-            x, z, yaw, style, role: 'floor', outfit: Math.floor(random() * 8),
+            x, z, yaw, style, role: 'floor', outfit: Math.floor(random() * wardrobeSize),
             size: .93 + .136 * random(), breadth: .86 + random() * .25,
             phase: random() * 16, energy: .58 + .58*front + random()*.2, tint: random(),
         })
@@ -82,24 +120,25 @@ export function crowdLayout(): Dancer[] {
     // Leave at least a metre between the big steps and the next dancer,
     // clear of the stacks, rear steps and the way into the warehouse.
     for (const [x,z,yaw,style,outfit] of [
-        [-20.95,33.9,.45,8,2], [20.39,34.41,-.89,10,5],
-        [-36.77,55.55,.97,9,4], [36.57,56.78,-1.47,7,3],
+        [-20.95,33.9,.45,8,10], [20.39,34.41,-.89,10,11],
+        [-36.77,55.55,.97,9,9], [36.57,56.78,-1.47,7,3],
         [-37.6,65.53,1.52,7,1], [37.76,65.77,-.74,9,6],
-        [-36.55,87.89,1.22,10,7], [36.34,87.23,-1.68,8,0],
+        [-36.55,87.89,1.22,10,14], [36.34,87.23,-1.68,8,8],
     ]) people.push({
         x,z,yaw,style,outfit, role:'edge', size:.925+random()*.046, breadth:.91+random()*.085,
         phase:random()*16, energy:1.45+random()*.14, tint:random(),
     })
     makeRoom(people)
     for (const person of guests) people.push({...person})
+    dressFloor(people)
     // Keep an arm's length behind the people on the rail. The two
     // returns over the stairs have a clear sight line to the booth.
     for (const [x,z,yaw,style,outfit,energy] of [
-        [-39.4,46.6,.68,3,7,1.12], [39.9,52.4,-.57,1,6,.94],
-        [-40.3,58.4,.74,0,1,.91], [37.8,66.1,-.93,2,2,1.19],
-        [-37.6,76.8,1.24,2,4,1.08], [-41.2,88.4,.44,5,3,.97],
-        [40.7,80.8,-.83,6,0,1.15], [37.8,90.3,-1.34,4,7,1.08],
-        [-38.2,110.8,1.71,1,5,1.16], [39.3,101.2,-1.42,3,4,.93],
+        [-39.4,46.6,.68,3,7,1.12], [39.9,52.4,-.57,1,14,.94],
+        [-40.3,58.4,.74,0,8,.91], [37.8,66.1,-.93,2,2,1.19],
+        [-37.6,76.8,1.24,2,13,1.08], [-41.2,88.4,.44,5,3,.97],
+        [40.7,80.8,-.83,6,12,1.15], [37.8,90.3,-1.34,4,7,1.08],
+        [-38.2,110.8,1.71,1,5,1.16], [39.3,101.2,-1.42,3,11,.93],
     ]) people.push({
         x,z,yaw,style,outfit,energy, role:'balcony', size:.94+random()*.08, breadth:.9+random()*.09,
         phase:random()*16, tint:random(),
@@ -227,7 +266,7 @@ export function choreographer(count: number) {
             basin ? (action==='hair' ? .19 : .38)+.025*roll : .051+.034*breath
         const tilt = overhead ? .16 : resting ? -.081 : .075
         // Different jacket hems need a little more room than bare elbows.
-        const padding = [.51,.297,.33,.559,.329,.279,.309,.557][p.outfit]
+        const padding = sleeves[p.outfit]
         const contact = (gallery.height+gallery.radius)/p.size+padding
         if (overhead) {
             // Derive the hip position from the pipe, not the other way
@@ -303,7 +342,7 @@ export function choreographer(count: number) {
     function dancePose(person: Dancer, beats: number, clearance: number) {
         const { center, hips, chest, head, hands, boots, pitch, grip, trail } = sample(person,beats,clearance)
         grip.toArray(gestures,4*row)
-        if (person.outfit===1 || person.outfit===7) trail.toArray(gestures,4*row+2)
+        if (longHair.has(person.outfit)) trail.toArray(gestures,4*row+2)
         q.setFromEuler(euler.set(hips.x,hips.y,hips.z,'YXZ'))
         // Don't drag a planted boot toward the body at full extension.
         // Settle into the knees when either ankle would be out of reach.

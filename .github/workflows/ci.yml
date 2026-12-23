@@ -44,7 +44,7 @@ jobs:
           docker run -d --name blog -p 8000:8000 blog-ci
           for i in $(seq 1 30); do curl -sf http://localhost:8000/ >/dev/null && break; sleep 1; done
           for path in / /rides/ /urbex/ /posts/sf_style.html /rides/baja-on-klrs.html /urbex/spreepark.html \
-                      /posts/ /wall/ \
+                      /posts/ /posts/the-making-of-braelyn-ai.html /wall/ /projects/ /projects.json \
                       /styles.css /ride-map.js /slurp.js /feed.xml /sitemap.xml; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8000$path")
             echo "$code $path"
@@ -61,15 +61,36 @@ jobs:
       - name: Build the Docker image (same Dockerfile as Railway)
         run: docker build -t frontend-ci --build-arg VITE_API_URL=https://api.braelyn.ai desk
 
-      - name: Serve the site and the admin page
+      - name: Serve the club, original desk and admin page
         run: |
           docker run -d --name frontend -p 8080:80 frontend-ci
           for i in $(seq 1 30); do curl -sf http://localhost:8080/ >/dev/null && break; sleep 1; done
-          for path in / /admin.html; do
+          for path in / /old /old/ /dev /dev/ /admin /admin.html /afterhours.jpg /social.jpg \
+                      /manifest.webmanifest /dev/manifest.webmanifest /old/manifest.webmanifest /dev/credits.txt; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$path")
             echo "$code $path"
             [ "$code" = 200 ] || { docker logs frontend; exit 1; }
           done
+
+      - name: Check entry points and late warehouse downloads
+        run: |
+          site=http://localhost:8080
+          for entry in old dev; do
+            curl -fsS "$site/$entry" -o "$entry.html"
+            curl -fsS "$site/$entry/" | cmp "$entry.html" -
+          done
+          curl -fsS "$site/" -o club.html
+          club=$(grep -oE '/assets/main-[[:alnum:]_-]+\.js' club.html)
+          desk=$(grep -oE '/assets/old-[[:alnum:]_-]+\.js' old.html)
+          grep -Fq "$club" dev.html
+          if grep -Fq "$club" old.html; then exit 1; fi
+          for asset in "$club" "$desk"; do curl -fsS "$site$asset" -o /dev/null; done
+          for late in warehouse-previous.glb footprint-previous.png; do
+            curl -fsS -D headers "$site/assets/$late" -o current
+            grep -qi 'cache-control: no-store' headers
+            curl -fsS "$site/dev/assets/$late" | cmp current -
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$site/dev/assets/warehouse-previous.js")" = 404
 
   api:
     name: API (api.braelyn.ai)

@@ -7,6 +7,7 @@ import math
 import random
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import bpy
 import numpy as np
@@ -18,6 +19,7 @@ sys.path.insert(0,str(Path(__file__).parent))
 import hands
 from monitors import monitors
 import outfit
+import clubwear
 import resident as artist
 
 anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
@@ -63,6 +65,11 @@ def skeleton():
 
 def piece(vertices, polygons, color, weight, smooth=True):
     start = len(points)
+    if finishes is not None:
+        if isinstance(color,list):
+            finishes.extend(getattr(c,'finish',0) for c in color)
+        else:
+            finishes.extend([getattr(color,'finish',0)]*len(vertices))
     for i,p in enumerate(vertices):
         points.append(axis(p))
         groups.append(weight(p) if callable(weight) else weight[i] if isinstance(weight,tuple) else weight)
@@ -118,19 +125,13 @@ def strand(knots,r,c,b,sides=5):
         cord(a,z,r,c,b,sides)
 
 
-def legs(s, tag):
-    thick = idx in (0,2,4,5,7)
+def resident_legs(s, tag):
     thigh, shin, boot = 'thigh'+tag,'shin'+tag,'boot'+tag
     x=s*1.04
-    # Profiled tread and separate wedge sole.
     rings([(0,x+s*.09,.36,.62,1.15),(.18,x+s*.09,.36,.64,1.17),(.27,x+s*.09,.36,.6,1.15)],
-          0x797478 if idx in (1,4,7) else sole,boot,10,False)
+          sole,boot,10,False)
     rings([(.22,x+s*.09,.36,.59,1.13),(.44,x+s*.08,.37,.57,1.12),(.6,x+s*.06,.14,.56,.94),
            (.88,x,0,.49,.59),(1.43,x,0,.44,.47)],ink,boot,10)
-    if idx in (1,3,6):
-        for k in range(3):
-            box(x,.69+k*.15,.74-k*.092,.74,.056,.11,charcoal,boot)
-        rings([(1.31,x,0,.47,.49),(1.48,x,0,.49,.5)],charcoal,boot)
     def weight(p):
         y=p[1]
         if y < 1.5:
@@ -138,53 +139,24 @@ def legs(s, tag):
         if y < 6.6:
             return blend(shin,thigh,(y-3.58)/.89)
         return blend(thigh,'hips',(y-6.57)/1.15)
-    p=.72 if thick else .47
+    p=.72
     rings([(.84,x,0,p,.63),(1.07,x,.06,p+.07,.72),(1.24,x,.014,p-.03,.55),
-           (1.41,x,-.03,p+.02,.65),(2.65,x,-.06,p,.49 if not thick else .72),
-           (3.66,s*.95,.13,p-.05,.49 if not thick else .68),
+           (1.41,x,-.03,p+.02,.65),(2.65,x,-.06,p,.72),
+           (3.66,s*.95,.13,p-.05,.68),
            (3.9,s*.94,.22,p+.03,.61),(4.13,s*.93,.24,p,.64),
            (4.38,s*.92,.17,p+.045,.62),(4.52,s*.91,.15,p-.008,.59),
-           (5.78,s*.86,.06,.75 if thick else .67,.82),(6.9,s*.74,-.03,.82,.92),
-           (7.52,s*.68,-.08,.7,.87)],pants,weight,8,True,.074 if thick else .022)
-    if thick:
-        box(s*1.56,5.69,.06,.27,1.04,1.1,pants,thigh)
-        box(s*1.64,6.06,.07,.22,.25,1.14,charcoal,thigh)
-        if idx in (4,7):
-            box(s*1.76,6.05,.17,.03,.13,.32,ivory,thigh)
-    if idx==6:
-        rings([(5.01,s*.85,.13,.698,.702),(5.32,s*.85,.11,.73,.77)],ink,thigh)
+           (5.78,s*.86,.06,.75,.82),(6.9,s*.74,-.03,.82,.92),
+           (7.52,s*.68,-.08,.7,.87)],pants,weight,8,True,.074)
+    box(s*1.56,5.69,.06,.27,1.04,1.1,pants,thigh)
+    box(s*1.64,6.06,.07,.22,.25,1.14,charcoal,thigh)
 
 
-def torso(resident=False):
-    def weight(p):
-        return blend('hips','spine',(p[1]-7.8)/1.15)
-    # A staggered waistband and dropped back on the jacket.
+def resident_waist():
     rings([(6.5,0,-.025,1.27,.91),(7.17,0,-.075,1.57,.96),
            (7.83,0,-.018,1.42,.84),(8.23,0,0,1.29,.79)],pants,'hips',12)
     rings([(7.87,0,0,1.435,.89),(8.21,0,0,1.33,.84)],sole,'hips',12)
     box(0,8.04,.875,.48,.28,.09,alloy,'hips')
-    if resident:
-        return
-    if idx in (0,3,7):
-        oval(0,10.62,-.69,1.33,1.15,.62,charcoal,'spine',12)
-        oval(0,11.42,-.57,1.23,.62,.65,shirt,'spine',10)
-        for s in (-1,1):
-            cord((s*.37,11.43,.57),(s*.46,9.91,1.01),.043,alloy,'spine')
-        cord((0,11.45,.68),(0,10.36,1.08),.035,alloy,'spine')
-        cord((0,10.36,1.08),(0,7.63,.982),.035,alloy,weight)
-    if idx in (1,2,5):
-        for z in (-1,1):
-            strand([(-1.25,11.34,.4*z),(-.5,10.17,z*1.08),(.81,9.26,z*.92),(1.47,8.71,z*.34)],.176,ink,'spine')
-        box(-.05,10.02,-1.05,1.71,.91,.39,charcoal,'spine')
-        box(-.05,10.18,-1.25,1.6,.062,.032,alloy,'spine')
-        box(.55,10.12,-1.29,.09,.26,.09,alloy,'spine')
-    if idx in (1,3,6):
-        rings([(11.64,0,-.021,.469,.476),(11.78,0,-.012,.457,.47)],ink,'spine',16)
-        box(0,11.73,-.51,.19,.111,.056,alloy,'spine')
-    if idx in (2,4,6):
-        for s in (-1,1):
-            strand([(s*.47,11.64,-.17),(s*.59,11.39,.69),(0,10.61,1.09)],.045,alloy,'spine')
-        box(0,10.48,1.08,.18,.32,.04,alloy,'spine')
+
 
 def arms(s, tag, mixer=False):
     fore,hand='forearm'+tag,'hand'+tag
@@ -215,7 +187,7 @@ def arms(s, tag, mixer=False):
 
 
 def top(resident=False):
-    name='top'+str(idx)
+    name='top'+str(5 if resident else clubwear.looks[idx].body)
     vertices=anatomy[name]/2048.
     polygons=anatomy[name+'Faces']
     tone=anatomy[name+'Tone']/160.
@@ -226,10 +198,16 @@ def top(resident=False):
             ids=np.flatnonzero((s*vertices[:,0]>1.45)&(vertices[:,1]<6.815))
             hands.close_cuff(vertices,s,ids)
             binding[ids,0:3]=[7 if s<0 else 13,0,0]
-    cloth=(binding[:,3:4]>=127).astype(int)
+    if resident:
+        margins=binding[:,3].astype(int)-126.5
+    else:
+        margins,sleeve=clubwear.cut_top(idx,vertices,binding,polygons)
+    cloth=(margins[:,None]>=0).astype(int)
     pigment=lambda c:np.array([c>>16,(c>>8)&255,c&255])
     face_color=(tone*(pigment(skin)*(1-cloth)+pigment(shirt)*cloth)).clip(0,255).astype(int)
     colors=(face_color@[65536,256,1]).tolist()
+    if not resident:
+        colors=clubwear.body_colours(idx,vertices,colors,cloth[:,0],sleeve)
     # Fit a close crop to the actual shape of each dancer's cranium.
     for i,(x,y,z) in enumerate(vertices):
         if resident:
@@ -248,7 +226,6 @@ def top(resident=False):
     cut=[]
     # Split the triangles along the hem and armholes, giving each side a
     # clean edge and exactly the same skinning as the other side.
-    margins=binding[:,3].astype(int)-(126.5 if resident else 127)
     def edge(a,b,fabric):
         i,j=sorted((a,b))
         key=(i,j,fabric)
@@ -259,8 +236,8 @@ def top(resident=False):
         value=len(verts)
         seam[key]=value
         verts.append(pos)
-        weights.append(artist.edge_weight(weights[i],weights[j],t) if resident else weights[i if t<.5 else j])
-        colors.append(ink if fabric else skin)
+        weights.append(artist.edge_weight(weights[i],weights[j],t))
+        colors.append((ink if resident else clubwear.webbing) if fabric else skin)
         return value
     for tri in polygons:
         signs=margins[tri]>=0
@@ -282,23 +259,27 @@ def top(resident=False):
         # Back the lip opening so the wall cannot shine through it.
         oval(0,12.113,.864,.254,.094,.035,0x422523,'head',14)
         return
+    clubwear.details(geo,idx,vertices,polygons,weights)
     for s in (-1,1):
-        if idx in (1,3):
+        if idx in (1,3,8,14):
             cord((.679*s,12.39,.17),(.67*s,12.141,.163),.03,alloy,'head')
-        elif idx in (4,6,7):
+        elif idx in (4,6,7,9,10,11,12,15):
             hands.wire(piece,hands.loop(14,lambda a: (s*(.68+.107*cos(a)),12.292+.152*sin(a),.12)),
                        .019,alloy,'head',5)
-        if idx in (1,5,6) and s<0:
+        if idx in (1,5,6,8,9,11,14,15) and s<0:
             oval(-.092,12.44,1.086,.027,.027,.024,alloy,'head',6)
-        if idx in (0,3,7):
+        if idx in (0,3,7,9,10,14):
             shade = 0x201D27 if idx in (0,7) else 0x18181D
-            lens = .115 if idx in (0,3) else .183
+            lens = .099 if idx in (0,3,9,14) else .168
             oval(.31*s,12.756,.94,.299,lens,.079,shade,'head',12)
             if s==1:
                 box(0,12.811,.992,.188,.052,.04,ink,'head')
             hands.wire(piece,[(.567*s,12.817,.941),(.64*s,12.813,.594),
                               (.694*s,12.723,.171),(.674*s,12.622,.01)],.032,ink,'head')
             cord((.145*s,12.767+lens*.68,.987),(.43*s,12.766+lens*.76,.985),.011,0x645C68,'head',5)
+    if idx>=8:
+        clubwear.haircut(geo,idx,hair)
+        return
     # Braids, a cap, a fade, tight curls, a bucket hat and a watch cap
     # keep the silhouettes distinct even on the opposite side of the room.
     if idx==0:
@@ -367,16 +348,7 @@ mat.use_nodes=True
 vc=mat.node_tree.nodes.new('ShaderNodeVertexColor')
 vc.layer_name='Paint'
 mat.node_tree.links.new(vc.outputs[0],mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
-outfits=[
-    (0x252328,0x36363f,0xC28967,0x251A17),
-    (0x19171C,0x292930,0xC78960,0x341e18),
-    (0x323339,0x1B1b20,0xA3684A,0x181617),
-    (0x4D4B4C,0x181719,0x77412F,0x201c1a),
-    (0x5D6065,0x303439,0xB07359,0x261919),
-    (0x171719,0x454451,0xE2B492,0x231A13),
-    (0x513138,0x141318,0xC88C6F,0xB99B6B),
-    (0x1d1b23,0x4B4842,0x935A3D,0x261b1c),
-]
+geo=SimpleNamespace(piece=piece,rings=rings,box=box,oval=oval,blend=blend)
 
 
 def skinned_part(name):
@@ -384,6 +356,9 @@ def skinned_part(name):
     mesh.from_pydata(points,[],faces)
     mesh.update()
     mesh.materials.append(mat)
+    if finishes is not None:
+        surface=mesh.attributes.new('_fabric','FLOAT','POINT')
+        surface.data.foreach_set('value',finishes)
     layer=mesh.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='CORNER')
     palette={}
     for poly,(paint,smooth) in zip(mesh.polygons,paints):
@@ -453,12 +428,14 @@ def contact_shade(mesh):
         shade.data[i].value = round(255*total/weight)/255
 
 
-for idx,(shirt,pants,skin,hair) in enumerate(outfits):
+for idx,look in enumerate(clubwear.looks):
+    shirt,pants,skin,hair=look.top,look.lower,look.skin,clubwear.Dye(look.locks,clubwear.hair)
+    finishes=[]
     points,faces,groups,paints=[],[],[],[]
-    torso()
+    clubwear.waist(geo,idx)
     top()
     for s,tag in [(-1,'.L'),(1,'.R')]:
-        legs(s,tag)
+        clubwear.leg(geo,idx,s,tag)
         arms(s,tag)
     ob=skinned_part('Dancer'+str(idx))
     # Keep one detailed model of each outfit. A second lightweight rigged
@@ -468,16 +445,17 @@ for idx,(shirt,pants,skin,hair) in enumerate(outfits):
     far.name='Distant'+str(idx)
     bpy.context.collection.objects.link(far)
     decimate=far.modifiers.new('Balcony distance','DECIMATE')
-    decimate.ratio=.117
+    decimate.ratio=min(.114,1730/sum(len(f)-2 for f in faces))
     far.modifiers.move(1,0)
 
 points,faces,groups,paints=[],[],[],[]
+finishes=None
 idx=5
 shirt,pants,skin,hair=0x1d1d21,0x27272c,0xcf9775,0x272123
-torso(resident=True)
+resident_waist()
 top(resident=True)
 for s,tag in [(-1,'.L'),(1,'.R')]:
-    legs(s,tag)
+    resident_legs(s,tag)
     arms(s,tag,mixer=True)
 skinned_part('Resident')
 points,faces,groups,paints=[],[],[],[]
@@ -501,12 +479,13 @@ bpy.ops.export_scene.gltf(filepath=str(dest), export_apply=True, export_animatio
                          export_skins=True,export_influence_nb=2)
 # In the editable file give each outfit its own armature and put the lineup
 # next to each other. The runtime binds the same rig to every instance.
-for i in range(10):
+total=len(clubwear.looks)
+for i in range(total+2):
     individual=rig.copy()
     individual.data=rig.data.copy()
     bpy.context.collection.objects.link(individual)
-    individual.location.x=(i-3.5)*6.8
-    models=['Resident','Headphones'] if i==9 else ['Visitor'] if i==8 else ['Dancer'+str(i),'Distant'+str(i)]
+    individual.location.x=(i-(total-1)/2)*6.8
+    models=['Resident','Headphones'] if i==total+1 else ['Visitor'] if i==total else ['Dancer'+str(i),'Distant'+str(i)]
     for name in models+(['Keys'] if i==4 else []):
         model=bpy.data.objects[name]
         model.modifiers['Pose'].object=individual

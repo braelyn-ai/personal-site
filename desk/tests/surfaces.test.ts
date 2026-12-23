@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { Box3, Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
-import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
+import { choreographer, crowdLayout, joints, wardrobeSize } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
 import { seatEllie } from '../dev/src/home/ellie'
 import { bay, enduros, entrance, warehouseWalk } from '../dev/src/home/plan'
@@ -136,14 +136,15 @@ test('each dancer has two detail levels rigged for the same pose texture', async
     for (const skin of asset.skins) {
         expect(skin.joints.map(i => asset.nodes[i].name.replaceAll('.','')).sort()).toEqual([...joints].sort())
     }
-    for (let i=0; i<8; i++) {
+    for (let i=0; i<wardrobeSize; i++) {
         const counts = ['Dancer','Distant'].map(prefix => {
             const node = asset.nodes.find(n => n.name === prefix+i)
             const primitive = asset.meshes[node.mesh].primitives[0]
             expect(node.skin).toBeDefined()
-            for (const name of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL']) {
+            for (const name of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL','_FABRIC']) {
                 expect(primitive.attributes[name]).toBeDefined()
             }
+            expect(asset.accessors[primitive.attributes._FABRIC].count).toBe(asset.accessors[primitive.attributes.POSITION].count)
             return asset.accessors[primitive.indices].count
         })
         expect(counts[1]).toBeLessThan(counts[0]*.4)

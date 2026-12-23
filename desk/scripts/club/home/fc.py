@@ -1,6 +1,6 @@
 """Adapt the original, licensed desk FC shell to the owner's car.
 
-The stock source, by Myedsu, is credited in dev/public/credits.txt. Keep
+The stock source, by Myedsu, is credited in public/dev/credits.txt. Keep
 the pressings, sills, seals, bumpers and seat mouldings. Build the wheels,
 trim, lights, graphics, LHD cockpit, running gear and lift independently.
 """

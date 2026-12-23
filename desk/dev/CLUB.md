@@ -13,7 +13,7 @@ bun install --frozen-lockfile
 bun dev
 ```
 
-Open [the club at /dev/](http://localhost:5173/dev/). To try it from a phone on your own network, use `bun dev --host` and append `/dev/` to the network URL Vite prints. The computer and iPod need a reachable [API](../../api/README.md) for a live shell and Last.fm. A development server on the phone’s `localhost` points back to the phone.
+Open [the club](http://localhost:5173/) or [the original desk](http://localhost:5173/old/). To try it from a phone on your own network, use `bun dev --host` and visit the network URL Vite prints. The computer and iPod need a reachable [API](../../api/README.md) for a live shell and Last.fm. A development server on the phone’s `localhost` points back to the phone.
 
 A checkout with Git LFS files uses the originals in `public/`. When only pointer files are present, Vite proxies media and blog requests to the public hosts during development and preview. Run the website with the checked-in Blender exports. Blender is only needed to change them.
 
@@ -57,13 +57,13 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 
 ## Edit the room
 
-[Blender](https://www.blender.org/) builds the hall. Three.js renders the exported geometry, lights, interactive surfaces, audio and effects. The homepage loads `src/main.ts` and the club preview loads `dev/src/main.ts`. Both reuse the original desk loaders, lights, scope and shaders. All paths in this table start at `desk/`.
+[Blender](https://www.blender.org/) builds the hall. Three.js renders the exported geometry, lights, interactive surfaces, audio and effects. The homepage and `/dev/` load `dev/src/main.ts`. The original desk at `/old/` loads `src/main.ts`. Both reuse the original desk loaders, lights, scope and shaders. All paths in this table start at `desk/`.
 
 | File | Responsibility |
 | --- | --- |
 | `scripts/club/hall.py`, `console.py`, `dev/src/club/decks.ts` | Architecture, podium, articulated fixtures, speaker stacks, turntables and mixer, with contact shadows baked into vertex colours |
 | `scripts/club/alley.py`, `washroom.py` | Service streets, fire escapes, stalls, plumbing and stainless steel fixtures |
-| `scripts/club/crowd.py`, `hands.py`, `outfit.py`, `resident.py`, `monitors.py` | Eight rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
+| `scripts/club/crowd.py`, `clubwear.py`, `hands.py`, `outfit.py`, `resident.py`, `monitors.py` | Sixteen rigged outfits with lighter distant versions, the DJ’s headphones and coiled lead, keys, first-person arms, jewellery, harness and boots |
 | `dev/src/club/hall.ts`, `rig.ts`, `beams.glsl`, `surface.frag` | Room materials, moving heads, shutters, prisms, reflections and mixer meters |
 | `dev/src/club/city.frag`, `glass.frag`, `washroom.frag`, `flyposting.ts`, `sightlines.ts` | Street and washroom light, decals, dirty windows and visibility through doors |
 | `dev/src/club/steps.ts` | Individual dance repertoires, wrist paths, footwork and cues from each record |
@@ -107,6 +107,8 @@ Run `python scripts/club/rotary.py` from `desk/` with NumPy, SciPy and FFmpeg to
 
 The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code. Only the small WebP prints on the lift ship with the room.
 
+Keep the order of `clubwear.looks` and the sleeve radii in `choreography.ts` in sync. The `_FABRIC` attribute holds a finish per vertex. The shader adds dye variation, mesh stockings and highlights to both detail levels. A pass at load time separates repeated silhouettes without changing the walking routes.
+
 The floor and balcony dancers change steps every three to six bars. The eight dancers with space at the edges change every two bars. Each person follows a sequence with a different starting point, lead foot and energy. Upper body targets blend over the final two beats before the inverse kinematics solve. Each planted boot keeps the position and angle of its landing until it lifts again.
 
 The current record’s playhead drives the kick and the crowd’s response to breaks. If you replace a record, update the pairs of beat numbers in `breaks` in `steps.ts`. Each pair marks where the bass drops out and where it returns. A record without cues still runs the normal steps.
@@ -122,7 +124,7 @@ python3 scripts/club/home/daybreak.py /tmp/daybreak.wav
 ffmpeg -i /tmp/daybreak.wav -codec:a libmp3lame -b:a 160k -metadata title=Daybreak -metadata album=Afterhours -metadata genre='Drum and Bass' dev/src/club/assets/daybreak.mp3
 ```
 
-The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Credits](public/credits.txt) are also served at `/dev/credits.txt`.
+The derivatives in `dev/src/club/assets/` are versioned directly and emitted with hashed URLs by Vite. [Credits](../public/dev/credits.txt) are also served at `/dev/credits.txt`.
 
 An open tab may reach the dance floor after a deployment. If the requested warehouse model or shadow map has rotated out, nginx uses the private links in `/srv/warehouse` to serve the current file with `Cache-Control: no-store`. Keep the model names, material slots and coordinate system compatible with the previous client when updating these two assets.
 
@@ -134,8 +136,8 @@ bun run build
 bun run preview
 ```
 
-Install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--headed` to see the browser or `--desktop` to check standing, mouse look, E and the seated cursor. The desktop test interrupts the warehouse download and withholds the floor shadows, then checks that the door opens on retry. The touch test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
+Install the Playwright browsers once with `bunx playwright install chromium webkit`. Run `bun run test:browser` for Chromium and `bun run test:browser --webkit` for WebKit. Add `--dev` to check the alias, `--headed` to see the browser or `--desktop` to check standing, mouse look, E and the seated cursor. The desktop test interrupts the warehouse download and withholds the floor shadows, then checks that the door opens on retry. The touch test starts a local Vite server, taps the actual page rows, rotates the terminal and checks each deck. It substitutes local responses for analytics, blog, Last.fm and terminal traffic. It uses the regular media path for models and music.
 
-Vite builds the homepage and admin first, then bundles the preview into `dist/dev/`. The preview uses absolute asset paths under `/dev/` so both `/dev` and `/dev/` work on nginx. The Docker context omits original media. Set the bucket URL for production. The preview defaults to the public bucket inside Docker. For an independent static deployment from an LFS pointer checkout, set the bucket and blog URLs explicitly when building. The Vite preview proxy only runs locally.
+Vite builds the club, its `/dev/` alias, the original desk and admin together. All entries use hashed files under `/assets/`. nginx also serves these files under `/dev/assets/` for open tabs from the earlier deployment. Both `/dev` and `/old` accept a trailing slash. The Docker context omits original media. Set the bucket URL for production. The build defaults to the public bucket inside Docker. For an independent static deployment from an LFS pointer checkout, set the bucket and blog URLs explicitly when building. The Vite preview proxy only runs locally.
 
 The tests cover camera poses, walks from both sides of the gallery, collisions, the mobile keyboard, all notebook rows, the exported meshes and adaptive resolution. Check the real entrance and readable surfaces on portrait and landscape screens as well. See [lighting and performance](README.md) for the comparison procedure.

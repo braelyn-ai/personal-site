@@ -1,7 +1,7 @@
 import './admin.css';
 import { clubDashboard, mountClub, type ClubReport, type Device } from './clubDashboard';
 
-// /api/admin/club holds anonymous movement and interaction totals for /dev.
+// /api/admin/club holds anonymous movement and interaction totals for the club.
 // Site traffic uses two separate endpoints.
 //   /api/admin/traffic: page views (with visitor, source, place, device), filtered by range
 //   /api/admin/stats:   the older event counters (link clicks, raw events), all time

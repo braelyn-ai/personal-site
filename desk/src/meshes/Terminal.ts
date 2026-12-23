@@ -69,13 +69,12 @@ export class Terminal {
     backroomsKeystrokeCount: number
     
     // Header
-    private logo: HTMLImageElement
     private headerHeight = 70
     
     // Callback
     onTypingStart: (() => void) | null = null
 
-    // Redraw only when content changes (xterm render, logo load, connection status)
+    // Redraw on xterm renders and connection changes.
     private dirty = true
     private lastDraw = 0
 
@@ -161,12 +160,6 @@ export class Terminal {
                 // Fit may fail, that's ok
             }
         }, 100)
-
-        // Load logo
-        this.logo = new Image()
-        if (import.meta.env.BASE_URL !== '/dev/') this.logo.src = '/logo.svg'
-        this.logo.onload = () => { this.dirty = true }
-        this.logo.onerror = () => { this.dirty = true }
 
         // Setup input handling
         this.setupInput()
@@ -381,13 +374,6 @@ export class Terminal {
         ctx.beginPath()
         ctx.arc(canvas.width - 200, 40, 8, 0, Math.PI * 2)
         ctx.fill()
-
-        // Logo
-        if (this.logo.complete && this.logo.naturalWidth !== 0) {
-            const logoWidth = 180
-            const logoHeight = 180
-            ctx.drawImage(this.logo, canvas.width - logoWidth - 20, -55, logoWidth, logoHeight)
-        }
     }
 
     destroy(): void {

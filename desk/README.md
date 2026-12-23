@@ -6,9 +6,9 @@ An immersive 3D desk environment built with Three.js, featuring interactive obje
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat&logo=vite&logoColor=white)
 
-## Club preview
+## The club and the original desk
 
-Open [braelyn.ai/dev](https://braelyn.ai/dev) or [localhost:5173/dev/](http://localhost:5173/dev/) to try the walkable club on desktop or mobile. The homepage retains the original scene. See the [club guide](dev/CLUB.md) for controls, Blender sources and tests.
+Open [braelyn.ai](https://braelyn.ai/) or [localhost:5173](http://localhost:5173/) to enter the club. Stand up with Space or the touch controls. The [original desk](https://braelyn.ai/old/) lives at `/old/`. Existing `/dev/` links still open the club. See the [club guide](dev/CLUB.md) for controls, Blender sources and tests.
 
 ## Features
 
@@ -68,8 +68,10 @@ desk/
 │   ├── metal_desk/      # Desk model
 │   ├── Notepad/         # Notepad model
 │   └── ...
+├── dev/src/             # Club entry point, warehouse and shared gallery desk
+├── old/index.html       # Original desk entry page
 ├── src/
-│   ├── main.ts          # Entry point - scene setup
+│   ├── main.ts          # Original desk scene
 │   ├── state.ts         # Global application state
 │   ├── input.ts         # Keyboard input handling
 │   ├── interaction.ts   # Mouse interactions & raycasting
@@ -92,7 +94,7 @@ desk/
 └── vite.config.js
 ```
 
-## Controls
+## Original desk controls
 
 | Key | Action |
 |-----|--------|
@@ -146,7 +148,7 @@ MIT
 
 ## Rendering performance
 
-The homepage and /dev share the frame budget in `src/utils/renderBudget.ts`. The output fills the viewport while the drawing buffer starts at up to about 2.1 megapixels. Sustained frame times above 36 ms lower the internal resolution in steps. Five consecutive fast sampling windows below 20 ms restore one step. The renderer keeps at least 640 pixels of width when the viewport permits. Run `bun test tests` from desk to check these thresholds.
+The club and original desk share the frame budget in `src/utils/renderBudget.ts`. The output fills the viewport while the drawing buffer starts at up to about 2.1 megapixels. Sustained frame times above 36 ms lower the internal resolution in steps. Five consecutive fast sampling windows below 20 ms restore one step. The renderer keeps at least 640 pixels of width when the viewport permits. Run `bun test tests` from desk to check these thresholds.
 
 To compare builds, use the same viewport and camera, wait for the assets to finish loading, and compare the same light cue. In Three.js set `renderer.info.autoReset = false` and reset the counters immediately before each complete composer frame. Measure the closed door after the first shadow update. Measure the desk during the solid red phase with a task light shadow refresh. Measure first entry separately, since some drivers defer work until the first draw.
 

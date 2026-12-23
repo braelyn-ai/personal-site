@@ -1,26 +1,21 @@
 # braelyn.ai
 
-An immersive 3D personal website designed to reflect who I am through the language of a virtual space. Inspired by Berghain and the alternative culture of Berlin, the site drops you into an interactive desk scene inside a post-industrial garage rave — complete with a real Linux terminal, spatial audio, custom GLSL shaders, and hidden easter eggs.
+[braelyn.ai](https://braelyn.ai/) opens at a desk above a Berlin techno club. Press Space to stand, turn around and take the stairs down to the floor. The door beside the booth leads to a daylit warehouse with an RX-7 on a lift, bikes and a loft.
 
-Read my full blog post: [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai)
+[The original desk](https://braelyn.ai/old/) is still playable. [/dev/](https://braelyn.ai/dev/) opens the same club as the homepage.
 
-## The Experience
+See [The Making of Braelyn.ai](https://blog.braelyn.ai/posts/the-making-of-braelyn-ai.html) for the story and [the club guide](desk/dev/CLUB.md) for controls, asset builds and tests.
 
-The visitor should be able to develop a reasonable understanding of my identity within seconds. The entire 3D scene is built on [Three.js](https://threejs.org) with a perspective camera, orbit controls, volumetric fog, and shadow mapping. Assets are loaded with GLTFLoader using Meshopt compression for dramatically reduced file sizes.
+## The experience
 
-A custom post-processing pipeline creates the distinctive visual style:
-- **Pixelation** for a retro-digital feel
-- **Bloom** for the rave lights
-- **Custom CRT shader** — GLSL that applies barrel distortion, chromatic aberration, animated scanlines, film grain, and vignette
-
-The techno doesn't just play from the speakers — it comes from *somewhere*. Three.js PositionalAudio places the music in 3D space underneath the desk, where the club is. A BiquadFilter creates a muffled "through the walls" effect that opens as the door opens. A ConvolverNode generates real-time reverb with a procedurally generated impulse response. The camera rumble syncs to 140 BPM using a sawtooth wave with exponential decay, shaking the scene to the beat.
+Three.js renders four moving heads through the haze. The dancers follow the record’s playhead. Their steps, lead foot and energy vary across the floor. Sixteen outfits share a skeleton, with lighter meshes for the far side of the hall. The music opens up as you leave the desk, and a second record comes into earshot as you enter the warehouse.
 
 ## Architecture
 
 ```
 personal-site/
-├── frontend/    # Angular main website
-├── desk/        # Three.js 3D interactive experience
+├── frontend/    # Separate Angular frontend
+├── desk/        # Club, original desk and admin dashboard
 ├── blog/        # Static HTML blog
 └── api/         # FastAPI backend
 ```
@@ -29,7 +24,7 @@ personal-site/
 
 The heart of the project. A Three.js scene with raycasting interactions, dynamic canvas textures, custom GLSL shaders, spatial audio with reverb/filters, multiple light shows, and a backrooms easter egg.
 
-**The Terminal** is real. Not a simulation — a full Linux shell:
+**The terminal** connects to a sandboxed Linux shell.
 - **xterm.js** renders a terminal emulator in the browser
 - **E2B Sandbox** spins up isolated Linux containers on-demand
 - **WebSocket PTY** provides real-time bidirectional communication with true pseudo-terminal support
@@ -43,11 +38,11 @@ Click the screen, get a sandboxed Linux session. Full shell access — command h
 
 ### Frontend — Angular Website
 
-The main personal website built with Angular 18, featuring sidebar navigation, work history, blog integration, and interactive components.
+A separate Angular 18 application featuring sidebar navigation, work history, blog integration, and interactive components.
 
 ### Blog — Static HTML
 
-A minimal, SEO-optimized static blog built with vanilla HTML. Posts are managed via a `posts.json` file. No build process required.
+Essays live in `blog/posts/`. After editing `posts.json` or `projects.json`, run `python3 generate_feed.py` from `blog/` to refresh the indexes, RSS feed and sitemap.
 
 ### API — FastAPI Backend
 
