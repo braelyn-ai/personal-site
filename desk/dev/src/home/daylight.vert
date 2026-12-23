@@ -1,5 +1,8 @@
 varying vec3 world, point, face, paint;
 varying vec2 surface;
+#ifdef CAMERA
+varying vec3 localBody;
+#endif
 #ifdef SOLID
 uniform mat4 relaxHair;
 #endif
@@ -8,6 +11,11 @@ void main(){
     point=vec3(79.-p.z,p.y+27.,p.x+74.)*.125;
     vec3 n=normalize(mat3(modelMatrix)*normal);
     face=vec3(-n.z,n.y,n.x);
+    #ifdef CAMERA
+        // Millimetres in the camera body, independent of its turntable angle
+        // and of the per-mesh scale used to decompress positions.
+        localBody=position*length(modelMatrix[0].xyz)*125.;
+    #endif
     #ifdef SOLID
         // The roots follow the head. Longer ends settle over her shoulders.
         if(floor(uv.x*64.)==35.){

@@ -38,9 +38,12 @@ def pose(p, yaw=0, tilt=0, roll=0):
 
 
 @contextmanager
-def group(name=None, p=origin, yaw=0, tilt=0, roll=0):
+def group(name=None, p=origin, yaw=0, tilt=0, roll=0, scale=1):
     label, matrix = frames[-1]
-    frames.append((name or label, matrix @ pose(p, yaw, tilt, roll)))
+    transform = matrix @ pose(p, yaw, tilt, roll)
+    if scale != 1:
+        transform = transform @ Matrix.Scale(scale, 4)
+    frames.append((name or label, transform))
     try:
         yield
     finally:
@@ -186,26 +189,26 @@ def tint(rgb, strength):
     return sum(min(255, max(0, int(((rgb >> shift) & 255)*strength))) << shift for shift in (16,8,0))
 
 
-def bedroom_light(tree, size, samples):
-    """Unfold the upper floor and the four plaster panels into the spare
-    green channel of the floor map. Axes here are Blender X, depth, up."""
+def contact_patches(tree, size, samples):
+    """Unfold the upper floor, plaster panels and the camera shelf into
+    the green channel of the floor map. Blender axes are X, depth, up."""
     values = [1.] * (size*size)
     step = 19/size
 
-    def patch(u,v,w,h,start,right,up):
+    def patch(u,v,w,h,start,right,up,scale=1):
         normal = right.cross(up)
         rays = [right*d.x + up*d.y + normal*d.z for d in samples]
         for j in range(int(v/step),int((v+h)/step)+1):
-            base = V(start)+up*((j+.5)*step-v)
+            base = V(start)+up*(((j+.5)*step-v)/scale)
             for i in range(int(u/step),int((u+w)/step)+1):
-                p = base+right*((i+.5)*step-u)
+                p = base+right*(((i+.5)*step-u)/scale)
                 if normal.z and abs(p.x+4.267)<1.70 and abs(p.y-15.661)<1.49:
                     p.z = 3.562  # top of the rug
                 blocked = 0.
                 for d in rays:
-                    dist = tree.ray_cast(p,d,1.45)[3]
+                    dist = tree.ray_cast(p,d,1.45/scale)[3]
                     if dist is not None:
-                        blocked += 1/(1+dist*3.1)
+                        blocked += 1/(1+dist*3.1*scale)
                 values[j*size+i] = max(.085,1-1.42*blocked/len(rays))
 
     # In the shader the floor samples the same UVs as downstairs. The
@@ -215,6 +218,9 @@ def bedroom_light(tree, size, samples):
     patch(.14,4.3,3.28,3.21,(-9.36,15.891,3.52),X,Z)
     patch(10.,.3,5.,3.21,(-9.284,13.,3.52),Y,Z)
     patch(10.,4.3,5.,3.21,(-.922,18.,3.52),-Y,Z)
+    # Two smaller islands, with enough density for individual film cans.
+    patch(.4,8.,16.12,2.782,(-5.125,.009,1.4114),X,Y,13)
+    patch(9.2,11.3,9.5,6.,(-5.455,.0037,2.06),X,-Z,5)
     return values
 
 
@@ -230,7 +236,7 @@ def contact_light(tree, destination):
         z = sqrt((i+.5)/32)
         r = sqrt(1-z*z)
         samples.append(V((cos(i*2.39996)*r, sin(i*2.39996)*r, z)))
-    upper = bedroom_light(tree,size,samples)
+    patches = contact_patches(tree,size,samples)
     values = []
     for j in range(size):
         for i in range(size):
@@ -245,7 +251,7 @@ def contact_light(tree, destination):
                     if dist is not None:
                         blocked += 1/(1+dist*2.3)
             shade = max(.064,1-1.42*blocked/len(samples))
-            values.extend((shade,upper[j*size+i],shade,1.))
+            values.extend((shade,patches[j*size+i],shade,1.))
     field = bpy.data.images.new('Floor irradiance',width=size,height=size,alpha=False)
     field.colorspace_settings.name = 'Non-Color'
     field.pixels.foreach_set(values)

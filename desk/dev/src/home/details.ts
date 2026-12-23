@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { ellieArt } from './ellieArt'
+import { cameraArt } from './cameraArt'
 
 // This sheet is shared by the smaller workshop decals and kitchen labels.
 // See scripts/club/home/ for the corresponding cut lines, in pixels.
@@ -172,17 +173,9 @@ export async function details() {
     shape('M190 265L212 213L153 216L194 197L232 195ZM409 262L502 264L542 209L517 283H404Z','#436bda')
     c.restore()
 
-    // Bike tank badges and shroud markings.
-    shape('M1338 810L1388 832V910L1374 890V845L1351 834L1357 868L1344 854Z M1401 836L1417 836V928L1401 928Z M1430 832L1480 810L1474 854L1461 868L1467 834L1444 845V890L1430 910Z',paper)
-    type('MT-10',1496,802,365,80,paper,'900 100px Arial',.38)
-    type('SP',1865,814,164,68,'#4187f2','900 100px Arial',.42)
-    fill(1490,892,527,5,paper)
-    fill(1490,901,470,10,'#335fff')
-    type('CP4',1936,917,89,18,paper,undefined,.31)
-    type('1290',1349,962,607,102,ink,'900 100px Arial',.49)
-    shape('M1340 1072H1965L2029 956H1972L1918 1059H1349Z',ink)
-    type('SUPER DUKE',1338,1098,551,80,'white','900 100px Arial',.37)
-    type('R',1880,1086,139,112,'#fe460a','900 100px Arial',.49)
+    cameraArt(c)
+
+    // Fork, brake and instrument markings.
     type('WP',1,1264,171,91,'white','900 100px Arial',.28)
     fill(19,1364,138,20,'#fc2e24')
     type('brembo',212,1253,287,59,'#ffb58a','900 100px Arial',.1)

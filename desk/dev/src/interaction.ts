@@ -206,7 +206,7 @@ export function setupInteractions(
     }
 
     function tap(clientX: number, clientY: number) {
-        if (state.helmet || state.vehicle || state.pixelationAnimationStartTime) return close()
+        if (state.heldItem || state.vehicle || state.pixelationAnimationStartTime) return close()
         aim(clientX, clientY)
         if (state.isIntro) {
             if (state.introGlitchStartTime) return

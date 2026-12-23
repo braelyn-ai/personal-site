@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { BoxGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
+import { Box3, BoxGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
@@ -228,8 +228,8 @@ test('inspection stays on the clear side of each bike and returns each helmet to
         actions[i].run()
         for (let k=0;k<36;k++) home.step(.02)
         expect(world().y-rest.y).toBeCloseTo(.207)
-        state.helmet!.pivot.rotation.y += 15
-        state.helmet = undefined
+        state.heldItem!.pivot.rotation.y += 15
+        state.heldItem = undefined
         for (let k=0;k<36;k++) home.step(.02)
         expect(world().distanceTo(rest)).toBeLessThan(1e-5)
         expect(part.getWorldQuaternion(part.quaternion.clone()).w).toBeCloseTo(1)
@@ -250,7 +250,7 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     }
 })
 
-test('the lift controls are accessible from the aisle and both prints block lift hits', async () => {
+async function mountedWarehouse() {
     const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
     const { MeshoptDecoder } = await import('meshoptimizer')
     const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)
@@ -263,6 +263,63 @@ test('the lift controls are accessible from the aisle and both prints block lift
     scene.rotation.y = Math.PI / 2
     scene.scale.setScalar(entrance.units)
     scene.updateMatrixWorld()
+    return { scene, state, home }
+}
+
+test('all five cameras can be picked up from the sofa aisle, turned and put back with their labels', async () => {
+    const { scene, state, home } = await mountedWarehouse()
+    // Approach from the doorway and round the ficus at the end of the sofa.
+    const spot = at(0,0)
+    for (const point of [at(0,-1.78),at(-3.4,-1.78),at(-4.505,-.89)]) {
+        move(spot,point.x-spot.x,point.y-spot.y)
+        expect(spot.distanceTo(point)).toBeLessThan(1e-5)
+    }
+    const eye = new Vector3(spot.x,eyeHeight(spot.x,spot.y,false),spot.y)
+    const far = at(-4.505,-5.24)
+    const remote = new Vector3(far.x,eye.y,far.y)
+    const row = [
+        ['FujiXT5','Fujifilm X-T5'], ['OlympusMju','Olympus Stylus Epic'], ['MinoltaA7','Minolta α-7'],
+        ['RicohGR3','Ricoh GR III'], ['NikonFE','Nikon FE'],
+    ]
+    const board = new Box3().setFromObject(scene.getObjectByName('CameraShelf_Solid')!)
+    expect(depth(board.min.x)).toBeGreaterThan(-.29)
+    for (const [prefix,name] of row) {
+        const body = scene.getObjectByName(prefix+'_Solid')!
+        const detail = scene.getObjectByName(prefix+'_Detail')!
+        expect(detail.parent).toBe(body.parent)
+        const rest = body.matrixWorld.clone(), lettering = detail.matrixWorld.clone()
+        const bounds = new Box3().setFromObject(body)
+        expect(bounds.min.y).toBeCloseTo(entrance.floor+1.411*entrance.units,2)
+        const center = bounds.getCenter(new Vector3())
+        expect(walkable(spot.x,center.z)).toBeTrue()
+        const aim = (origin: Vector3) => new Raycaster(origin,center.clone().sub(origin).normalize())
+        expect(home.hit(aim(remote))).toBeUndefined()
+        const action = home.hit(aim(eye))!
+        expect(action.label).toBe('inspect '+name)
+        expect(home.nearby(eye)).toContain(action)
+        action.run()
+        const item = state.heldItem!
+        expect(item.title).toBe(name)
+        expect(home.nearby(eye)).toHaveLength(0)
+        for (let i=0;i<32;i++) home.step(.02)
+        item.pivot.rotation.y = Math.PI*5.25
+        home.step(.02)
+        scene.updateMatrixWorld()
+        const held = new Box3().setFromObject(body)
+        expect(held.min.y).toBeGreaterThan(board.max.y)
+        expect(item.pivot.getWorldPosition(new Vector3()).distanceTo(item.center)).toBeLessThan(1e-5)
+        expect(home.shelfGap.y).toBe(1)
+        state.heldItem = undefined
+        for (let i=0;i<32;i++) home.step(.02)
+        scene.updateMatrixWorld()
+        expect(body.matrixWorld.equals(rest)).toBeTrue()
+        expect(detail.matrixWorld.equals(lettering)).toBeTrue()
+        expect(home.shelfGap.y).toBe(0)
+    }
+})
+
+test('the lift controls are accessible from the aisle and both prints block lift hits', async () => {
+    const { home, scene } = await mountedWarehouse()
     const c = Math.cos(bay.yaw), s = Math.sin(bay.yaw)
     const controls = (side: number) => at(bay.x+side*c-.12*s,bay.z-side*s-.12*c)
     const aisle = at(5.2,-4.14), panel = controls(1.79), visitor = controls(2.44)

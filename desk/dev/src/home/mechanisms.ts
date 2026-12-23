@@ -2,10 +2,21 @@ import { interact } from '../easterEggs'
 import * as T from 'three'
 import type { AppState } from '../types'
 import { seatedPitch } from '../club/path'
+import { actions as labels, type ActionId } from '../club/places'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles } from './plan'
 import { bySofa, seatEllie, website } from './ellie'
 
 type Action = { label: string, run(): void }
+type Inspection = {
+    offset: T.Vector3, view: T.Vector3, width: number, height: number,
+    upright?: T.Quaternion, aimY?: number, onShelf?: boolean,
+}
+
+// Mesh prefix, analytics ID and width of the inspection frame in metres.
+export const shelfCameras = [
+    ['FujiXT5','xt5',.206], ['OlympusMju','mju',.168], ['MinoltaA7','a7',.222],
+    ['RicohGR3','gr3',.156], ['NikonFE','fe',.216],
+] as const
 
 // Orbit the parked bike instead of rotating it on its side stand. Each
 // has a clear arc between the other bike, the rear wall and the bench.
@@ -173,9 +184,26 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             },
         },
     }))
+    // Keep the solid and its lettering together. The pivot stays in
+    // warehouse space, even when the user turns an object several times.
+    function pickup(name: string, id: ActionId, framing: Inspection) {
+        const { offset, view, width, height, upright = identity, aimY = 0, onShelf = false } = framing
+        const pivot = new T.Group(), inner = new T.Group(), base = new T.Vector3()
+        const title = onShelf ? labels[id] : undefined
+        const action = {
+            label: 'inspect '+(title ?? id+' Shoei'),
+            run() {
+                const center = base.clone().add(offset)
+                center.y += aimY
+                pivot.parent!.localToWorld(center)
+                const eye = view.clone().multiplyScalar(entrance.units).add(center)
+                interact(id)
+                state.heldItem = { pivot, title, center, eye, width: width*entrance.units, height: height*entrance.units }
+            },
+        }
+        return { name, pivot, inner, base, offset, upright, onShelf, action, amount:0, previous:0 }
+    }
     const helmets = ['Blue','Orange'].map(color => {
-        const pivot = new T.Group()
-        const inner = new T.Group()
         // Reverse the pitch of the neck opening and the lean of the bike
         // for inspection. Turning the helmet should turn around its own axis.
         const bike = motorcycles[color === 'Blue' ? 0 : 1].yaw
@@ -183,19 +211,19 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const rest = new T.Quaternion().setFromEuler(new T.Euler(0,bike,-.067,'YZX'))
             .multiply(new T.Quaternion().setFromEuler(new T.Euler(-.334,seat,0,'YXZ')))
         const upright = new T.Quaternion().setFromEuler(new T.Euler(0,bike+seat,0)).multiply(rest.invert())
-        const rise = .207
-        const action = {
-            label: 'inspect '+color.toLowerCase()+' Shoei',
-            run() {
-                const center = pivot.parent!.localToWorld(pivot.position.clone().setY(helmet.base+rise-.016))
-                const eye = center.clone().add(new T.Vector3(.65,.097,-.024).multiplyScalar(entrance.units))
-                interact(color === 'Blue' ? 'blue' : 'orange')
-                state.helmet = { pivot, center, eye, width: .472*entrance.units, height: .438*entrance.units }
-            },
-        }
-        const helmet = { name:'Shoei'+color, pivot, inner, upright, rise, action, base:0, amount:0, previous:0 }
-        return helmet
+        return pickup('Shoei'+color,color === 'Blue' ? 'blue' : 'orange',{
+            offset:new T.Vector3(0,.207,0), view:new T.Vector3(.65,.097,-.024),
+            width:.472, height:.438, upright, aimY:-.016,
+        })
     })
+    // Pull each camera forward over the shelf lip before turning it.
+    const shelfGap = new T.Vector2()
+    const collection = shelfCameras.map(([name,id,width]) => pickup(name,id,{
+        offset:new T.Vector3(0,.192,-.134), view:new T.Vector3(-.34,.111,.038),
+        width, height:width*.82, onShelf:true,
+    }))
+    const items = [...helmets,...collection]
+    const shelf = collection.map(item => item.action)
     const bayActions = [headlights,raise,cabin]
     const road = bikes.slice(0,motorcycles.length)
     const trail = bikes.slice(motorcycles.length).map(bike => bike.action)
@@ -204,13 +232,13 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const corner = [...trail,...bayActions]
 
     function mount(scene: T.Group) {
-        for (const h of helmets) {
+        for (const item of items) {
             const bounds = new T.Box3()
-            for (const child of scene.children) if (child.name.startsWith(h.name+'_')) bounds.expandByObject(child)
-            bounds.getCenter(h.pivot.position)
-            h.base = h.pivot.position.y
-            h.pivot.add(h.inner)
-            scene.add(h.pivot)
+            for (const child of scene.children) if (child.name.startsWith(item.name+'_')) bounds.expandByObject(child)
+            bounds.getCenter(item.base)
+            item.pivot.position.copy(item.base)
+            item.pivot.add(item.inner)
+            scene.add(item.pivot)
         }
         for (const child of [...scene.children]) {
             if (!(child instanceof T.Mesh)) continue
@@ -220,8 +248,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
             if (name === 'FridgeDoor') door.attach(child)
-            const helmet = helmets.find(h => name===h.name)
-            if (helmet) helmet.inner.attach(child)
+            const item = items.find(h => name===h.name)
+            if (item) item.inner.attach(child)
             const action = name.startsWith('Ellie') ? website :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
@@ -230,11 +258,11 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 ['Turntable','Platter'].includes(name) ? player :
                 name === 'ColdEarth' ? coldEarth :
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
-                name === 'MoonPalace' ? sleeve : helmet?.action ?? bikes.find(bike => name === bike.mesh)?.action
+                name === 'MoonPalace' ? sleeve : item?.action ?? bikes.find(bike => name === bike.mesh)?.action
             if (action) actions.set(child,action)
             const print = name === 'DriverPrint' || name === 'HoodPrint'
             if (print) printArea.expandByObject(child)
-            if (action || child.name === 'Lounge_Solid' || print) targets.push(child)
+            if (action || child.name === 'Lounge_Solid' || name === 'CameraShelf' || print) targets.push(child)
         }
         // Include the few millimetres between the prints and their mounting face.
         printArea.expandByScalar(.012)
@@ -245,7 +273,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function nearby(position: T.Vector3): Action[] {
-        if (state.helmet || state.vehicle) return []
+        if (state.heldItem || state.vehicle) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
@@ -253,7 +281,12 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (x > 3.65 && z > -6.48) return nearBay ? corner : trail
         if (z < -8.13 && z > -12.98 && x > -3.27 && x < 4.42) return nearBay ? both : bikesOnly
         const visiting = guest && bySofa(position)
-        if (x < -5.15 && z > -5.4) return visiting ? [player,coldEarth,sleeve,website] : [player,coldEarth,sleeve]
+        const byCameras = Math.abs(x+4.505)<1.36 && z> -2.35 && position.y<entrance.floor+2.6*entrance.units
+        if (x < -5.15 && z > -5.4) {
+            const hiFi = visiting ? [player,coldEarth,sleeve,website] : [player,coldEarth,sleeve]
+            return byCameras ? [...shelf,...hiFi] : hiFi
+        }
+        if (byCameras) return visiting ? [...shelf,website] : shelf
         if (visiting) return nearBay ? [...bayActions,website] : [website]
         if (nearBay) return bayActions
         return []
@@ -293,20 +326,22 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (state.vehicle?.kind === 'cabin') state.vehicle.follow(carriage.position.y)
         swing = ease(swing,opened ? 1 : 0,1.52)
         door.rotation.y = 1.5 * T.MathUtils.smoothstep(swing,0,1)
-        for (const h of helmets) {
-            const turn = h.pivot.rotation
-            const held = state.helmet?.pivot === h.pivot
+        shelfGap.y = 0
+        for (const item of items) {
+            const turn = item.pivot.rotation
+            const held = state.heldItem?.pivot === item.pivot
             if (!held && turn.y !== 0) {
                 turn.y = ease(Math.atan2(Math.sin(turn.y),Math.cos(turn.y)),0,6.65)
             }
-            if (held || h.amount > 0) {
-                h.amount = ease(h.amount,held ? 1 : 0,2.1)
-                const t = T.MathUtils.smoothstep(h.amount,0,1)
-                h.inner.quaternion.slerpQuaternions(identity,h.upright,t)
-                h.pivot.position.y = h.base + h.rise*t
+            if (held || item.amount > 0) {
+                item.amount = ease(item.amount,held ? 1 : 0,2.1)
+                const t = T.MathUtils.smoothstep(item.amount,0,1)
+                item.inner.quaternion.slerpQuaternions(identity,item.upright,t)
+                item.pivot.position.copy(item.base).addScaledVector(item.offset,t)
+                if (item.onShelf && t>shelfGap.y) shelfGap.set(item.base.x,t)
             }
-            moving ||= h.previous !== turn.y
-            h.previous = turn.y
+            moving ||= item.previous !== turn.y
+            item.previous = turn.y
         }
         hinge.rotation.x = ease(hinge.rotation.x,raised ? -.637 : 0,1.93)
         lock = Math.max(0,lock-dt)
@@ -318,5 +353,5 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             headlights: T.MathUtils.smoothstep(-hinge.rotation.x,.441,.625),
             fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }
-    return { mount, nearby, hit, step, relaxHair }
+    return { mount, nearby, hit, step, relaxHair, shelfGap }
 }

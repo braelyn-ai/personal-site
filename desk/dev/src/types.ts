@@ -11,7 +11,8 @@ export interface AppState extends DeskState {
     clubReady: boolean
     warehouseReady: boolean
     vehicle?: ReturnType<typeof bikeView | typeof cabinView>
-    helmet?: {
+    heldItem?: {
+        title?: string
         pivot: THREE.Group
         center: THREE.Vector3
         eye: THREE.Vector3

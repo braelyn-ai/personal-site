@@ -144,7 +144,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     return () => {
         const focus = inspecting(state)
         const mode = !state.isCameraLocked ? 'off' : state.isIntro ? 'intro' : state.pixelationAnimationStartTime ? 'trip' :
-            state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar || state.helmet || state.vehicle ? 'model' :
+            state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar || state.heldItem || state.vehicle ? 'model' :
             focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' : 'explore'
         const key = mode + state.clubReady
         if (key === previous) return
@@ -152,7 +152,8 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         root.hidden = mode === 'off'
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
         rotateHint.hidden = mode !== 'model' || (!mobile && state.vehicle?.kind === 'cabin')
-        rotateHint.textContent = state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' : 'drag to turn'
+        rotateHint.textContent = state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' :
+            state.heldItem?.title ? state.heldItem.title+' · drag to turn' : 'drag to turn'
         controls.hidden = focus || mode === 'trip'
         stand.hidden = mode !== 'desk' || !state.clubReady
         instructions.hidden = !state.clubReady || (mode !== 'desk' && mode !== 'explore') ||
@@ -181,7 +182,7 @@ export function gestures(canvas: HTMLCanvasElement, walk: Walk, state: AppState,
         moved = true
         x = e.clientX
         y = e.clientY
-        const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : state.helmet?.pivot
+        const prop = state.isFocusingOnBike ? state.bikePivot : state.isFocusingOnCar ? state.carPivot : state.heldItem?.pivot
         if (prop) prop.rotation.y += dx * 6 / Math.min(innerWidth, innerHeight)
         else if (state.vehicle?.kind === 'cabin') {
             const gain = (e.pointerType === 'touch' ? 2.45 : 1.8) / Math.max(300,Math.min(innerWidth,innerHeight))

@@ -32,6 +32,7 @@ export const actions = {
     local_record: 'Play local audio',
     // Historical visits can still contain the former photo viewer actions.
     photo_driver: 'Photo · driver’s seat', photo_hood: 'Photo · hood',
+    xt5: 'Fujifilm X-T5', mju: 'Olympus Stylus Epic', a7: 'Minolta α-7', gr3: 'Ricoh GR III', fe: 'Nikon FE',
 }
 
 export type ActionId = keyof typeof actions

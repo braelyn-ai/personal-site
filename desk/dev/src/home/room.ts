@@ -6,7 +6,7 @@ import fragmentShader from './daylight.frag?raw'
 import { entrance } from './plan'
 import { turntablePrint } from '../club/decks'
 import { listener } from '../sound'
-import { mechanisms } from './mechanisms'
+import { mechanisms, shelfCameras } from './mechanisms'
 import { contactSheet } from './photos'
 import { markFound } from '../easterEggs'
 import { graphics } from './graphics'
@@ -33,7 +33,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: unshaded as T.Texture },
         deck: { value: turntablePrint() },
-        relaxHair: { value: interactive.relaxHair },
+        relaxHair: { value: interactive.relaxHair }, shelfGap: { value: interactive.shelfGap },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 }, rpm: { value: 0 },
         spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },
     }
@@ -114,7 +114,8 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             scene.traverse(child => {
                 if (!(child instanceof T.Mesh)) return
                 const kind = child.name.startsWith('Outside') && child.material.name === 'Solid' ? 'Outside' : child.material.name
-                child.material = finish(kind)
+                const cameraBody = kind === 'Solid' && shelfCameras.some(([mesh]) => child.name === mesh+'_Solid')
+                child.material = finish(cameraBody ? 'Camera' : kind)
                 if (kind === 'Solid' || child.name === 'ShoeiBlue_Detail' || child.name === 'EllieInk_Detail') child.layers.enable(3)
             })
             interactive.mount(scene)
@@ -144,7 +145,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         uniforms.time.value = state.softLights ? 0 : time % 3600
         uniforms.rpm.value = state.engineRpm ?? 0
         const dt = T.MathUtils.clamp(time-frame,0,.12)
-        if (prints && !state.vehicle && !state.helmet && prints(camera, dt)) {
+        if (prints && !state.vehicle && !state.heldItem && prints(camera, dt)) {
             prints = undefined
             markFound('contact_sheet')
         }

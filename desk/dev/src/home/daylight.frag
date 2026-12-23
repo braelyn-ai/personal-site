@@ -4,6 +4,7 @@ uniform sampler2D grain, sunlight, atlas, contact, deck;
 uniform mat4 toSun;
 uniform float time, spin, lightSize, lock, height, fridgeLight, headlights, rpm;
 uniform vec3 sunDirection;
+uniform vec2 shelfGap;
 const vec3 warmth=vec3(1.,.51,.19);
 const vec3 skylight=vec3(.69,.85,1.04);
 float noise2(vec2 uv){return texture2D(grain,uv/256.).r;}
@@ -141,6 +142,50 @@ vec3 visor(vec3 p,vec3 n,vec3 v){
     return tint*(value+2.1*panes)+.26*panes+sun+vec3(.03,.07,.092)*rim;
 }
 
+#ifdef CAMERA
+varying vec3 localBody;
+// At arm's length the grain needs to follow the object through a turn.
+// The front elements also catch a dim, offset copy of the window grid
+// in the coating on the inside of the glass.
+vec3 cameraFinish(vec3 p,vec3 n,vec3 v,int kind) {
+    float facing=clamp(dot(n,v),0.,1.);
+    vec3 r=reflect(-v,n);
+    vec3 cool=vec3(.78,.89,1.);
+    vec3 warm=vec3(1.,.85,.68);
+    vec3 panes=windowLight(p,r,.15);
+    if(kind==17){
+        vec3 ghost=windowLight(p,normalize(r+vec3(.36,-.18,.19)),.21);
+        float fringe=pow(1.-facing,1.4);
+        vec3 coat=mix(vec3(.115,.23,.36),vec3(.38,.115,.31),fringe);
+        return paint*.46+coat*(.035+panes*.94+fringe*.45)+vec3(.14,.28,.16)*ghost*.58;
+    }
+    float ao=.21+.79*surface.y;
+    float grainScale=kind==33 ? 1.85 : 5.2;
+    vec2 leather=vec2(localBody.x+.56*localBody.z,localBody.y+.91*localBody.z);
+    float grain=noise2(leather*grainScale)-.5;
+    float bump=kind==33 ? .49 : .11;
+    float key=diffuse(n,vec3(.62,.67,-.41));
+    float fill=diffuse(n,vec3(-.72,.38,-.58));
+    vec3 base=paint*(cool*(.3+.64*key)+warm*(.22+.26*fill))*(1.+grain*bump);
+    float sheen=pow(max(0.,dot(r,vec3(.68,.57,-.46))),7.);
+    float rim=pow(max(0.,dot(r,vec3(-.87,.46,.17))),13.);
+    if(kind==1 || kind==2 || kind==37){
+        // Brushed top plates catch a broad strip of skylight across the
+        // satin silver. The little chrome parts reflect it more sharply.
+        float brush=noise2(leather*vec2(.16,3.8))-.5;
+        float strip=1.-smoothstep(.0,.28,abs(r.x+.085+.12*r.y));
+        vec3 trim=shop(p,r)*.42+panes*.51+cool*.52*sheen+warm*.8*rim;
+        trim+=cool*(.28*strip+.105*max(0.,n.y)+.11*pow(1.-facing,2.));
+        if(kind==2) trim*=1.43;
+        return ao*(base*.48+trim*sqrt(paint)*(1.+brush*.24));
+    }
+    float gloss=kind==8 ? .32 : kind==33 ? .60 : kind==29 ? 1.6 : 1.;
+    vec3 spec=cool*(.006+.012*key+.106*sheen)+warm*(.008*fill+.15*rim);
+    spec+=panes*.067+cool*.056*pow(1.-facing,2.);
+    return ao*(base+spec*gloss*(1.+grain*bump*2.));
+}
+#endif
+
 void main(){
     vec3 p=point;
     vec3 n=normalize(face)*(gl_FrontFacing?1.:-1.);
@@ -148,6 +193,10 @@ void main(){
     vec3 v=normalize(vec3(-delta.z,delta.y,delta.x));
     float edge=pow(1.-clamp(dot(n,v),0.,1.),4.);
     int kind=int(floor(surface.x*64.));
+    #ifdef CAMERA
+        gl_FragColor=vec4(cameraFinish(p,n,v,kind),1.);
+        return;
+    #endif
     #ifdef EXTERIOR
         gl_FragColor=vec4(sky(-v),1.);
         return;
@@ -276,6 +325,13 @@ void main(){
         float brush=noise2(vec2(p.y*1027.-p.z*487.,p.x*63.));
         col*=.89+.16*brush+.08*detail;
     }else if(kind==3){
+        if(abs(p.y-1.411)<.001 && p.z>-.226 && abs(p.x+4.505)<.624){
+            vec2 shelf=vec2(p.x+5.125,-p.z-.009);
+            float contactShade=texture2D(contact,(vec2(.4,8.)+shelf*13.)/19.,.5).g;
+            // Fade only the footprint of the camera that has been picked up.
+            float empty=shelfGap.y*(1.-smoothstep(.059,.086,abs(p.x-shelfGap.x)));
+            ao=mix(contactShade,.93,empty);
+        }
         vec2 grainDir=abs(n.y)>.7?uv:uv.yx;
         float fibres=noise2(grainDir*vec2(4.,128.)+medium*1.7);
         float rings=.5+.5*sin(grainDir.y*110.+3.*noise2(grainDir*vec2(.84,7.))+.4*fibres);
@@ -290,6 +346,10 @@ void main(){
         rough=.36+.23*cloud;
         reflectivity=.10;
     }else if(kind==5 || kind==22){
+        if(abs(p.z+.003)<.004 && abs(p.x+4.505)<.94 && p.y>.87 && p.y<2.05) {
+            vec2 masonry=vec2(p.x+5.455,2.06-p.y);
+            ao*=texture2D(contact,(vec2(9.2,11.3)+masonry*5.)/19.,.5).g;
+        }
         vec2 brick=uv*vec2(3.61,11.31);
         brick.x+=step(.5,fract(brick.y*.5))*.5;
         float fired=noise2(floor(brick)*4.41);
