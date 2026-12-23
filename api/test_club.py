@@ -54,6 +54,14 @@ def test_rollup_adds_reach_once_per_visit():
     assert first["cells"]["404"] == [60_000, 3, 1]
 
 
+def test_shelf_cameras_are_counted_separately():
+    cameras = {"xt5": 2, "mju": 1, "a7": 1, "gr3": 3, "fe": 1}
+    visit = club.Snapshot.model_validate_json(json.dumps(sample(actions=cameras)))
+    total = club.empty()
+    club.include(total, visit.model_dump())
+    assert total["actions"] == {key: [count, 1] for key, count in cameras.items()}
+
+
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("ADMIN_TOKEN", "test-token")

@@ -24,6 +24,7 @@ ACTIONS = set("""
     terminal notebook article github bagel ipod r1 rx7 powder scope button emergency
     lift lights cabin bedroom fridge ellie mt10 duke exc500 fe501 blue orange
     vinyl moon_palace cold_earth local_record photo_driver photo_hood
+    xt5 mju a7 gr3 fe
 """.split())
 EGGS = set("""
     r1 rx7 backrooms octocat bagel notepad ipod powder terminal zork zork_completed rmrf
