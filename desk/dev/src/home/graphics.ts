@@ -313,8 +313,7 @@ export async function graphics() {
     type('Husqvarna',416,1945,303,43,paper,'900 100px Arial')
 
     const [print,jacket,orbiter,driverPrint,hoodPrint] = await Promise.all(prints)
-    // Mounting the small previews sideways fits both in the existing atlas.
-    // The full-size photographs are fetched only after a click.
+    // Both prints fit sideways in the existing atlas.
     for (const [i,photo] of [driverPrint,hoodPrint].entries()) {
         if (!photo) continue
         c.save()

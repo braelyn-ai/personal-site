@@ -43,9 +43,6 @@ export function loadNotepad(loader: GLTFLoader, scene: THREE.Scene, state: AppSt
                     child.material = new THREE.MeshStandardMaterial({
                         name: 'Notebook page',
                         map: notepad.texture,
-                        emissiveMap: notepad.texture,
-                        emissive: 0xffffff,
-                        emissiveIntensity: .02,
                         roughness: 0.9,
                         metalness: 0.0,
                         side: THREE.DoubleSide

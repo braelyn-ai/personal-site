@@ -6,12 +6,11 @@ import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, 
     seatedPitch, stepDistance } from './path'
 
 export function inspecting(s: AppState) {
-    return !!s.photo || !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
+    return !!s.helmet || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
         s.isFocusingOnButton || s.isFocusingOnBike || s.isFocusingOnCar
 }
 
 export function clearFocus(s: AppState) {
-    s.photo = undefined
     s.helmet = undefined
     s.vehicle = undefined
     s.isFocusingOnBooth = s.isFocusingOnScreen = s.isTypingOnScreen = s.isFocusingOnNotepad = false

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium, webkit } from 'playwright'
+import sharp from 'sharp'
 import { createServer } from 'vite'
 
 async function observeVisit(page) {
@@ -312,6 +313,13 @@ async function touch(browser) {
     // curvature, UV transforms and camera framing. Never call a handler directly.
     await tap(315, 449)
     await controls.waitFor({ state: 'detached' })
+    await decks.getByText('all posts').waitFor({ state: 'attached' })
+    // Sample the central rows after compositing, including the CRT and bloom.
+    // Leave room for antialiasing and the different mobile colour buffers.
+    const sheet = await page.screenshot({ scale: 'css', clip: { x: 70, y: 306, width: 250, height: 285 } })
+    const pixels = (await sharp(sheet).greyscale().raw().toBuffer()).sort()
+    const paper = pixels[Math.floor(pixels.length * .5)], ink = pixels[Math.floor(pixels.length * .01)]
+    assert.ok(paper >= 110 && paper <= 170 && paper - ink > 70, `Paper ${paper}, ink ${ink}`)
     for (const y of [324, 374, 426, 480, 535, 591]) await tap(195, y)
     const archive = 'https://blog.braelyn.ai/posts/'
     assert.deepEqual(await page.evaluate(() => window.links),
@@ -396,6 +404,8 @@ async function touch(browser) {
     await tap(195,421)
     await forwardUntil(bay)
     assert.ok(models.some(path => path.endsWith('/warehouse.glb')))
+    assert.equal(await decks.getByText(/view the photo/i).count(), 0)
+    assert.equal(await decks.getByText(/raise or lower the lift/i).count(), 1)
     for (let i=0;i<3;i++) await drag(227,16)
     assert.equal(await decks.getByText('walk to the club').count(), 0)
     await tap(195,421)

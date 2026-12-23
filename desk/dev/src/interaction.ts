@@ -16,7 +16,6 @@ import { isMobileDevice } from './mobile'
 import { cycleShow } from './animations/raveLights'
 import { unavailable } from './club/entry'
 import type { Warehouse } from './home/room'
-import { photoViewer } from './home/photos'
 
 export function setupInteractions(
     camera: THREE.PerspectiveCamera,
@@ -370,7 +369,6 @@ export function setupInteractions(
     }
 
     const mouse = mouseLook(canvas, walk, state, centerTarget, close)
-    const updatePhoto = photoViewer(state, close)
     gestures(canvas, walk, state, terminal, tap, hover, close, mouse.looking)
     const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
@@ -378,6 +376,5 @@ export function setupInteractions(
         updateActions()
         updateControls()
         mouse.update()
-        updatePhoto()
     }
 }

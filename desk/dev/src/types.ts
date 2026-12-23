@@ -10,7 +10,6 @@ export interface AppState extends DeskState {
     showOverrideUntil: number
     clubReady: boolean
     warehouseReady: boolean
-    photo?: 'driver' | 'hood'
     vehicle?: ReturnType<typeof bikeView | typeof cabinView>
     helmet?: {
         pivot: THREE.Group

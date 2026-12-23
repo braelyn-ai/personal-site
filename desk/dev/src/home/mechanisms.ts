@@ -92,6 +92,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
 
     let lift = carriage.position.y, raised = true, lock = 0, opened = false, swing = 0
     const targets: T.Mesh[] = []
+    const printArea = new T.Box3()
     const actions = new Map<T.Object3D,Action>()
     let guest: ReturnType<typeof seatEllie> | undefined
     const relaxHair = new T.Matrix4()
@@ -195,15 +196,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const helmet = { name:'Shoei'+color, pivot, inner, upright, rise, action, base:0, amount:0, previous:0 }
         return helmet
     })
-    const driverPrint = {
-        label: 'View the photo in the driver’s seat',
-        run() { state.photo = 'driver' },
-    }
-    const hoodPrint = {
-        label: 'View the photo on the RX-7',
-        run() { state.photo = 'hood' },
-    }
-    const bayActions = [headlights,raise,cabin,driverPrint,hoodPrint]
+    const bayActions = [headlights,raise,cabin]
     const road = bikes.slice(0,motorcycles.length)
     const trail = bikes.slice(motorcycles.length).map(bike => bike.action)
     const bikesOnly = [...helmets.map(h => h.action),...road.map(bike => bike.action)]
@@ -230,8 +223,6 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             const helmet = helmets.find(h => name===h.name)
             if (helmet) helmet.inner.attach(child)
             const action = name.startsWith('Ellie') ? website :
-                name === 'DriverPrint' ? driverPrint :
-                name === 'HoodPrint' ? hoodPrint :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
@@ -241,9 +232,12 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
                 name === 'MoonPalace' ? sleeve : helmet?.action ?? bikes.find(bike => name === bike.mesh)?.action
             if (action) actions.set(child,action)
-            // Block hits on the far side of the couch and coffee table.
-            if (action || child.name === 'Lounge_Solid') targets.push(child)
+            const print = name === 'DriverPrint' || name === 'HoodPrint'
+            if (print) printArea.expandByObject(child)
+            if (action || child.name === 'Lounge_Solid' || print) targets.push(child)
         }
+        // Include the few millimetres between the prints and their mounting face.
+        printArea.expandByScalar(.012)
         hinge.rotation.x = -.637
         carriage.add(hinge)
         scene.add(carriage,lever,platter,door)
@@ -251,7 +245,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
 
     function nearby(position: T.Vector3): Action[] {
-        if (state.helmet || state.vehicle || state.photo) return []
+        if (state.helmet || state.vehicle) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
         if (position.y > entrance.floor + 3*entrance.units && z < -9.86 && x < -7.52) return [bedroom]
@@ -270,6 +264,10 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const match = ray.intersectObjects(targets,false)[0]
         if (!match || match.distance>4.8*entrance.units) return
         const action = actions.get(match.object)
+        // Keep the narrow gap between the photos inert too. Aiming at
+        // both together should never offer the lift or move the car.
+        if (match.object.name.startsWith('Posts_') && match.object.parent &&
+            printArea.containsPoint(match.object.parent.worldToLocal(match.point))) return
         // The side glass is wound down. A hit on the wheel, door card
         // or seat through that opening also reaches the cockpit.
         if (action === headlights && match.object.name === 'FC_Solid' && available.includes(cabin)) {

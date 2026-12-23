@@ -51,7 +51,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     kick: hall.kick,
     clubTime: hall.time,
     showClub: { value: 0 },
-    paper: { value: 0 },
+    paper: { value: new T.Vector2(0, 1) },
     source: hall.source,
     aim: hall.aim,
     optics: hall.optics,
@@ -95,11 +95,14 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
         reflectedLight.indirectDiffuse+=roomOn*reflectedRoom(P,worldN,worldV,diffuseColor.rgb,roughnessFactor,metalnessFactor);
       `,
             )
-          // Keep the original BRDF on the desk. In close-up a diffuse
-          // reading light keeps ink black through the red/white light cues.
-          if (page) shader.fragmentShader = 'uniform float paper;\n' +
+          // A matte sheet under the task lamp. Keep some of the room colour
+          // and binding shadows, with highlights below the bloom threshold.
+          if (page) shader.fragmentShader = 'uniform vec2 paper;\n' +
             shader.fragmentShader.replace('#include <opaque_fragment>', `
-              outgoingLight = mix(outgoingLight, diffuseColor.rgb * vec3(1.46, 1.36, 1.23), paper);
+              vec2 toLamp = P.xz - vec2(3.,1.45);
+              float pool = (.66 + .34 * max(worldN.y,0.)) / (1. + .14 * dot(toLamp,toLamp));
+              vec3 sheet = diffuseColor.rgb * vec3(.39,.375,.34) * pool;
+              outgoingLight = mix(outgoingLight, sheet, paper.x) * paper.y;
               #include <opaque_fragment>
             `)
         }
@@ -112,7 +115,6 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     uniforms.time.value = now * 0.001
     uniforms.door.value = state.doorPivot?.position.z ?? 0
     uniforms.showClub.value = !state.isIntro && !state.isEmergencyStopped && state.clubReady ? 1 : 0
-    uniforms.paper.value = state.isFocusingOnNotepad && !state.isBlackout ? .96 : 0
     const text = state.isFocusingOnScreen || state.isFocusingOnNotepad ||
       state.isFocusingOnIpod || state.isFocusingOnBooth
     const daylight = T.MathUtils.smoothstep(-camera.position.x, 57, 78)
@@ -122,6 +124,8 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     // Let the CRT give way to a full frame as we rise out of the chair.
     // Apply the same lens distortion to hits on the active canvas.
     const open = uniforms.showClub.value * (1 - seated) * (1 - daylight) * (1 - (state.trip?.onset ?? 0))
+    // Compensate for the brighter film curve when reading on foot.
+    uniforms.paper.value.set(state.isFocusingOnNotepad && !state.isBlackout ? .88 : 0, 1 - .46 * open)
     crt.uniforms.openView.value = open
     crt.uniforms.curve.value = .2 * (1 - daylight) * (1 - open)
     crt.uniforms.reading.value = text ? 1 : Math.max(.93 * daylight,.63 * seated)

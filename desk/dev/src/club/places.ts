@@ -29,7 +29,9 @@ export const actions = {
     fridge: 'Open fridge', ellie: 'Visit Ellie', mt10: 'Yamaha MT-10 SP', duke: 'Super Duke',
     exc500: 'KTM 500 EXC-F', fe501: 'Husqvarna FE 501s', blue: 'Blue Shoei', orange: 'Orange Shoei',
     vinyl: 'Play or pause vinyl', moon_palace: 'Moon Palace sleeve', cold_earth: 'Cold Earth sleeve',
-    local_record: 'Play local audio', photo_driver: 'Photo · driver’s seat', photo_hood: 'Photo · hood',
+    local_record: 'Play local audio',
+    // Historical visits can still contain the former photo viewer actions.
+    photo_driver: 'Photo · driver’s seat', photo_hood: 'Photo · hood',
 }
 
 export type ActionId = keyof typeof actions

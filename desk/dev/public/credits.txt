@@ -2,7 +2,7 @@ braelyn.ai
 3D model credits
 
 This work is based on "Mazda RX-7 FC3S ("Akagi's White Comet") [remake]" (https://sketchfab.com/3d-models/mazda-rx-7-fc3s-akagis-white-comet-remake-de2dd3c49fc8467aa8af0ec934a40c15) by Myedsu (https://sketchfab.com/myedsu) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
-Simplified and compressed for the desk miniature.
+Simplified and compressed for the desk miniature, with raised lettering on both rear quarters.
 The full-size workshop version adapts the body and trim with new paint,
 wheels, cabin, lights, graphics and moving parts based on Braelyn’s FC.
 

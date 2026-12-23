@@ -110,7 +110,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     // in so it exits the close-up without sending an extra byte to the PTY.
     window.addEventListener('keydown', e => {
         if (e.key !== 'Escape' || e.isComposing || state.isIntro || !state.isCameraLocked) return
-        if (!state.photo && state.vinyl?.close()) {
+        if (state.vinyl?.close()) {
             e.preventDefault()
             return
         }

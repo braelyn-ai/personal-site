@@ -100,11 +100,11 @@ test('classic and club eggs coexist with separate storage and order-independent 
         expect(Object.keys(deskEggs)).toHaveLength(12)
         expect(Object.keys(eggs)).toHaveLength(19)
         for (const id of ['dance_podium', 'cabin', 'ellie', 'ellie', 'fridge', 'cold_earth', 'booth',
-            'mt10', 'fe501', 'exc500', 'photo_hood'] as const) interact(id)
+            'mt10', 'fe501', 'exc500'] as const) interact(id)
         expect(foundEggs()).not.toContain('collection')
         expect(foundEggs()).not.toContain('contact_sheet')
         interact('duke')
-        interact('photo_driver')
+        markFound('contact_sheet')
         markFound('zork')
         expect(JSON.parse(records.get('easter_eggs_found')!)).toEqual(['powder', 'rx7', 'zork'])
         expect(JSON.parse(records.get('club_eggs_found')!).sort()).toEqual(

@@ -7,6 +7,8 @@ import { entrance } from './plan'
 import { turntablePrint } from '../club/decks'
 import { listener } from '../sound'
 import { mechanisms } from './mechanisms'
+import { contactSheet } from './photos'
+import { markFound } from '../easterEggs'
 import { graphics } from './graphics'
 import { details } from './details'
 import { vanityMirror } from './mirror'
@@ -81,6 +83,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     }
 
     let reflect: ReturnType<typeof vanityMirror>
+    let prints: ReturnType<typeof contactSheet>
     let pending = false
     let retry = 0
     async function load(loader: GLTFLoader) {
@@ -101,6 +104,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             })
             interactive.mount(scene)
             building.add(scene)
+            prints = contactSheet(building)
             reflect = vanityMirror(building,renderer,mobile)
             state.warehouseReady = true
         } catch (error) {
@@ -120,8 +124,12 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         if (!building.visible) return
         uniforms.time.value = state.softLights ? 0 : time % 3600
         uniforms.rpm.value = state.engineRpm ?? 0
-        const { moving, spin, lock, height, fridgeLight, headlights } =
-            interactive.step(T.MathUtils.clamp(time-frame,0,.12),camera.position)
+        const dt = T.MathUtils.clamp(time-frame,0,.12)
+        if (prints && !state.vehicle && !state.helmet && prints(camera, dt)) {
+            prints = undefined
+            markFound('contact_sheet')
+        }
+        const { moving, spin, lock, height, fridgeLight, headlights } = interactive.step(dt,camera.position)
         frame = time
         uniforms.spin.value = spin
         uniforms.lock.value = lock

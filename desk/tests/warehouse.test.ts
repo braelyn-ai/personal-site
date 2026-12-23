@@ -1,9 +1,10 @@
 import { expect, test } from 'bun:test'
-import { BoxGeometry, Group, Mesh, Vector2, Vector3, type AudioListener } from 'three'
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
+import { contactSheet } from '../dev/src/home/photos'
 import { crossfade } from '../dev/src/home/record'
 import { playhead, tach } from '../dev/src/home/rotary'
 
@@ -185,7 +186,7 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     home.mount(scene)
     const near = at(.32,-9.6)
     const actions = home.nearby(new Vector3(near.x,-14,near.y))
-    expect(actions).toHaveLength(9)
+    expect(actions).toHaveLength(7)
     for (const [i,bike] of motorcycles.entries()) {
         const part = shells[i]
         const world = () => part.getWorldPosition(new Vector3())
@@ -215,19 +216,45 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     }
 })
 
-test('both prints on the rear post can be viewed without activating the lift', () => {
+test('both prints on the front of the hydraulic post block lift hits and need no click', async () => {
+    const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
+    const { MeshoptDecoder } = await import('meshoptimizer')
+    const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+    const { scene } = await loader.parseAsync(await Bun.file(file).arrayBuffer(), '')
     const state = {} as AppState
     const home = mechanisms(state,{} as AudioListener)
-    const spot = at(2.42,-7.75)
+    home.mount(scene)
+    scene.position.set(entrance.x, entrance.floor, entrance.z)
+    scene.rotation.y = Math.PI / 2
+    scene.scale.setScalar(entrance.units)
+    scene.updateMatrixWorld()
+    const c = Math.cos(bay.yaw), s = Math.sin(bay.yaw)
+    const post = (along: number) => at(bay.x-1.547*c+along*s, bay.z+1.547*s+along*c)
+    const spot = post(1.1)
     expect(walkable(spot.x,spot.y)).toBeTrue()
     const eye = new Vector3(spot.x,-14,spot.y)
-    for (const [i,id] of (['driver','hood'] as const).entries()) {
-        const photos = home.nearby(eye).filter(a => a.label.startsWith('View the photo'))
-        expect(photos).toHaveLength(2)
-        photos[i].run()
-        expect(state.photo).toBe(id)
-        expect(home.nearby(eye)).toHaveLength(0)
-        state.photo = undefined
+    expect(home.nearby(eye).map(a => a.label)).toEqual([
+        'cycle RX-7 pop-up headlights', 'raise or lower the lift', 'look inside the RX-7',
+    ])
+    const face = post(.0444)
+    const aim = (y: number) => new Vector3(face.x, entrance.floor+y*entrance.units, face.y)
+    const hit = (y: number) => home.hit(new Raycaster(eye, aim(y).sub(eye).normalize()))
+    for (const y of [1.731,1.425,1.607,1.288,1.58]) expect(hit(y)).toBeUndefined()
+    expect(hit(2.02)?.label).toBe('raise or lower the lift')
+
+    const framed = contactSheet(scene)!
+    for (const aspect of [390/844,16/9]) {
+        const camera = new PerspectiveCamera(75,aspect)
+        const back = post(-1.1)
+        camera.position.set(back.x,-14,back.y)
+        camera.lookAt(aim(1.58))
+        expect(framed(camera,1)).toBeFalse()
+        camera.position.copy(eye)
+        expect(framed(camera,1)).toBeFalse()
+        camera.lookAt(aim(1.58))
+        expect(framed(camera,.4)).toBeFalse()
+        expect(framed(camera,.5)).toBeTrue()
     }
 })
 

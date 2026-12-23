@@ -97,14 +97,8 @@ export function markFound(id: EggId) {
     saveFound(id)
     discovered(id)
     if (typeof document === 'undefined') return
-    const celebrate = () => {
-        showNotification(eggs[id], memory.size)
-        if (memory.size === TOTAL_EGGS) setTimeout(showAchievement, 500)
-    }
-    // A native dialog would hide the notification until it timed out.
-    const modal = document.querySelector('dialog[open]')
-    if (modal) modal.addEventListener('close', celebrate, { once: true })
-    else celebrate()
+    showNotification(eggs[id], memory.size)
+    if (memory.size === TOTAL_EGGS) setTimeout(showAchievement, 500)
 }
 
 const awards: Partial<Record<ActionId, EggId>> = {
@@ -123,6 +117,5 @@ export function interact(id: ActionId) {
     if (tried.has(id)) return
     tried.add(id)
     if (tried.has('booth') && (tried.has('vinyl') || tried.has('cold_earth'))) markFound('mix')
-    if (tried.has('photo_driver') && tried.has('photo_hood')) markFound('contact_sheet')
     if (tried.has('mt10') && tried.has('duke') && tried.has('exc500') && tried.has('fe501')) markFound('collection')
 }

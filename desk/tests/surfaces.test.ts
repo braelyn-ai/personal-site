@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { Group, Line3, Matrix4, Object3D, Quaternion, Texture, Vector2, Vector3 } from 'three'
+import { Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { choreographer, crowdLayout, joints } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
@@ -202,6 +202,41 @@ async function meshReader() {
     return new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 }
+
+test('RedSuns lettering clears the paint on both sides of the compressed desk RX-7', async () => {
+    const io = await meshReader()
+    const file = new URL('../dev/src/club/assets/car.glb', import.meta.url)
+    const model = await io.readBinary(new Uint8Array(await Bun.file(file).arrayBuffer()))
+    const node = model.getRoot().listNodes().find(n => n.getName() === 'body_body_0')!
+    const transform = new Matrix4().fromArray(node.getWorldMatrix())
+    const [mesh] = node.getMesh()!.listPrimitives()
+    const positions = mesh.getAttribute('POSITION')!, uv = mesh.getAttribute('TEXCOORD_0')!
+    const points = Array.from({length:positions.getCount()}, (_,i) =>
+        new Vector3().fromArray(positions.getElement(i,[])).applyMatrix4(transform))
+    const swatch = points.map((_,i) => Math.floor(uv.getElement(i,[])[0]*32))
+    const triangles = mesh.getIndices()!.getArray()!
+    const ray = new Ray(), hit = new Vector3()
+    for (const sign of [-1,1]) {
+        const letters = points.filter((p,i) => swatch[i] === 17 && p.x*sign > 0)
+        expect(letters.length).toBeGreaterThan(0)
+        ray.direction.set(sign,0,0)
+        let hidden = 0
+        for (const point of letters) {
+            // Look outwards from just under each stroke. A paint triangle
+            // in the way means the print is flush with or under the body.
+            ray.origin.copy(point).addScaledVector(ray.direction,-.0002)
+            for (let k=0; k<triangles.length; k+=3) {
+                const a = triangles[k]
+                if (swatch[a] !== 0) continue
+                if (ray.intersectTriangle(points[a],points[triangles[k+1]],points[triangles[k+2]],false,hit)) {
+                    hidden++
+                    break
+                }
+            }
+        }
+        expect(hidden).toBe(0)
+    }
+})
 
 async function performer(name: 'Resident' | 'Headphones') {
     const io = await meshReader()
