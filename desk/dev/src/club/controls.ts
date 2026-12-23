@@ -158,7 +158,7 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         instructions.hidden = !state.clubReady || (mode !== 'desk' && mode !== 'explore') ||
             walk.downstairs || (!mobile && walk.atDesk)
         instructions.textContent = walk.atDesk ? 'swipe to look' :
-            mobile ? 'left stick to walk' : 'wasd to walk · esc to release mouse'
+            mobile ? 'left stick to walk' : 'wasd to walk · shift to run · esc to release mouse'
         stick.hidden = !mobile || state.isIntro || focus || !state.clubReady || mode === 'desk'
         if (stick.hidden || root.hidden) holder.cancel()
         home.hidden = walk.atDesk
