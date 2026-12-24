@@ -31,7 +31,7 @@ export class Sidestep {
     // have a permanent audience, even with the music paused.
     private noticed = -Infinity
     private bearing = 0
-    private elevation = 0
+    private attention = 0
     glance = 0
 
     constructor(readonly person: Dancer) {}
@@ -47,28 +47,22 @@ export class Sidestep {
         this.target.set(0,0)
     }
 
-    notice(dx: number, dz: number, now: number, dt: number, passing: boolean) {
-        const { yaw, size, phase, tint } = this.person
-        const range = Math.hypot(dx,dz)
-        const first = this.noticed===-Infinity
-        if (first) {
+    notice(dx: number, dz: number, now: number, passing: boolean, glanceOnce: (now: number) => boolean) {
+        const { yaw, phase, tint } = this.person
+        if (this.noticed===-Infinity) {
             if (!passing) return false
             this.noticed = now
+            // Some dancers catch motion at the edge of their vision. Look
+            // once towards the approach without tracking the visitor's face.
+            const angle = Math.atan2(dx,dz)-yaw
+            this.bearing = Math.atan2(Math.sin(angle),Math.cos(angle))
+            this.attention = Math.abs(this.bearing)<1.4 && Math.cos(phase*5)>.48 && glanceOnce(now) ? .32+.14*tint : 0
         }
         const elapsed = now-this.noticed
         const lead = .145+.075*tint
-        const hold = .48+.22*(.5+.5*Math.sin(phase))
-        this.glance = smoothstep(elapsed,0,lead+.055)*(1-smoothstep(elapsed,hold,hold+.39))
-        if (elapsed<hold+.39) {
-            const angle = Math.atan2(dx,dz)-yaw
-            // Follow the short arc across the back of the head. Pick one
-            // shoulder to look over instead of flipping from +pi to -pi.
-            if (first) this.bearing = Math.atan2(Math.sin(angle),Math.cos(angle))
-            const delta = angle-this.bearing
-            const turn = Math.atan2(Math.sin(delta),Math.cos(delta))
-            this.bearing += clamp(turn,-5.5*dt,5.5*dt)
-            this.elevation = Math.atan2(12.8*size-13,Math.max(3,range))
-        } else if (range>10 && !passing) this.noticed=-Infinity
+        const hold = lead+.105
+        this.glance = this.attention*smoothstep(elapsed,0,lead+.055)*(1-smoothstep(elapsed,hold,hold+.31))
+        if (elapsed>hold+.31 && dx*dx+dz*dz>100 && !passing) this.noticed=-Infinity
         return elapsed>=lead
     }
 
@@ -133,17 +127,9 @@ export class Sidestep {
     apply(motion: Movement) {
         if (this.active) this.shiftWeight(motion)
         if (!this.glance) return
-        const { center, hips, chest, head } = motion
-        const look = this.glance
-        const yaw = clamp(this.bearing,-1.82,1.82)
-        // The rig stores absolute angles. Let the head lead, then bring
-        // the shoulders round for a pass behind the dancer. Keep some nod.
-        const shoulders = look*look
-        hips.y = lerp(hips.y,.115*yaw,shoulders*.8)
-        chest.y = lerp(chest.y,.4*yaw,shoulders*.93)
-        head.y = lerp(head.y,clamp(yaw,chest.y-1.19,chest.y+1.19),look*.97)
-        head.x = lerp(head.x,this.elevation+clamp((center.y-7.36)*.16,-.32,.08),look*.83)
-        head.z *= 1-.64*look
+        const { head } = motion
+        // Keep the nod, shoulders and hips on the beat.
+        head.y += clamp(this.bearing-head.y,-.85,.85)*this.glance
     }
 
     private shiftWeight({ boots, pitch, center, hips, chest, head, hands }: Movement) {
@@ -228,6 +214,13 @@ export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0
     const sample = steps(music)
     const spot = new Vector2(), home = new Vector2(), heading = new Vector2()
     let lastX=0, lastZ=0, previous=-1
+    // Let a group part together without everyone turning in unison.
+    let nextGlance = -Infinity
+    function glanceOnce(now: number) {
+        if (now<nextGlance) return false
+        nextGlance = now+1.35
+        return true
+    }
 
     // Sample the dancers where their feet are now, not at their reserved
     // landing spots. Shorten the stride in a group and yield to the person
@@ -273,6 +266,7 @@ export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0
         const dt = now-previous
         const vx=px-lastX, vz=pz-lastZ, travel=Math.hypot(vx,vz)
         const cut = previous<0 || dt>.45 || travel>3.5
+        if (cut || !onLevel) nextGlance = -Infinity
         previous=now
         lastX=px
         lastZ=pz
@@ -295,7 +289,7 @@ export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0
             if (!step.active && !step.glance && dx*dx+dz*dz>18*18) continue
             const ahead = dx*ux+dz*uz, across = dx*uz-dz*ux
             const space = (p.role==='edge' ? 4.65 : 4.19)+.17*Math.sin(p.phase)
-            const seconds = period*(1.15+.12*Math.cos(p.phase*2))
+            const seconds = period*(1.46+.15*Math.cos(p.phase*2))
             const distance = Math.hypot(dx,dz)
             // Check the committed landing spot as well as home. A hard
             // turn into someone's new spot can prompt one more short step.
@@ -305,12 +299,10 @@ export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0
             const lateral = Math.abs(tx*uz-tz*ux)
             const approaching = along>0 && along<Math.max(6.6,speed*(seconds+.1)+1.2) && lateral<margin
             const close = Math.hypot(tx,tz)<margin-.24
-            // Let the dancer see the approach before shifting weight. Only
-            // a few neighbours glance across a clear lane as we pass them.
+            // Let the dancer sense the approach before shifting weight.
+            // Neighbours outside the path stay absorbed in their own dance.
             const incoming = along>0 && along<Math.max(6.6,speed*(seconds+.29)+1.4) && lateral<margin
-            const passing = p.tint>.53 && along>0 && along<4.2 && lateral<5.4
-            const ready = step.notice(px-p.x-step.offset.x,pz-p.z-step.offset.y,now,Math.max(0,dt),
-                incoming || passing || close)
+            const ready = step.notice(px-p.x-step.offset.x,pz-p.z-step.offset.y,now,incoming || close,glanceOnce)
             const rushed = cut || speed>0 && along<2+speed*.32
             // Finish transferring weight before changing course. Replanning
             // with both legs spread would yank the hips off the support foot.
@@ -322,7 +314,7 @@ export function passingCrowd(people: Dancer[], music: Parameters<typeof steps>[0
                     landing(spot,step,neighbours[i],nx,nz,dx,dz,space)
                 }
                 if (spot.distanceToSquared(step.target)>.15) {
-                    const time = approaching && speed ? clamp((along-2)/speed,.27,seconds) : seconds
+                    const time = approaching && speed ? clamp((along-1.45)/speed,.37,seconds) : seconds
                     step.begin(spot,time,sample(p,beat,1))
                     step.delay=.26+.26*p.tint
                 }

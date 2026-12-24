@@ -153,7 +153,7 @@ void main() {
         // Only a small remaining angle can be tracked without turning.
         vec3 look=normalize(mat3(pose)*((cameraPosition-world)*mat3(instanceMatrix)));
         vec2 shift=clamp(look.xy,vec2(-.29,-.18),vec2(.29,.18));
-        shift*=.103*smoothstep(0.,.44,glance)*smoothstep(-.5,.15,look.z);
+        shift*=.052*smoothstep(0.,.4,glance)*smoothstep(.05,.58,look.z);
         vec2 centre=vec2(sign(position.x)*.255,12.737);
         cornea=vec3(position.xy-centre-shift,1.);
     }

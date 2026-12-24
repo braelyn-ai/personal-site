@@ -51,14 +51,14 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
 
-test('a dancer looks before stepping, releases the glance and lets the visitor pass', () => {
-    const person = {...crowdLayout()[0],yaw:1.04,x:0,z:58}
+test('a brief sideways glance leads the sidestep without locking onto the visitor', () => {
+    const person = {...crowdLayout()[0],yaw:1.04,x:0,z:58,phase:0}
     const { music, data, dancePose } = choreographer(1)
     const { update, states, pace } = passingCrowd([person],music)
     const dancer = states[0]!
     const position = new Vector2(.35,69), direction = new Vector2(0,-1)
     const dt = 1/60
-    let noticed=0, moved=0, cleared=0
+    let noticed=0, moved=0, cleared=0, peak=0
     let slowest=1
     for (let frame=0;frame<180;frame++) {
         const now = frame*dt
@@ -66,28 +66,46 @@ test('a dancer looks before stepping, releases the glance and lets the visitor p
         if (position.y>58) position.y=Math.max(58,position.y-speed*16*dt)
         else direction.set(0,0)
         update(position.x,position.y,now,0,secondsPerBeat,true,direction)
-        if (!dancer.active && dancer.glance>.4 && !noticed) noticed=frame
+        if (!dancer.active && dancer.glance>.1 && !noticed) noticed=frame
+        peak=Math.max(peak,dancer.glance)
         if (dancer.offset.length()>.05 && !moved) moved=frame
         if (!cleared && Math.abs(position.x-dancer.offset.x)>3.45) cleared=frame
         if (position.y===58) expect(cleared).toBeGreaterThan(0)
-        if (dancer.glance>.97) {
+        if (dancer.glance>.36) {
             dancePose(0,person,0,1-dancer.tuck,dancer)
             const forward = point(data,0,'head',0,12.7,1).sub(point(data,0,'head',0,12.7,0))
             const target = Math.atan2(position.x-dancer.offset.x,position.y-person.z-dancer.offset.y)
             const gaze = person.yaw+Math.atan2(forward.x,forward.z)
-            expect(Math.cos(gaze-target)).toBeGreaterThan(.87)
+            expect(Math.abs(gaze-target)).toBeGreaterThan(.22)
         }
         slowest=Math.min(slowest,speed)
     }
     expect(noticed).toBeGreaterThan(0)
+    expect(peak).toBeWithin(.37,.46)
+    expect(dancer.glance).toBe(0)
     expect(moved-noticed).toBeGreaterThan(2)
     expect(cleared).toBeGreaterThan(moved)
     expect(slowest).toBeLessThan(.82)
     expect(position.y).toBe(58)
-    expect(dancer.glance).toBe(0)
     expect(dancer.active).toBeTrue()
     update(position.x,position.y,3,0,secondsPerBeat,false)
     expect(dancer.active).toBeFalse()
+})
+
+test('only one person in a pair glances and nobody looks back over a shoulder', () => {
+    const watchers = [-1.8,1.8].map(x=>({...crowdLayout()[0],x,z:62,phase:0,yaw:0}))
+    const crowd = passingCrowd([...watchers,{...watchers[0],x:0,z:65,yaw:Math.PI}],{ease:0,lift:0})
+    const approach = new Vector2(0,-1)
+    let seen = false
+    for (let frame=0;frame<100;frame++) {
+        crowd.update(0,68,frame/60,0,secondsPerBeat,true,approach)
+        const looks = crowd.states.filter(s=>s?.glance)
+        expect(looks.length).toBeLessThanOrEqual(1)
+        expect(crowd.states[2]!.glance).toBe(0)
+        if (looks.length) seen = true
+        if (frame>41) expect(looks.length).toBe(0)
+    }
+    expect(seen).toBeTrue()
 })
 
 test('a tight turn through a new gap stays passable with long and short frames', () => {
