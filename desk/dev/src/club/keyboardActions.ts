@@ -1,4 +1,3 @@
-import { interact } from '../easterEggs'
 import type { Object3D } from 'three'
 import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
@@ -13,6 +12,7 @@ interface Actions {
     openDoorLink: (link: Object3D) => void
     openPost: (row: number) => void
     collect: () => void
+    viewBooth: () => void
     handOver: () => void
     activate: (object: 'screen' | 'paper' | 'ipod' | 'powder' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat' | 'todo') => void
 }
@@ -88,7 +88,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             if (walk.handsSpot && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
-            if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true; interact('booth') })
+            if (mode !== 'dance') add('DJ booth',actions.viewBooth)
         }
     }
 }

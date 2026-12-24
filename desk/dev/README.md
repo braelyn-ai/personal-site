@@ -24,7 +24,7 @@ The drawing buffer starts at up to about 2.1 megapixels. Sustained frame times a
 
 ## Listening checks
 
-The original stereo mix (128 BPM) alternates with the complete stereo version of [“Sphinx” by Dax J](https://monnomblack.bandcamp.com/track/sphinx) (142 BPM). Each file has its own media element. Its playhead drives the choreography. An interrupted download resumes the same record. Check both lengths in `records.ts` when replacing the files, since a truncated stream can also fire an end event. The next visit starts on the other record when storage is available. If Web Audio stays blocked, a plain media element can play the same sequence without room processing.
+Each new visit opens with [“Sphinx” by Dax J](https://monnomblack.bandcamp.com/track/sphinx) (142 BPM), followed by the original stereo mix (128 BPM). The two records alternate during the visit. Each file has its own media element. Its playhead drives the choreography. An interrupted download resumes the same record. Check both lengths in `records.ts` when replacing the files, since a truncated stream can also fire an end event. If Web Audio stays blocked, a plain media element can play the same sequence without room processing.
 
 The unfiltered stereo feed follows you throughout the hall. A small directional return adds more of the room at the sides and up on the gallery. On the podium and directly in front of the DJ that return drops away completely. Both aisles into the WC should lose their high end and pick up a metallic rattle. The visitor’s feet determine the mix while dancing. The browser test measures each channel through a full turn at six points in the hall and checks rejection of high tones behind the partition.
 

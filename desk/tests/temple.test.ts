@@ -41,6 +41,33 @@ test('a short response cannot reach the deck and is retried once without the cac
     expect(count).toBe(2)
 })
 
+test('viewing the DJ starts a search once and keeps Temple on the shelf until pickup', () => {
+    const q = new TempleQuest()
+    const messages: string[] = []
+    let loads = 0
+    q.notify = text => messages.push(text)
+    q.prepare = () => loads++
+    expect(q.request()).toBeTrue()
+    expect(q.request()).toBeFalse()
+    expect(q.progress).toBe('search')
+    expect(q.available).toBeTrue()
+    expect(q.carrying).toBeFalse()
+    expect(q.give()).toBeFalse()
+    expect(loads).toBe(0)
+    expect(messages).toEqual(['new quest! bring the DJ new vinyl'])
+    expect(q.pickUp()).toBeTrue()
+    expect(q.available).toBeFalse()
+    expect(q.request()).toBeFalse()
+    expect(q.carrying).toBeTrue()
+    expect(loads).toBe(1)
+    expect(messages.filter(m=>m.startsWith('new quest!'))).toHaveLength(1)
+    expect(q.give()).toBeTrue()
+    expect(q.request()).toBeFalse()
+    q.mix(1)
+    expect(q.request()).toBeFalse()
+    expect(q.progress).toBe('done')
+})
+
 test('one request per visit, reachable across the booth but never from the WC or the balcony', () => {
     const q = new TempleQuest()
     const actions:string[] = []

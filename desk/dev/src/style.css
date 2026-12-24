@@ -508,7 +508,10 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
   height: 3px;
   background: currentColor;
 }
-.quest-row[data-stage="cue"] i::before,
+.quest-row[data-stage="search"] i::before { width: 25%; }
+.quest-row[data-stage="deliver"] i::before,
+.quest-row[data-stage="loading"] i::before { width: 50%; }
+.quest-row[data-stage="cue"] i::before { width: 75%; }
 .quest-row[data-stage="install"] i::before { width: 66.67%; }
 .quest-row[data-stage="mix"] i::before,
 .quest-row[data-stage="start"] i::before { width: 100%; }

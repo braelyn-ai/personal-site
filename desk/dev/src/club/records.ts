@@ -1,7 +1,6 @@
 import { assetUrl } from '../../../src/utils/assetUrl'
 import sphinxUrl from './assets/sphinx.mp3?url'
 
-const key = 'club.nextRecord'
 // Actual decoded lengths. A truncated HTTP response can shorten the
 // browser's duration as well as fire ended. Never use a timer to advance.
 const sides = [
@@ -9,15 +8,14 @@ const sides = [
     { name: 'sphinx', src: sphinxUrl, trim: .78, seconds: 398.764 },
 ]
 
-function openingSide() {
-    try { return localStorage.getItem(key) === 'sphinx' ? 1 : 0 }
-    catch { return 0 }
-}
+// Sphinx opens each new page. Resuming a tab or switching to the
+// fallback player keeps the current side and position in the rotation.
+const openingSide = 1
 
 // Keep a decoder per record. Changing sample rates on a live Web Audio
 // media node is unreliable on some WebKit builds.
 export function records(players: [HTMLAudioElement, HTMLAudioElement],
-    select: (player: HTMLAudioElement, trim: number) => void, index = openingSide()) {
+    select: (player: HTMLAudioElement, trim: number) => void, index = openingSide) {
     let running = false, reserved = false
     let failures = 0
     let player = players[index]
@@ -94,7 +92,6 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
             if (deck !== player) return
             started = true
             failures = 0
-            try { localStorage.setItem(key, sides[1-index].name) } catch { /* private browsing */ }
         }
         deck.onerror = () => {
             if (deck !== player) return

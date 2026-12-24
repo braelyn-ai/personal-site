@@ -8,6 +8,9 @@ export interface ClubReport {
   visits: number; visible_ms: number; active_ms: number; walk_cm: number;
   interactions: number; interacted: number; explorers: number; finders: number;
   durations: number[]; duration_cuts: number[];
+  explorer_durations: number[]; explorer_active_ms: number; explorer_visible_ms: number;
+  explorer_median_ms: number | null; explorer_away_ms: number;
+  after_stand_ms: number; after_stand_visits: number;
   zones: Ranking; actions: Ranking; moves: Ranking; eggs: Record<string, [number]>;
   cells: HeatCells; daily: Ranking; device: Device; days: number; today: string;
 }
@@ -16,6 +19,7 @@ const devices = { all: 'All devices', desktop: 'Desktop', touch: 'Mobile' };
 let plan: Plan = 'club';
 let measure: Measure = 'time';
 let crisp = false;
+let durationGroup: 'all' | 'stood' = 'all';
 
 const percent = (n: number, d: number) => !d ? '–' : (n/d).toLocaleString('en-US', {style:'percent', maximumFractionDigits:1});
 const average = (n: number, d: number) => d ? elapsed(n/d) : '–';
@@ -58,6 +62,45 @@ function bars(labels: string[], values: number[], total: number) {
     <span>${name}</span><div><i style="width:${values[i]*100/peak}%"></i></div>
     <b>${count(values[i])}</b><span>${percent(values[i], total)}</span>
   </div>`).join('');
+}
+
+function explorerSummary(data: ClubReport) {
+  const { explorers, visits, after_stand_visits: timed } = data;
+  const n = data.explorer_durations.reduce((a,b) => a+b, 0);
+  const reach = count(explorers)+' of '+count(visits)+' visits · '+percent(explorers,visits);
+  const head = section('Visits where someone stood up',reach);
+  if (!n) return `<section class="explorer-summary">${head}
+    <p class="club-note">${explorers ? 'These visits predate the timing breakdown.' : 'No one stood up in this selection.'}</p>
+  </section>`;
+  const times = [
+    ['Avg. active',average(data.explorer_active_ms,n)],
+    ['Median active',data.explorer_median_ms === null ? '–' : elapsed(data.explorer_median_ms)],
+    ['Avg. visible',average(data.explorer_visible_ms,n)],
+    ['Avg. exploring',average(data.explorer_away_ms,n)],
+    ['Avg. after standing',average(data.after_stand_ms,timed)],
+  ];
+  const coverage = n === explorers ? '' : ` Timing data covers ${count(n)} of these visits.`;
+  const after = timed
+    ? `For ${count(timed)} ${timed === 1 ? 'visit' : 'visits'}, we also measured active time from the first stand, including returns to the desk.`
+    : 'No first-stand timings yet.';
+  return `<section class="explorer-summary">${head}
+    <div class="club-kpis">${times.map(([name,value]) =>
+      `<div><span>${name}</span><strong>${value}</strong></div>`).join('')}</div>
+    <p class="club-note">Exploring counts active time away from the desk in the club and warehouse. ${after}${coverage}</p>
+  </section>`;
+}
+
+function durations(data: ClubReport) {
+  const cuts = data.duration_cuts.map(c=>c<60?c+'s':(c/60)+'m');
+  const labels = ['Under '+cuts[0], ...cuts.slice(1).map((s,i)=>cuts[i]+' – '+s),cuts[cuts.length-1]+'+'];
+  const group = data.explorer_durations ? durationGroup : 'all';
+  const values = group === 'all' ? data.durations : data.explorer_durations;
+  const total = values.reduce((a,b) => a+b,0);
+  const controls = data.explorer_durations ? choices('duration',{all:'All visits',stood:'Stood up'},group,'Visit duration group') : '';
+  return `<section class="visit-durations">
+    <div class="club-head"><h2>Active time per visit</h2>${controls}</div>
+    ${total ? bars(labels,values,total) : '<p class="club-note">No timed visits in this selection.</p>'}
+  </section>`;
 }
 
 function history(data: ClubReport) {
@@ -119,8 +162,6 @@ export function clubDashboard(data: ClubReport) {
     [name,...(data.actions[k] ?? [0,0])]);
   const transitions = Object.entries(data.moves).map<[string,number,number]>(([k,pair]) =>
     [k.split('>').map(key=>title(zones,key)).join(' → '),...pair]);
-  const durations = data.duration_cuts.map(c=>c<60?c+'s':(c/60)+'m');
-  const labels = ['Under '+durations[0], ...durations.slice(1).map((s,i)=>durations[i]+' – '+s),durations[durations.length-1]+'+'];
   return `<div class="club-report">
     <div class="club-toolbar">
       ${choices('device',devices,data.device,'Device class')}
@@ -135,10 +176,11 @@ export function clubDashboard(data: ClubReport) {
       `<div><span>${name}</span><strong>${value}</strong><small>${note}</small></div>`).join('')}
     </div>
     ${v ? '' : '<p class="club-empty">No recorded visits in this selection. The maps will fill in as people explore the club.</p>'}
+    ${v && data.explorer_durations ? explorerSummary(data) : ''}
     <div class="overview-split">${heatmap()}${areas(data)}</div>
     <div class="detail-split">
       ${history(data)}
-      <section>${section('Active time per visit','Visits')}${bars(labels,data.durations,v)}</section>
+      ${durations(data)}
       ${ranking('Interactions',count(data.interactions)+' total',actionsRanked,v,'Action',12)}
       ${discoveries(data)}
     </div>
@@ -154,6 +196,12 @@ export function mountClub(root: HTMLElement, data: ClubReport) {
   report.onclick = e => {
     const button = (e.target as Element).closest('button');
     if (!button) return;
+    if (button.dataset.duration) {
+      durationGroup = button.dataset.duration === 'stood' ? 'stood' : 'all';
+      report.querySelector('.visit-durations')!.outerHTML = durations(data);
+      report.querySelector<HTMLButtonElement>(`[data-duration="${durationGroup}"]`)?.focus({ preventScroll:true });
+      return;
+    }
     if (button.dataset.export) {
       const file = new Blob([JSON.stringify({ ...data, plans, action_names: actions, area_names: zones, egg_names: eggs },null,2)], { type:'application/json' });
       const link = document.createElement('a');

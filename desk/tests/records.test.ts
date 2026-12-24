@@ -11,7 +11,7 @@ test('the bundled Sphinx is the complete stereo recording', () => {
 })
 
 // Model WebKit's failure to rewind a spent decoder on play().
-function fixture(first = 0) {
+function fixture(first?: number) {
     const starts: [string,number][] = []
     function element() {
         let src = ''
@@ -52,8 +52,20 @@ function fixture(first = 0) {
     return { a,b,playlist,starts }
 }
 
+test('each fresh visit opens with Sphinx, then rotates through the resident set', () => {
+    for (let i=0;i<2;i++) {
+        const { a,b,playlist,starts } = fixture()
+        expect(a.src).toBe('')
+        expect(b.src.endsWith('/sphinx.mp3')).toBeTrue()
+        playlist.play()
+        b.finish()
+        a.finish()
+        expect(starts).toEqual([['sphinx',0],['club',0],['sphinx',0]])
+    }
+})
+
 test('both full tracks finish before each handoff and keep their own decoders', () => {
-    const { a,b,playlist,starts } = fixture()
+    const { a,b,playlist,starts } = fixture(0)
     expect(a.src.endsWith('/berghain.mp3')).toBeTrue()
     expect(b.src).toBe('')
     playlist.play()
@@ -135,7 +147,7 @@ test('resuming a tab continues the current song, including when Sphinx opens', (
 })
 
 test('unavailable media can fall through once without a retry loop', () => {
-    const { a,b,playlist } = fixture()
+    const { a,b,playlist } = fixture(0)
     a.onerror()
     expect(playlist.index).toBe(1)
     b.onerror()
@@ -143,7 +155,7 @@ test('unavailable media can fall through once without a retry loop', () => {
 })
 
 test('a requested cut can take the last bars without a third deck coming up', () => {
-    const { a,b,playlist,starts } = fixture()
+    const { a,b,playlist,starts } = fixture(0)
     playlist.play()
     playlist.holdNext(true)
     a.finish()

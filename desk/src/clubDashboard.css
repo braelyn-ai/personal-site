@@ -144,6 +144,12 @@
 .visit-trend div { height: 100%; display: flex; align-items: end; flex: 1; max-width: 44px; }
 .visit-trend span { width: 100%; background: var(--ink); opacity: .82; }
 .visit-trend div:hover span { opacity: 1; }
+.explorer-summary { margin-bottom: 20px; background: color-mix(in srgb, var(--wash) 35%, var(--bg)); }
+.explorer-summary .club-head span { color: var(--ink); font-weight: 550; }
+.explorer-summary .club-kpis { border: 0; padding: 0; margin: 0; }
+.explorer-summary .club-kpis strong { font-size: clamp(18px,1.8vw,23px); }
+.explorer-summary .club-note { margin-top: 12px; }
+
 @media (max-width: 930px) {
   .overview-split { grid-template-columns: 1fr; }
   .club-kpis div { padding-left: 12px; }
@@ -162,6 +168,9 @@
 }
 @media (max-width: 520px) {
   .club-admin { padding-inline: 10px; }
+  .explorer-summary .club-head { gap: 4px; }
+  .explorer-summary .club-kpis div:last-child { grid-column: span 2; }
+  .explorer-summary { margin-bottom: 12px; }
   .club-report section { padding: 10px; }
   .switches { gap: 0; }
   .map-controls { gap: 6px; }

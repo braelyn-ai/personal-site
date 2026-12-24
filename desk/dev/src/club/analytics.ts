@@ -6,7 +6,7 @@ import { Visit, type Frame } from './visit'
 
 let current: Visit | undefined
 
-export function did(id: ActionId) { current?.action(id) }
+export function did(id: ActionId) { current?.action(id, Math.floor(performance.now())) }
 export function discovered(id: EggId) { current?.found(id) }
 
 export function frameAt(state: AppState, walk: Walk): Frame {

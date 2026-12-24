@@ -9,7 +9,7 @@ export function atBooth(x: number, z: number) {
     return z <= 95 && z >= 83 && Math.abs(x) < 14 && Math.hypot(x,100.3-z) < 18
 }
 
-type Stage = 'shelf' | 'deliver' | 'cue' | 'mix' | 'done'
+type Stage = 'shelf' | 'search' | 'deliver' | 'cue' | 'mix' | 'done'
 
 // The same clock drives his wrists, the disc and the tonearm. Once the
 // needle is down, the *playing* media element drives the mix and fader.
@@ -29,14 +29,24 @@ export class TempleQuest {
     onRetry?: () => void
 
     get progress() { return this.stage }
-    get available() { return this.stage === 'shelf' }
+    get available() { return this.stage === 'shelf' || this.stage === 'search' }
     get carrying() { return this.stage === 'deliver' }
     get performing() { return this.stage === 'cue' || this.stage === 'mix' }
 
+    // Visiting the DJ gives a lead. Leave the sleeve in the warehouse
+    // and wait for an actual pickup before loading the guest record.
+    request() {
+        if (this.stage !== 'shelf') return false
+        this.stage = 'search'
+        this.notify?.('new quest! bring the DJ new vinyl')
+        return true
+    }
+
     pickUp() {
         if (!this.available) return false
+        const requested = this.stage === 'search'
         this.stage = 'deliver'
-        this.notify?.('new quest! give Temple to the DJ')
+        this.notify?.(requested ? 'Temple collected · back to the DJ' : 'new quest! give Temple to the DJ')
         this.prepare?.()
         return true
     }

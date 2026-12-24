@@ -4,6 +4,7 @@ import rotor from './rotor.svg?raw'
 import record from './disc.svg?raw'
 
 const delivery = {
+    search: ['find the Temple vinyl','warehouse · by the turntable'],
     deliver: ['give Temple to the DJ','club · front of the booth'],
     loading: ['loading Temple','the current record keeps playing'],
     cue: ['cueing Temple','Len Faki · Ø [Phase] Remix'],

@@ -18,6 +18,7 @@ export class Visit {
     private previous?: Frame
     private visible = 0
     private active = 0
+    private activeAtStand?: number
     private distance = 0
     private sequence = 0
     private zones: Record<string, number> = {}
@@ -42,13 +43,17 @@ export class Visit {
         this.sample(now, frame)
     }
 
+    private activeInterval(elapsed: number) {
+        return this.previous ? Math.max(0, Math.min(elapsed, this.awake - this.last)) : 0
+    }
+
     // Charge elapsed time to the last observed position. Resume an idle
     // session only from the moment of input, never charging the idle gap.
     sample(now: number, frame: Frame, input = false) {
         if (this.full) return
         const elapsed = Math.min(maxVisit - this.visible, Math.max(0, now - this.last))
         this.visible += elapsed
-        const time = Math.max(0, Math.min(elapsed, this.awake - this.last))
+        const time = this.activeInterval(elapsed)
         const prev = this.previous
         if (prev) {
             this.active += time
@@ -78,13 +83,21 @@ export class Visit {
         this.last = now
     }
 
-    action(id: ActionId) { count(this.actions, id) }
+    action(id: ActionId, now = this.last) {
+        // Stand can occur between samples. Store the active time at that
+        // instant once, so sitting back down never restarts the timer.
+        if (id === 'stand' && this.activeAtStand === undefined) {
+            this.activeAtStand = this.active + this.activeInterval(now - this.last)
+        }
+        count(this.actions, id)
+    }
     found(id: EggId) { this.eggs.add(id) }
 
     snapshot() {
         return {
             visit: this.id, device: this.device, sequence: ++this.sequence,
             visible_ms: this.visible, active_ms: this.active, walk_cm: Math.round(this.distance),
+            after_stand_ms: this.activeAtStand === undefined ? undefined : Math.max(0, this.active - this.activeAtStand),
             zones: { ...this.zones }, actions: { ...this.actions }, moves: { ...this.moves },
             eggs: Array.from(this.eggs).sort(),
             cells: Array.from(this.cells.values(), bin => [...bin]).sort((a, b) => a[0] - b[0]),

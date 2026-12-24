@@ -89,6 +89,30 @@ test('activity pauses after one minute, hidden time never counts, visits survive
     expect(resumed.sequence).toBe(2)
 })
 
+test('time after standing starts once between samples and excludes idle time and hidden tabs', () => {
+    const visit = new Visit('walker', 'desktop', 0)
+    const seated: Frame = { x: 0, z: 6, ...locate(0,6,false,true,false) }
+    visit.start(0,seated)
+    visit.sample(10_000,seated)
+    expect(visit.snapshot().after_stand_ms).toBeUndefined()
+    visit.action('stand',10_080)
+    expect(visit.snapshot().after_stand_ms).toBe(0)
+    visit.sample(10_125,floor,true)
+    visit.sample(20_000,seated,true)
+    visit.action('sit',20_000)
+    visit.sample(21_000,seated)
+    visit.action('stand',21_000)
+    visit.sample(90_000,floor)
+    // The last input was at 20s, so the active clock stopped at 80s.
+    expect(visit.snapshot().after_stand_ms).toBe(69_920)
+    visit.start(190_000, floor)
+    visit.sample(195_000, floor)
+    const end = visit.snapshot()
+    expect(end.active_ms).toBe(85_000)
+    expect(end.after_stand_ms).toBe(74_920)
+    expect(end.actions.stand).toBe(2)
+})
+
 test('classic and club eggs coexist with separate storage and order-independent combinations', () => {
     const records = new Map<string, string>([['easter_eggs_found', '["powder","rx7","typo"]']])
     const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
