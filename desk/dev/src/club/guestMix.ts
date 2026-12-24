@@ -111,6 +111,8 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
                 return recover()
             }
             quest.mix(1)
+            quest.groove = 1
+            quest.platterRate = 0
             phase = 'retired'
             set(0)
             resident().next()
@@ -202,6 +204,12 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
             // change. Make one adjustment on the downbeat on those devices.
             if (offset > .45) guest.playbackRate = 1
             else if (rate === 1 || Math.abs(rate-guest.playbackRate) > .005) guest.playbackRate = rate
+        }
+        // A reconnect may temporarily report 0:00. Never drag the
+        // stylus backwards across a record that's already playing.
+        if (!guest.seeking && !guest.error) {
+            quest.groove = MathUtils.clamp(guest.currentTime/duration,quest.groove,1)
+            quest.platterRate = guest.playbackRate
         }
         if (fallback()) guest.volume = roomVolume*incoming
         return quest.blend >= .5 ? guest : current

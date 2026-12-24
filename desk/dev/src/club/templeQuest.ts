@@ -18,6 +18,10 @@ export class TempleQuest {
     private since = -1
     elapsed = -1
     blend = 0
+    // The objective ends at the crossfade. The stylus keeps tracking
+    // the incoming record until the decoder reaches its actual end.
+    groove = 0
+    platterRate = 1
     notify?: (message: string) => void
     prepare?: () => void
     cue?: () => void
@@ -61,7 +65,8 @@ export class TempleQuest {
     retry() {
         if (!this.performing) return
         this.elapsed = this.since = -1
-        this.blend = 0
+        this.blend = this.groove = 0
+        this.platterRate = 1
         this.stage = 'deliver'
         this.onRetry?.()
         this.notify?.('record unavailable · tap the DJ to retry')

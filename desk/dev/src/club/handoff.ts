@@ -15,7 +15,9 @@ const lift = new Vector3(-94*mm,3*mm,184*mm)
 const contact = new Vector3()
 const heldY = -13.1
 const park = .626
-const leadIn = .095
+// The tip lands 144 mm from the spindle. The locked groove in
+// vinyl.frag is 66 mm out, clear of the raised paper label.
+const leadIn = .095, locked = -.266
 export const radius = 150*mm
 
 export class Handoff {
@@ -31,13 +33,19 @@ export class Handoff {
     spin = 0
     showing = false
     private t = -1
+    private brake = 0
 
     update(quest: TempleQuest, seconds: number, reduced: boolean) {
         const { elapsed: t, blend } = quest
         this.t = t
         this.showing = t >= .22
-        this.fader = quest.available ? 0 : .46*(2*blend-1)
-        this.armYaw = quest.available ? 0 : lerp(park,leadIn,smoothstep(t,4.92,5.9))
+        // Brake in place once the other channel takes over. Integrate
+        // the pitch changes instead of multiplying an absolute angle.
+        this.brake = quest.platterRate ? 0 : Math.min(.72,this.brake+seconds)
+        const drive = 1-smoothstep(this.brake,0,.72)
+        this.fader = quest.available ? 0 : .46*(2*blend*drive-1)
+        const groove = lerp(leadIn,locked,quest.groove)
+        this.armYaw = quest.available ? 0 : lerp(park,groove,smoothstep(t,4.92,5.9))
         this.armLift = .064*(smoothstep(t,4.69,4.94)-smoothstep(t,5.82,needleDown))
         this.weight = reduced ? 0 : smoothstep(t,.32,1.34)*(1-smoothstep(blend,.86,1))
         this.slide = 0
@@ -57,7 +65,8 @@ export class Handoff {
             94.2+6.53*smoothstep(t,.51,1.53)-.43*carry)
         this.tilt = -.54*(1-smoothstep(t,1.86,3.23))
         // Advance the platter, including after the quest clock has stopped.
-        if (!reduced) this.spin = (this.spin+seconds*(Math.PI*10/9)*smoothstep(t,4.5,4.86))%(2*Math.PI)
+        const speed = (quest.platterRate || drive)*smoothstep(t,4.5,4.86)
+        if (!reduced) this.spin = (this.spin+seconds*(Math.PI*10/9)*speed)%(2*Math.PI)
         this.slide = 2.12*receive+(spindle.x-2.12)*carry-spindle.x*across
         this.lean = .31+.23*carry+.09*lower-.18*across
         this.glance = -.36*smoothstep(t,3.69,4.73)+.65*smoothstep(t,5.42,6.6)-.29*across

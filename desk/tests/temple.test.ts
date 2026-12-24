@@ -118,6 +118,42 @@ test('the fingers track the rim, the disc clears the console and the raised styl
     expect(action.spin).toBe(still)
 })
 
+test('the needle tracks the music and the platter brakes in place after the last groove', () => {
+    const q = new TempleQuest()
+    q.pickUp()
+    q.give()
+    q.elapsed = 20
+    q.mix(1)
+    const deck = new Handoff()
+    let last = 150
+    for (let frame=0;frame<=600;frame++) {
+        q.groove = frame/600
+        q.platterRate = frame < 60 ? 128/139 : 1
+        const before = deck.spin
+        deck.update(q,1/30,false)
+        const delta = (deck.spin-before+2*Math.PI)%(2*Math.PI)
+        expect(delta).toBeCloseTo(Math.PI*10/9*q.platterRate/30,6)
+        const tip = new Vector3(-132.6,-25.2,182.6).multiplyScalar(.0155)
+            .applyAxisAngle(new Vector3(0,1,0),deck.armYaw).add(armPivot)
+        const distance = Math.hypot(tip.x-deckX,tip.z-100.3)/.0155
+        expect(distance).toBeLessThan(last)
+        last = distance
+    }
+    expect(last).toBeWithin(65.9,66.1)
+    q.platterRate = 0
+    let speed = .06
+    for (let frame=0;frame<60;frame++) {
+        const before = deck.spin
+        deck.update(q,1/60,false)
+        const delta = (deck.spin-before+2*Math.PI)%(2*Math.PI)
+        expect(delta).toBeLessThanOrEqual(speed)
+        speed = delta
+    }
+    expect(speed).toBe(0)
+    expect(deck.spin).toBeGreaterThan(0)
+    expect(deck.fader).toBe(-.46)
+})
+
 test('only one full bass line at a time, with a continuous fade in both channels', () => {
     let a=1,b=0
     for (let i=0;i<=160;i++) {
