@@ -55,10 +55,11 @@ def test_rollup_adds_reach_once_per_visit():
 
 
 @pytest.mark.parametrize("actions", [
+    {"temple": 1, "give_temple": 1, "mix_temple": 1, "moon_palace": 2},
     {"xt5": 2, "mju": 1, "a7": 1, "gr3": 3, "fe": 1, "rebuild": 2},
     {"todo": 2, "plugs": 1, "hood": 3, "install": 1, "cabin": 2, "start_rx7": 1},
 ])
-def test_workshop_actions_are_counted_separately(actions):
+def test_scene_actions_are_counted_separately(actions):
     visit = club.Snapshot.model_validate_json(json.dumps(sample(actions=actions)))
     total = club.empty()
     club.include(total, visit.model_dump())
