@@ -1,8 +1,8 @@
-"""Anonymous /dev visits. Only fixed action counters and half-metre bins cross the wire."""
+"""Anonymous club visits. Only counters, durations, distances and half-metre bins cross the wire."""
 
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Literal, Tuple
+from typing import Dict, List, Literal, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -46,6 +46,8 @@ class Snapshot(BaseModel):
     sequence: int = Field(ge=1, le=100_000)
     visible_ms: int = Field(ge=0, le=86_400_000)
     active_ms: int = Field(ge=0)
+    # Older clients have total time but no first-stand reading.
+    after_stand_ms: Optional[StrictInt] = Field(default=None, ge=0)
     walk_cm: int = Field(ge=0)
     zones: Dict[str, StrictInt]
     actions: Dict[str, StrictInt]
@@ -57,6 +59,8 @@ class Snapshot(BaseModel):
     def bounds(self):
         if self.active_ms > self.visible_ms or self.walk_cm > self.active_ms * .5 + 300:
             raise ValueError("Invalid elapsed time or distance")
+        if self.after_stand_ms is not None and ("stand" not in self.actions or self.after_stand_ms > self.active_ms):
+            raise ValueError("Invalid active time after standing")
         if not self.zones.keys() <= ZONES or not self.actions.keys() <= ACTIONS:
             raise ValueError("Unknown zone or action")
         if len(set(self.eggs)) != len(self.eggs) or not set(self.eggs) <= EGGS:
@@ -149,6 +153,9 @@ def empty():
         "visits": 0, "visible_ms": 0, "active_ms": 0, "walk_cm": 0,
         "interactions": 0, "interacted": 0, "explorers": 0, "finders": 0,
         "durations": [0] * (len(DURATION_CUTS) + 1),
+        "explorer_active_ms": 0, "explorer_visible_ms": 0, "explorer_away_ms": 0,
+        "explorer_seconds": {}, "explorer_durations": [0] * (len(DURATION_CUTS) + 1),
+        "after_stand_ms": 0, "after_stand_visits": 0,
         "zones": {}, "actions": {}, "moves": {}, "eggs": {}, "cells": {},
     }
 
@@ -166,9 +173,24 @@ def include(total, visit):
     total["walk_cm"] += visit["walk_cm"]
     total["interactions"] += sum(visit["actions"].values())
     total["interacted"] += bool(visit["actions"])
-    total["explorers"] += "stand" in visit["actions"]
     total["finders"] += bool(visit["eggs"])
-    total["durations"][sum(visit["active_ms"] >= t * 1000 for t in DURATION_CUTS)] += 1
+    bucket = sum(visit["active_ms"] >= t * 1000 for t in DURATION_CUTS)
+    total["durations"][bucket] += 1
+    if "stand" in visit["actions"]:
+        total["explorers"] += 1
+        total["explorer_active_ms"] += visit["active_ms"]
+        total["explorer_visible_ms"] += visit["visible_ms"]
+        total["explorer_durations"][bucket] += 1
+        # A desk visit can include the intro, visuals or Backrooms without
+        # walking anywhere. Count only the rest of the mapped areas here.
+        total["explorer_away_ms"] += sum(
+            ms for zone, ms in visit["zones"].items() if zone not in ("entry", "desk", "visuals", "backrooms"))
+        # Merge counts at one-second resolution across days and devices.
+        # Taking the median of daily medians would bias short or quiet days.
+        add_count(total["explorer_seconds"], str((visit["active_ms"] + 500) // 1000), 1)
+        if visit.get("after_stand_ms") is not None:
+            total["after_stand_ms"] += visit["after_stand_ms"]
+            total["after_stand_visits"] += 1
     # The final count in every row is reach. A hundred loops on one visit
     # should add exactly one to the number of visits that used the lift.
     for field in ("actions", "zones", "moves"):
@@ -185,11 +207,26 @@ def combine(total, daily):
         if isinstance(value, dict):
             for name, row in value.items():
                 add_count(total[key], name, *row)
-        elif key == "durations":
+        elif key in ("durations", "explorer_durations"):
             for i, n in enumerate(value):
                 total[key][i] += n
         else:
             total[key] += value
+
+
+def median_ms(seconds):
+    """Median of the merged whole-second counts, averaging the two middle ranks."""
+    n = sum(row[0] for row in seconds.values())
+    if not n:
+        return None
+    seen = 0
+    low = None
+    for value, (count,) in sorted(seconds.items(), key=lambda item: int(item[0])):
+        seen += count
+        if low is None and seen > (n - 1) // 2:
+            low = int(value)
+        if seen > n // 2:
+            return (low + int(value)) * 500
 
 
 def compact():
@@ -239,6 +276,9 @@ def report(response: Response, days: int = Query(30, ge=0, le=3650),
             else:
                 include(total, data)
             add_count(trend, str(day), data["visits"] if rolled else 1, data["active_ms"])
+    # Older daily totals contain the number who stood, but no timings.
+    # Exclude those visits from the time denominators instead of counting zeros.
+    total["explorer_median_ms"] = median_ms(total.pop("explorer_seconds"))
     return {
         **total, "today": str(today), "daily": trend, "duration_cuts": DURATION_CUTS,
         "device": device, "days": days,

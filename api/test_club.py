@@ -27,6 +27,8 @@ def sample(**changes):
 
 
 @pytest.mark.parametrize("changes", [
+    {"after_stand_ms": 1, "actions": {"enter": 1}}, {"after_stand_ms": -1},
+    {"after_stand_ms": 61_001}, {"after_stand_ms": True}, {"after_stand_ms": 0.1},
     {"visit": "tracking-id"}, {"user": "name"}, {"sequence": True},
     {"walk_cm": -1}, {"zones": {"floor": -1}}, {"visible_ms": 21},
     {"actions": {"unknown": 1}}, {"actions": {"lift": -1}}, {"eggs": ["mix", "mix"]},
@@ -146,6 +148,56 @@ def test_reports_survive_late_packets_and_compaction(sessions, client):
     assert get("?days=7&device=desktop")["visits"] == 0
     with sessions() as db:
         assert db.query(ClubVisit).count() == db.query(ClubDaily).count() == 1
+
+
+def test_explorer_times_follow_the_latest_visit_and_survive_compaction(sessions, client):
+    def get(query=""):
+        r = client.get(ADMIN + query, headers=AUTH)
+        assert r.status_code == 200 and "explorer_seconds" not in r.text
+        return r.json()
+
+    assert get()["explorer_median_ms"] is None
+    first = sample(actions={"stand": 2, "sit": 1}, after_stand_ms=0)
+    # The same page can sit, stand again and resend a late snapshot.
+    second = {**first, "sequence": 2, "after_stand_ms": 41_000,
+              "zones": {"entry": 4000, "desk": 9000, "visuals": 8000, "backrooms": 5000, "stairs": 35_000}}
+    for visit in [first, second, first, sample(actions={"enter": 1})]:
+        assert client.post(POST, json=visit).status_code == 204
+    old = club.utc_today() - timedelta(days=4)
+    with sessions.begin() as db:
+        db.query(ClubVisit).update({"day": old})
+    # One old client has no first-stand timer. Zero on a new client is meaningful.
+    for ms, timing in [(20_000, {}), (121_000, {"after_stand_ms": 0}), (180_000, {"after_stand_ms": 160_000})]:
+        p = sample(device="touch", visible_ms=ms, active_ms=ms, zones={"gallery": ms}, cells=[], **timing)
+        assert client.post(POST, json=p).status_code == 204
+    before = get()
+    assert before["visits"] == 5 and before["explorers"] == 4
+    assert before["explorer_durations"] == [0, 1, 0, 2, 1, 0, 0]
+    assert before["explorer_active_ms"] == 382_000
+    assert before["explorer_visible_ms"] == 451_000
+    assert before["explorer_away_ms"] == 356_000
+    assert before["explorer_median_ms"] == 91_000
+    assert before["after_stand_visits"] == 3 and before["after_stand_ms"] == 201_000
+    club.compact()
+    assert get() == before
+    mobile = get("?device=touch")
+    assert mobile["explorer_median_ms"] == 121_000 and mobile["after_stand_visits"] == 2
+    assert get("?days=1")["explorer_active_ms"] == 321_000
+    assert get("?device=desktop")["explorer_median_ms"] == 61_000
+    assert get("?days=1&device=desktop")["explorer_median_ms"] is None
+
+
+def test_preexisting_daily_counts_do_not_lower_explorer_averages(sessions, client):
+    old = club.empty()
+    club.include(old, sample())
+    old = {k: v for k, v in old.items() if not k.startswith(("explorer_", "after_stand_"))}
+    with sessions.begin() as db:
+        db.add(ClubDaily(day=club.utc_today() - timedelta(days=7), device="desktop", totals=old))
+    assert client.post(POST, json=sample()).status_code == 204
+    data = client.get(ADMIN, headers=AUTH).json()
+    assert data["explorers"] == 2 and sum(data["explorer_durations"]) == 1
+    assert data["explorer_active_ms"] == data["explorer_median_ms"] == 61_000
+    assert data["after_stand_visits"] == data["after_stand_ms"] == 0
 
 
 def test_legacy_overview_counts_one_cumulative_leave_per_page(sessions, client):
