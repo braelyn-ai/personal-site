@@ -179,6 +179,24 @@ def tailor(body,xyz,idx,shape):
     return dress,(v,f,c,body['body.weld'],bind)
 
 
+def add_blinks(model, data):
+    """Keep the original blink as a sparse displacement on each fitted head."""
+    head=model.shape('head',{})[0]
+    delta=(model.shape('head',{'blink':1})[0]-head)*8.57
+    moving=np.flatnonzero(np.any(delta!=0,axis=1))
+    data['blink']=np.rint(delta[moving]*8192).astype('<i2')
+    for i,(_,_,shape) in enumerate(looks):
+        # Welding and fitting the neckline changes the indices for each
+        # outfit. Match the lids in the same fixed-point space as pack().
+        name='top'+str(i)
+        fitted={tuple(p):j for j,p in enumerate(data[name].tolist())}
+        v=model.shape('head',shape)[0][moving]
+        xyz=np.rint(((v-[0,1.7261,.004])*8.57+[0,12.76,0])*2048)
+        ids=[fitted[tuple(p)] for p in xyz]
+        assert len(set(ids))==len(moving)
+        data[name+'Lids']=np.array(ids,dtype='<u2')
+
+
 def extract(model, body, work):
     import bpy
     atlas = {}
@@ -268,6 +286,7 @@ def extract(model, body, work):
         uv=c['TEXCOORD_0']
         nail=sample('skin/roughness',uv)[:,1]
         pack(name,v,f,c['_WELD'][:,0],Rough=np.rint(nail*255).astype('u1'))
+    add_blinks(model,data)
     return data
 
 

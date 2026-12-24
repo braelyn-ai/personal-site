@@ -110,19 +110,21 @@ The print script reads four photos under `../blog/assets/` using Sharp. It also 
 
 Run `python scripts/club/rotary.py` from `desk/` with NumPy, SciPy and FFmpeg to regenerate `rotary.mp3` and `rotary.json` together. The sound and the 25 Hz tachometer samples share one ignition timeline. The starter runs once per entry. After 14.4 seconds the audio loops back to 2.4 seconds. The playhead pauses while the tab is hidden.
 
-The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code. Only the small WebP prints on the lift ship with the room.
+The crowd build reads `scripts/club/anatomy.npz` locally. This is the fitted subset of the CC0 MakeHuman mesh from Am Wriezener Bahnhof, including sparse eyelid displacements. `scripts/club/fit.py` documents the original import. The ordinary build needs no simulator checkout. The visitor’s markings are drawn in code.
 
 Keep the order of `clubwear.looks` and the sleeve radii in `choreography.ts` in sync. The `_FABRIC` attribute holds a finish per vertex. The shader adds dye variation, mesh stockings and highlights to both detail levels. A pass at load time separates repeated silhouettes without changing the walking routes.
 
+`hair.py` fits locks and brows to each head. For hair, `_DETAIL` carries a cross section coordinate and an octahedrally encoded tangent for moving highlights. The same three channels hold a blink displacement on eyelid vertices. Each dancer blinks on a separate clock. The gaze weight travels with the hand and hair gestures in one instance buffer.
+
 The floor and balcony dancers change steps every three to six bars. The eight dancers with space at the edges change every two bars. Each person follows a sequence with a different starting point, lead foot and energy. Upper body targets blend over the final two beats before the inverse kinematics solve. Each planted boot keeps the position and angle of its landing until it lifts again.
 
-On the floor, dancers read the visitor’s movement, choose an open spot beside the path and take two steps. The first boot lands before the second lifts. They keep the gap open while the visitor stands there, then step back onto the marks for an upcoming kick. The steps run on elapsed time so a fixed beat or a turn of the camera won’t freeze someone mid-stride.
+On the floor, both guided and manual walking slow with local crowd density and yield to anyone crossing the next stride. Steering intent stays live while the visitor waits. Dancers glance over once, choose an open spot beside the path and take two steps. The first boot lands before the second lifts. They keep the gap open while the visitor stands there, then step back onto the marks for an upcoming kick. The steps run on elapsed time so a fixed beat or a turn of the camera won’t freeze someone mid-stride.
 
 The current record’s playhead drives the kick and the crowd’s response to breaks. If you replace a record, update the pairs of beat numbers in `breaks` in `steps.ts`. Each pair marks where the bass drops out and where it returns. A record without cues still runs the normal steps.
 
 The workshop model stores surface identifiers and ambient visibility in its UV channels. Keep the 64 slots in `mesh.py` aligned with `daylight.frag`. Printed meshes use one of two 2048 × 2048 sheets. Match `placard` rectangles to `graphics.ts` for prints and `details.ts` for decals. The Blender export bakes the downstairs floor shadows in the red channel of `footprint.png` and the bedroom floor and wall shadows in green. The browser updates the directional shadow when the lift or headlights move.
 
-The tag on the stair pier and the washroom tiles share a hand-traced alpha mask in `flyposting.ts`.
+The Golden Gate piece uses the transparent `golden-gate.webp` texture on the foyer brick in `daylight.frag`. The paint shares the mortar, weathering and window shadows. The aerosol kit, bag and boots in `home/mural.py` fit inside the bench footprint in `plan.ts`. The tag on the stair pier and the washroom tiles share a hand-traced alpha mask in `flyposting.ts`.
 
 The bundled “Daybreak” track uses synthesized drums, keys, bass and surface noise. To regenerate it, install NumPy, SciPy, SoundFile and pyloudnorm in a Python environment, then run
 

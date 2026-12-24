@@ -75,8 +75,13 @@ export async function fillFloor(
             if (!geometry.hasAttribute('_fabric')) {
                 geometry.setAttribute('_fabric',new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count),1))
             }
-            const gesture = new THREE.InstancedBufferAttribute(new Float32Array(max*4),4)
-            geometry.setAttribute('gesture',gesture.setUsage(THREE.DynamicDrawUsage))
+            if (!geometry.hasAttribute('_detail')) {
+                geometry.setAttribute('_detail',new THREE.BufferAttribute(new Uint8Array(geometry.attributes.position.count*3),3))
+            }
+            const actions = new THREE.InstancedInterleavedBuffer(new Float32Array(max*5),5)
+            actions.setUsage(THREE.DynamicDrawUsage)
+            geometry.setAttribute('gesture',new THREE.InterleavedBufferAttribute(actions,4,0))
+            geometry.setAttribute('glance',new THREE.InterleavedBufferAttribute(actions,1,4))
         }
         mesh.name = name
         mesh.userData.moving = true
@@ -159,6 +164,7 @@ export async function fillFloor(
     const floor = new THREE.Box3(new THREE.Vector3(-45,-27,22),new THREE.Vector3(45,7,118))
     const corner = new THREE.Box3(new THREE.Vector3(-47,-27,121),new THREE.Vector3(47,-9,167))
     const passing = passingCrowd(people,palette.music)
+    walk.crowdPace = passing.pace
     const tint = new THREE.Color()
     const mobile = window.matchMedia('(pointer:coarse)').matches
     const detail = mobile ? 20 : 29
@@ -283,7 +289,7 @@ export async function fillFloor(
             if (step && distance<1.9 && camera.position.y < -4) continue
             position.set(cx,ground,cz)
             const mesh = dj ? resident : outfits[dancer.outfit][distance < detail ? 0 : 1]
-            if (step?.active) {
+            if (step?.active || step?.glance) {
                 // A step has its own clock, including with music motion off.
                 palette.dancePose(i,dancer,beat,1-step.tuck,step)
                 posed.delete(i)
@@ -301,6 +307,7 @@ export async function fillFloor(
             mesh.setColorAt(mesh.count,tint.setRGB(i,dancer.tint,dancer.energy))
             const g=palette.gestures, k=i*4
             mesh.geometry.getAttribute('gesture').setXYZW(mesh.count,g[k],g[k+1],g[k+2],g[k+3])
+            mesh.geometry.getAttribute('glance').setX(mesh.count,step?.glance ?? 0)
             mesh.setMatrixAt(mesh.count++,matrix)
             if (role === 'dj') {
                 jointPoint(uniforms.palms.value[0],i,8,matrix,-1.79,5.73,.46)

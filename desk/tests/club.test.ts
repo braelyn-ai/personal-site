@@ -51,6 +51,68 @@ function point(data: Float32Array, row: number, name: string, x: number, y: numb
     return new Vector3(transform(start),transform(start+4),transform(start+8))
 }
 
+test('a dancer looks before stepping, releases the glance and lets the visitor pass', () => {
+    const person = {...crowdLayout()[0],yaw:1.04,x:0,z:58}
+    const { music, data, dancePose } = choreographer(1)
+    const { update, states, pace } = passingCrowd([person],music)
+    const dancer = states[0]!
+    const position = new Vector2(.35,69), direction = new Vector2(0,-1)
+    const dt = 1/60
+    let noticed=0, moved=0, cleared=0
+    let slowest=1
+    for (let frame=0;frame<180;frame++) {
+        const now = frame*dt
+        const speed = pace(position,direction,16*dt)
+        if (position.y>58) position.y=Math.max(58,position.y-speed*16*dt)
+        else direction.set(0,0)
+        update(position.x,position.y,now,0,secondsPerBeat,true,direction)
+        if (!dancer.active && dancer.glance>.4 && !noticed) noticed=frame
+        if (dancer.offset.length()>.05 && !moved) moved=frame
+        if (!cleared && Math.abs(position.x-dancer.offset.x)>3.45) cleared=frame
+        if (position.y===58) expect(cleared).toBeGreaterThan(0)
+        if (dancer.glance>.97) {
+            dancePose(0,person,0,1-dancer.tuck,dancer)
+            const forward = point(data,0,'head',0,12.7,1).sub(point(data,0,'head',0,12.7,0))
+            const target = Math.atan2(position.x-dancer.offset.x,position.y-person.z-dancer.offset.y)
+            const gaze = person.yaw+Math.atan2(forward.x,forward.z)
+            expect(Math.cos(gaze-target)).toBeGreaterThan(.87)
+        }
+        slowest=Math.min(slowest,speed)
+    }
+    expect(noticed).toBeGreaterThan(0)
+    expect(moved-noticed).toBeGreaterThan(2)
+    expect(cleared).toBeGreaterThan(moved)
+    expect(slowest).toBeLessThan(.82)
+    expect(position.y).toBe(58)
+    expect(dancer.glance).toBe(0)
+    expect(dancer.active).toBeTrue()
+    update(position.x,position.y,3,0,secondsPerBeat,false)
+    expect(dancer.active).toBeFalse()
+})
+
+test('a tight turn through a new gap stays passable with long and short frames', () => {
+    for (const dt of [1/60,.12]) {
+        const { update, states, pace }=passingCrowd(crowdLayout(),{ease:0,lift:0})
+        const position=new Vector2(-14,38), direction=new Vector2(), velocity=new Vector2()
+        let time=0, gap=Infinity
+        update(position.x,position.y,time,0,secondsPerBeat,true)
+        for (const goal of [new Vector2(11.5,86.75),new Vector2(-1.5,55),new Vector2(-1.3,71),new Vector2(8,93)]) {
+            while (position.distanceTo(goal)>.6 && time<24) {
+                direction.subVectors(goal,position).normalize()
+                velocity.lerp(direction,1-Math.exp(-14*dt))
+                position.addScaledVector(velocity,16*dt*pace(position,velocity,16*dt*velocity.length()))
+                time+=dt
+                update(position.x,position.y,time,time/secondsPerBeat,secondsPerBeat,true,direction)
+                for (const s of states) if (s) {
+                    gap=Math.min(gap,Math.hypot(s.person.x+s.offset.x-position.x,s.person.z+s.offset.y-position.y))
+                }
+            }
+            expect(position.distanceTo(goal)).toBeLessThanOrEqual(.6)
+        }
+        expect(gap).toBeGreaterThan(2.1)
+    }
+})
+
 test('passing a dancer plants one boot at a time, holds the gap and rejoins the current beat', () => {
     for (const [yaw, speed, period] of [[.67,16,secondsPerBeat],[-1.38,6,sphinx.period],[2.5,26,secondsPerBeat]]) {
         const dancer = {...crowdLayout()[0],yaw,x:0,z:60}

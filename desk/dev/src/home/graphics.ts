@@ -157,6 +157,14 @@ export async function graphics() {
     c.stroke(badge)
     fill(768,1792,320,108,'#191a1c')
     type('PRIVATE',803,1824,247,43,paper)
+    // The paint cans and the embroidered tab on the bag by the entrance.
+    fill(752,1908,164,39,ink)
+    type('415',757,1913,78,28,paper,'900 100px Arial',.22)
+    type('ACRYLIC',843,1915,64,11,paper)
+    type('400 ML',843,1931,59,9,paper)
+    fill(924,1908,159,39,ink)
+    fill(929,1913,25,28,'#eb4a24')
+    type('S F  /  C A',961,1918,112,19,paper,'bold 100px monospace')
     type('CLUB',116,1873,218,65,'white')
     c.fillStyle = 'white'
     c.fill(new Path2D('M37 1908 L68 1875 L99 1908 L89 1918 L75 1902 V1940 H61 V1902 L47 1918 Z'))

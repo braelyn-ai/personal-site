@@ -4,6 +4,7 @@ varying vec2 surface;
 varying vec2 machinedUV;
 #endif
 uniform sampler2D grain, sunlight, atlas, contact, deck;
+uniform sampler2D gate;
 uniform mat4 toSun;
 uniform float time, spin, lightSize, lock, height, fridgeLight, headlights, rpm;
 uniform vec3 sunDirection;
@@ -377,9 +378,14 @@ void main(){
         col*=mix(vec3(.66,.38,.26)*(.54+fired*.66+patina*.35),vec3(.85),joint);
         float wash=smoothstep(.22,.6,medium*.18+patina*.17+cloud*.35+.34*noise2(uv*.5));
         col=mix(col,paint*(.64+.66*patina),wash*.86);
-        if(kind==22){
-            col=paint*(.74+.46*patina)*(1.-.33*joint);
-            col=mix(col,vec3(.39,.28,.19),smoothstep(.74,.97,medium*.38+fine*.62)*.56);
+        if(kind==22 && p.z<0.){
+            // The aerosol shares the wall's lighting and mortar. Thin
+            // paint catches on the high spots, leaving brick in the pits.
+            vec2 wall=vec2(4.99-p.x,p.y-3.1)/vec2(6.72,4.48)+.5;
+            vec4 spray=texture2D(gate,wall);
+            float wear=smoothstep(.71,.95,medium*.36+fine*.41+detail*.23);
+            vec3 pigment=spray.rgb*(.72+.38*patina+.14*fired)*(1.-.29*joint);
+            col=mix(col,pigment,spray.a*(.984-.72*wear-.13*joint));
         }
     }else if(kind==6){
         col*=.7+.51*patina+.11*cloud;

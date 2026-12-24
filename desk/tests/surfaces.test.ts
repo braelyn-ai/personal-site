@@ -141,9 +141,12 @@ test('each dancer has two detail levels rigged for the same pose texture', async
             const node = asset.nodes.find(n => n.name === prefix+i)
             const primitive = asset.meshes[node.mesh].primitives[0]
             expect(node.skin).toBeDefined()
-            for (const name of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL','_FABRIC']) {
+            for (const name of ['JOINTS_0','WEIGHTS_0','COLOR_0','NORMAL','_FABRIC','_DETAIL']) {
                 expect(primitive.attributes[name]).toBeDefined()
             }
+            const guide=asset.accessors[primitive.attributes._DETAIL]
+            expect(guide.type).toBe('VEC3')
+            expect(guide.count).toBe(asset.accessors[primitive.attributes.POSITION].count)
             expect(asset.accessors[primitive.attributes._FABRIC].count).toBe(asset.accessors[primitive.attributes.POSITION].count)
             return asset.accessors[primitive.indices].count
         })
@@ -365,6 +368,34 @@ async function workshop() {
     const bytes = await Bun.file(file).arrayBuffer()
     return (await io.readBinary(new Uint8Array(bytes))).getRoot().listNodes()
 }
+
+test('the aerosol kit and bag sit over the boot pile inside the bench footprint', async () => {
+    const nodes=await workshop()
+    const print=nodes.find(n=>n.getName()==='Foyer_Print')!
+    const [mesh]=print.getMesh()!.listPrimitives()
+    const uv=mesh.getAttribute('TEXCOORD_0')!
+    let cans=0,patches=0
+    for (let i=0;i<uv.getCount();i++) {
+        const [u,v]=uv.getElement(i,[])
+        if (Math.abs(v*3072-1912)>.4) continue
+        if (Math.abs(u*2048-756)<.4) cans++
+        if (Math.abs(u*2048-928)<.4) patches++
+    }
+    expect(cans).toBe(6)
+    expect(patches).toBe(1)
+    const solid=nodes.find(n=>n.getName()==='Foyer_Solid')!
+    const world=new Matrix4().fromArray(solid.getWorldMatrix())
+    const position=solid.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!
+    const pile=new Box3(), p=new Vector3()
+    for (let i=0;i<position.getCount();i++) {
+        p.fromArray(position.getElement(i,[])).applyMatrix4(world)
+        if (p.y<.41 && p.x<4.2 && p.z<-.71) pile.expandByPoint(p)
+    }
+    expect(pile.min.y).toBeGreaterThan(-.008)
+    expect(pile.min.x).toBeGreaterThan(2.5)
+    expect(pile.min.z).toBeGreaterThan(-1.05)
+    expect(pile.max.x-pile.min.x).toBeGreaterThan(1.25)
+})
 
 test('the middle workshop shelf has all six labelled bottles and both kinds of bike parts beside Mazdatrix', async () => {
     const node=(await workshop()).find(n=>n.getName()==='Shelving_Print')!

@@ -147,6 +147,14 @@ test('the floating steps rise continuously to a locked door and an upstairs gall
     expect(eyeHeight(p.x,p.y)).toBe(-14)
 })
 
+test('the aisle past the boots under the bridge stays open both ways', () => {
+    const p = at(0,0)
+    for (const q of [at(0,-1.34),at(5.87,-1.34),at(0,-1.34),at(0,0)]) {
+        expect(move(p,q.x-p.x,q.y-p.y)).toBeFalse()
+        expect(p.distanceTo(q)).toBeLessThan(.001)
+    }
+})
+
 test('walk under the gallery, through the shutter and all the way around the island', () => {
     const p = at(-4.8,-9.6)
     for (const [u,v] of [[-4.8,-13.7],[-7.16,-13.7],[-7.16,-16.73],[-8.23,-16.73],

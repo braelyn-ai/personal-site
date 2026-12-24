@@ -2,6 +2,9 @@ varying vec3 world, face, paint, rest;
 varying float energy;
 #ifndef MONITORS
 varying vec3 finish; // gloss, hardware, mesh
+varying vec2 hair; // coverage, distance across a lock in the rest pose
+varying vec3 fibreAxis;
+varying vec3 cornea;
 // Wrap a diamond knit around the limbs in the bind pose. Fade each thread
 // direction to its average coverage once it is smaller than a pixel.
 float fishnet(vec3 p){
@@ -27,6 +30,22 @@ void main(){
     vec3 base=paint;
 #ifndef MONITORS
     if(finish.z>.001) base*=mix(1.,.026+.52*fishnet(rest),finish.z);
+    float width=fwidth(hair.y);
+    float grain=0.;
+    if(cornea.z>.5){
+        float d=length(cornea.xy);
+        vec3 iris=mix(vec3(.067,.029,.015),vec3(.039,.075,.08),fract(energy*37.));
+        iris*=smoothstep(.018,.026,d)*(1.-smoothstep(.036,.045,d));
+        base=mix(iris+.006,base,smoothstep(.04,.053,d));
+        base+=.61*(1.-smoothstep(.003,.014,length(cornea.xy-vec2(.014,.017))));
+    }
+    if(hair.x>.01){
+        edge*=1.-.4*hair.x;
+        float u=hair.y*137.+.42*sin(rest.y*4.6+rest.z*5.);
+        float fade=1.-smoothstep(.7,3.15,137.*width);
+        grain=fade*(.26*cos(u)+.18*sin(1.51*u)+.1*sin(2.36*u));
+        base*=1.+grain*hair.x;
+    }
 #endif
     if(world.z>119.){
         // The masonry shields this corner from all four moving heads.
@@ -77,6 +96,16 @@ void main(){
     // Short, directional reflections on vinyl, chain links and boot buckles.
     c+=(contour+light)*finish.x*(.14*sheen+.11*edge+.24*reflected);
     c+=finish.y*(cue+light+key)*(.15+.45*edge+.93*glint+.72*reflected);
+    if(hair.x>.01){
+        vec3 strand=fibreAxis*inversesqrt(max(1.e-6,dot(fibreAxis,fibreAxis)));
+        vec3 halfVector=normalize(eye+lamps);
+        float cosine=dot(strand,halfVector);
+        float gloss=exp2(-26.*cosine*cosine)*max(0.,dot(n,halfVector));
+        // Break up the band of light across a curved lock. The fine
+        // highlights resolve to their average on the distant models.
+        vec3 reflection=(.023*cold+.14*contour+.187*light)*gloss;
+        c+=hair.x*(reflection*(.71+grain)+(.16+.27*grain)*edge*(contour+light));
+    }
 #endif
     c+=key*edge*(.31+rear*.76);
     c*=.14+.86*height;

@@ -34,6 +34,7 @@ export class Walk {
     // Requested direction before acceleration. People can read a change
     // of course before the visitor has shed their previous momentum.
     readonly course = new THREE.Vector2()
+    crowdPace?: (position: THREE.Vector2, direction: THREE.Vector2, travel: number) => number
     readonly pressed = new Set<string>()
     readonly motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     readonly direction = new THREE.Vector3()
@@ -399,8 +400,11 @@ export class Walk {
             this.yaw += shortest(angle) * ease
             const pitch = podium ? -.12 : stairs ? -.09 - .25 * THREE.MathUtils.smoothstep(distance, 3, 25) : this.path.length === 1 ? .04 : -.08
             this.pitch += (pitch - this.pitch) * ease
-            this.position.addScaledVector(this.delta, Math.min(1, dt * 17 / Math.max(.001, distance)))
-            if (distance <= dt * 17) this.path.shift()
+            this.course.copy(this.delta).normalize()
+            const travel = Math.min(distance,dt*17)
+            const advance = travel*(this.onFloor ? this.crowdPace?.(this.position,this.course,travel) ?? 1 : 1)
+            this.position.addScaledVector(this.course,advance)
+            if (distance <= advance) this.path.shift()
             if (!this.path.length) {
                 this.touring = false
                 this.yaw = Math.PI
@@ -416,7 +420,11 @@ export class Walk {
             // Don't carry running momentum onto the dance floor, including
             // when coming back through either door with Shift still held.
             if (this.onFloor) this.velocity.clampLength(0,1)
-            this.upper = move(this.position, this.velocity.x * dt * walkSpeed, this.velocity.y * dt * walkSpeed, this.state.warehouseReady, this.upper)
+            let stride = dt * walkSpeed
+            if (this.onFloor && this.crowdPace) {
+                stride *= this.crowdPace(this.position,this.velocity,stride*this.velocity.length())
+            }
+            this.upper = move(this.position, this.velocity.x * stride, this.velocity.y * stride, this.state.warehouseReady, this.upper)
             if (this.enabled && !this.state.pixelationAnimationStartTime && this.velocity.lengthSq()>.001 &&
                 nearChair(this.position.x,this.position.y)) this.sit(view)
         }
@@ -438,7 +446,7 @@ export class Walk {
         this.direction.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch))
         // Stop anywhere on the floor to pick up the beat. Keep hands
         // lower in the crowd and reach up near the DJ and on the podium.
-        const stopped = this.enabled && !this.touring && speed < .1
+        const stopped = this.enabled && !this.touring && speed < .1 && !this.course.lengthSq()
         const active = (this.onFloor || this.shot) && stopped && !this.motion.matches
         // Stay for a bar. A pass through the podium during the visual
         // sequence does not count. Reduced motion keeps the same timing.

@@ -2,8 +2,13 @@ uniform highp sampler2D poses;
 attribute vec4 skinIndex,skinWeight;
 #if !defined(VISITOR) && !defined(MONITORS)
 attribute vec4 gesture; // left grip, right grip, braid displacement in XZ
-attribute float _fabric;
+uniform float time;
+attribute float _fabric, glance;
+attribute vec3 _detail; // strand guide or displacement of an eyelid
 varying vec3 finish;
+varying vec2 hair;
+varying vec3 fibreAxis;
+varying vec3 cornea;
 #endif
 varying vec3 world, face, paint, rest;
 varying float energy;
@@ -63,6 +68,14 @@ void main() {
         direction.xy=fold*fold*direction.xy;
     }
 #elif !defined(MONITORS)
+    float kind=floor(_fabric+.5);
+    if(kind==8.){
+        float interval=2.6+2.7*fract(.3559*float(actor));
+        float t=mod(time+float(actor)*1.247+.41,interval);
+        float blink=smoothstep(0.,.068,t)*(1.-smoothstep(.082,.201,t));
+        float relax=(.09+.22*fract(float(actor)*.772))*(1.-smoothstep(0.,.6,glance));
+        vertex+=_detail*mix(relax,1.,blink);
+    }
     // Close the fingers around two knuckles. The thumb and wristband
     // keep their original shape. Each hand can release independently.
     if(position.y<5.78 && (skinIndex.x==8. || skinIndex.x==14.)){
@@ -82,6 +95,10 @@ void main() {
         direction.x*=side;
     }else if(skinIndex.x==2. && position.y<12.67 && position.z<-.38){
         float tail=smoothstep(.38,1.08,-position.z)*smoothstep(0.,2.05,12.67-position.y);
+        // The long ends rest on the shoulders when a dancer glances back.
+        // The neck pivot is common to the spine and head matrices.
+        pose+=.74*tail*(joint(1,actor)-pose);
+        vertex.z-=.14*tail;
         vertex.xz+=tail*gesture.zw;
         vertex.y+=.21*tail*dot(gesture.zw,gesture.zw);
     }
@@ -105,12 +122,14 @@ void main() {
 #ifndef MONITORS
     // Per-person dyes stay constant when switching to the far rig. Colour
     // and finish are separate so a cuff or a print can catch a white light.
-    float kind=floor(_fabric+.5);
     float dye=fract(.618034*float(actor)+tone*.356);
     vec3 cloth=dye<.19 ? vec3(1.27,.55,.57) : dye<.37 ? vec3(.54,.77,1.15) :
                dye<.56 ? vec3(.82,.93,.69) : dye<.73 ? vec3(.46,.43,.48) :
                dye<.87 ? vec3(1.32,1.24,1.14) : vec3(.94,.68,1.11);
     finish=vec3(0.);
+    hair=vec2(0.);
+    fibreAxis=vec3(0.);
+    cornea=vec3(0.);
     if(kind==1.) paint*=cloth;
     if(kind==2.){
         paint*=mix(vec3(1.),cloth,.48);
@@ -122,7 +141,21 @@ void main() {
     if(kind==6.) paint*=mix(vec3(1.),cloth,.52);
     if(kind==7.){
         paint*=mix(vec3(.51,.48,.42),vec3(1.83,1.26,.94),fract(dye*2.9));
-        finish.x=.37;
+        hair=vec2(1.,_detail.x);
+        // Unfold the octahedral guide vector before interpolation. It
+        // follows the same blended head and spine pose as the hair.
+        vec3 guide=vec3(_detail.yz,1.-abs(_detail.y)-abs(_detail.z));
+        guide.xy-=max(-guide.z,0.)*(2.*step(0.,guide.xy)-1.);
+        fibreAxis=mat3(instanceMatrix)*(vec4(normalize(guide),0.)*pose);
+    }
+    if(kind==9.){
+        // The eyes arrive first, then recentre as the head catches up.
+        // Only a small remaining angle can be tracked without turning.
+        vec3 look=normalize(mat3(pose)*((cameraPosition-world)*mat3(instanceMatrix)));
+        vec2 shift=clamp(look.xy,vec2(-.29,-.18),vec2(.29,.18));
+        shift*=.103*smoothstep(0.,.44,glance)*smoothstep(-.5,.15,look.z);
+        vec2 centre=vec2(sign(position.x)*.255,12.737);
+        cornea=vec3(position.xy-centre-shift,1.);
     }
 #endif
 #endif

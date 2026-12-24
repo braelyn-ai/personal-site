@@ -18,14 +18,15 @@ from hands import wire, loop
 class Dye(int):
     # The low RGB bytes still preview in Blender. The separate scalar is
     # read by the club shader for thread, leather and metal highlights.
-    def __new__(cls, colour, finish):
+    def __new__(cls, colour, finish, detail=(0.,0.,0.)):
         value = super().__new__(cls, colour)
         value.finish = finish
+        value.detail = detail
         return value
 
 
 # Finish numbers match dancer.vert. Bare surfaces have finish zero.
-jersey, lacquer, metal, net, braid, trim, hair = range(1,8)
+jersey, lacquer, metal, net, braid, trim, hair, lid, eye = range(1,10)
 black = Dye(0x17151c, lacquer)
 webbing = Dye(0x292731, braid)
 nickel = Dye(0xa6a5af, metal)
@@ -547,104 +548,3 @@ def details(geo, idx, vertices, polygons, weights):
                     band([(x+s*u*size,y+v*size) for u,v in edge],size*.095,dye,side)
                     band([(x+s*.91*size,y-.29*size),(x+s*.34*size,y-.139*size),
                           (x+s*.63*size,y-.673*size)],size*.095,dye,side)
-
-
-def haircut(geo, idx, colour):
-    root = 'head'
-    def lock(path, widths, c=colour):
-        wire(geo.piece,path,widths,c,root,6)
-
-    if idx==10:
-        # Keep the bleached buzz cut, add an eyebrow bar.
-        geo.box(.351,12.912,.931,.039,.134,.034,nickel,root)
-        return
-    if idx==8:
-        # Two high knots, a coiled end on each and two loose pieces.
-        for s in (-1,1):
-            geo.oval(s*.642,13.61,-.275,.433,.487,.475,colour,root,11)
-            for i in range(3):
-                x = .569+.062*i
-                lock([(s*x,13.297,.004),(s*(x+.296),13.472,.082),
-                      (s*(x+.267),13.848,.014),(s*x,14.038,-.32),
-                      (s*(x-.278),13.591,-.599)], [.041,.087,.104,.089,.065])
-            lock([(s*.332,13.374,.489),(s*.58,13.211,.645),(s*.596,12.566,.744),
-                  (s*.635,12.213,.678),(s*.751,11.925,.698)],[.086,.096,.056,.031,.009])
-            lock([(s*.405,13.685,.038),(s*.674,13.374,.092),
-                  (s*.791,13.261,-.266),(s*.758,13.331,-.483)],.034,nickel)
-        return
-    if idx in (9,14):
-        # A blunt, one-sided silver bob and long centre-parted waves.
-        silver = Dye(0xb7afac,hair)
-        geo.oval(0,13.278,-.062,.762,.55,.863,colour,root,14)
-        for k in range(19):
-            a = (k-9)*.245
-            x,d = sin(a),cos(a)
-            if idx==9:
-                length = 11.792+.617*x+.15*sin(a*7)
-                fall = [(.374*x,13.582,-.372*d),(.68*x,13.17,.085-.802*d),
-                        (.712*x,12.599,.054-.826*d),(.731*x-.034,length+.23,.037-.895*d),
-                        (.762*x-.029,length,.058-.907*d)]
-                paint = silver if k<5 or k==14 else colour
-                lock(fall,[.146,.178,.161,.151,.068],paint)
-            else:
-                tail = 9.507+.268*sin(7*a)
-                fall = [(.342*x,13.539,-.349*d),(.643*x,13.314,.029-.781*d),
-                        (.718*x,12.478,.009-.886*d),
-                        (.819*x,11.879,-.229-.832*d),(.838*x+.094,11.305,-.91-.447*d),
-                        (1.053*x,10.636,-1.053-.315*d),(.876*x+.094,tail+.367,-1.091-.217*d),
-                        (.865*x+.136,tail,-1.16-.274*d)]
-                lock(fall,[.137,.154,.179,.17,.182,.153,.106,.017])
-        for k in range(6):
-            s = (1 if k%2 else -1) if idx==14 else -1
-            lock([(0,13.578,.157),(.213*s,13.494,.65),((.381+k*.047)*s,13.229,.951-.036*k),
-                  ((.606+.027*k)*s,12.816,.712-.033*k),((.676+.011*k)*s,12.236,.651-.034*k)],
-                 [.091,.129,.124,.091,.022],silver if idx==9 and k<4 else colour)
-        return
-    if idx==12:
-        for i in range(28):
-            a = i*2.39996
-            r = (.83-.024*(i%3))*(1-(i/29)**2)**.5
-            size = .224+.085*sin(i)
-            c = Dye(0x59232f,hair) if i%4==0 else colour
-            geo.oval(r*sin(a)-.119,13.006+i*.031-.198*sin(a*3),.15+r*cos(a),
-                     size,.248,size,c,root,7)
-        for s in (-1,1):
-            for i in (0,1):
-                lock([(.621*s,13.261,.16),(.761*s,12.713,.11),(.743*s,12.425,-.151),
-                      ((.794+i*.126)*s,11.882,-.21),(.807*s,11.502-i*.237,-.36)],
-                     [.086,.131,.126,.086,.031])
-        return
-    if idx==13:
-        # Swept spikes over a shaved temple.
-        for k in range(21):
-            a = k*2.39996
-            x,d = .553*sin(a),.73*cos(a)
-            lock([(.7*x,13.196,.13+.741*d),(x,13.525+.126*sin(k),.167+d),
-                  (1.27*x+.241,13.769+.26*sin(k*7),-.196+1.12*d)],
-                 [.177,.191,.011],Dye(0x56342d,hair) if k%5==1 else colour)
-        return
-
-    # A red fan pony and a bundle of long braids with metal cuffs.
-    geo.oval(.021,13.584,-.652,.338,.37,.398,colour,root,10)
-    for k in range(12):
-        a = k*pi/6
-        x,d = sin(a),cos(a)
-        if idx==11:
-            fall = [(.138*x,13.664,-.657+.206*d),(.451*x,14.036,-.785+.393*d),
-                    (.718*x,13.754+.193*sin(a*7),-1.071+.436*d),
-                    (.762*x,12.897+.519*sin(a*3),-1.129+.457*d)]
-            lock(fall,[.089,.143,.138,.011])
-        else:
-            tail = 9.921+.642*sin(k*7)
-            fall = [(.13*x,13.647,-.701+.176*d),(.328*x,13.359,-1.063+.268*d),
-                    (.351*x,12.389,-1.161+.277*d),(.391*x,11.357,-1.24+.275*d),
-                    (.463*x+.163,tail+.137,-1.266+.351*d),(.467*x+.188,tail,-1.28+.346*d)]
-            lock(fall,[.098,.131,.112,.099,.085,.023])
-            if k%2==0:
-                u,v,w = fall[-2]
-                geo.rings([(v,u,w,.106,.104),(v+.137,u,w,.105,.104)],lead,root,7)
-    for s in (-1,1):
-        for i in range(3):
-            lock([(s*.382,13.535,.528),(s*(.481+i*.048),13.221,.748),
-                  (s*.607,12.664,.683-i*.041),(s*(.659+i*.083),11.885+i*.189,.57)],
-                 [.071,.092,.057,.006])

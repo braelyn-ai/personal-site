@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test'
 import { exposure } from '../dev/src/animations/exposure'
 import { Walk } from '../dev/src/club/walk'
+import { crowdLayout } from '../dev/src/club/choreography'
+import { passingCrowd } from '../dev/src/club/sidestep'
+import { secondsPerBeat } from '../dev/src/club/rhythm'
 import { chair, deskView, nearChair } from '../dev/src/club/path'
 import type { AppState } from '../dev/src/types'
 
@@ -80,6 +83,30 @@ test('holding Shift down the stairs and through the sound lock restores walking 
         walk.stop()
         step(50)
         expect(state.dance).toBeGreaterThan(.95)
+    })
+})
+
+test('keys and touch both slow among people and walk normally in the open aisle', () => {
+    for (const stick of [false,true]) inRoom((walk,state,step)=>{
+        const crowd=passingCrowd(crowdLayout(),{ease:0,lift:0})
+        walk.crowdPace=crowd.pace
+        walk.atDesk=false
+        walk.position.set(13,54)
+        walk.yaw=Math.PI
+        if (stick) walk.stick.y=-1
+        else walk.pressed.add('KeyW')
+        walk.pressed.add('ShiftLeft')
+        const advance=(t:number)=>{
+            step(1)
+            crowd.update(walk.position.x,walk.position.y,t,t/secondsPerBeat,secondsPerBeat,true,walk.course)
+        }
+        for(let i=0;i<100;i++) advance(i*.02)
+        expect(walk.position.y-54).toBeWithin(11,21)
+        expect(walk.gait.run).toBe(0)
+        expect(state.dance).toBe(0)
+        walk.position.set(43,68)
+        for(let i=100;i<150;i++) advance(i*.02)
+        expect(walk.position.y-68).toBeCloseTo(16,3)
     })
 })
 

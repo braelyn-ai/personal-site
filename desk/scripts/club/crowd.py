@@ -20,6 +20,8 @@ import hands
 from monitors import monitors
 import outfit
 import clubwear
+import fit
+from hair import Groom, tint as tint_colour
 import resident as artist
 
 anatomy=np.load(Path(__file__).with_name('anatomy.npz'))
@@ -68,8 +70,10 @@ def piece(vertices, polygons, color, weight, smooth=True):
     if finishes is not None:
         if isinstance(color,list):
             finishes.extend(getattr(c,'finish',0) for c in color)
+            details.extend(getattr(c,'detail',(0.,0.,0.)) for c in color)
         else:
             finishes.extend([getattr(color,'finish',0)]*len(vertices))
+            details.extend([(0.,0.,0.)]*len(vertices))
     for i,p in enumerate(vertices):
         points.append(axis(p))
         groups.append(weight(p) if callable(weight) else weight[i] if isinstance(weight,tuple) else weight)
@@ -187,7 +191,8 @@ def arms(s, tag, mixer=False):
 
 
 def top(resident=False):
-    name='top'+str(5 if resident else clubwear.looks[idx].body)
+    body=5 if resident else clubwear.looks[idx].body
+    name='top'+str(body)
     vertices=anatomy[name]/2048.
     polygons=anatomy[name+'Faces']
     tone=anatomy[name+'Tone']/160.
@@ -201,6 +206,14 @@ def top(resident=False):
     if resident:
         margins=binding[:,3].astype(int)-126.5
     else:
+        # Remove the fixed blink and the flat brow and lash cards. Preserve
+        # the two 203-vertex eyes and let the rig blink at its own tempo.
+        lids=anatomy[name+'Lids']
+        blink=anatomy['blink']/8192.
+        vertices[lids]-=blink*fit.looks[body][2].get('blink',0)
+        end=len(vertices)-282
+        vertices,tone,binding=vertices[:end],tone[:end],binding[:end]
+        polygons=polygons[(polygons<end).all(axis=1)]
         margins,sleeve=clubwear.cut_top(idx,vertices,binding,polygons)
     cloth=(margins[:,None]>=0).astype(int)
     pigment=lambda c:np.array([c>>16,(c>>8)&255,c&255])
@@ -208,17 +221,20 @@ def top(resident=False):
     colors=(face_color@[65536,256,1]).tolist()
     if not resident:
         colors=clubwear.body_colours(idx,vertices,colors,cloth[:,0],sleeve)
-    # Fit a close crop to the actual shape of each dancer's cranium.
+        groom=Groom(geo,idx,hair,vertices,polygons)
     for i,(x,y,z) in enumerate(vertices):
         if resident:
             tint=artist.portrait((x,y,z),face_color[i],pupil[i])
             if tint is not None:
                 colors[i]=tint
             continue
-        if z<.97 and y>12.86+.44*z-.25*abs(x) and (z<.4 or abs(x)>.52 or y>13.33):
-            colors[i]=hair
-        if idx==2 and z>.53 and 11.83<y<12.15+abs(x)*.25:
-            colors[i]=hair
+        colors[i]=groom.skin((x,y,z),colors[i])
+    if not resident:
+        for i,delta in zip(lids,blink):
+            liner=tint_colour(colors[i],max(.24,1.+(delta[1]+.054)*53),0x24171c) if delta[1]<-.054 else colors[i]
+            colors[i]=clubwear.Dye(liner,clubwear.lid,delta)
+        for i in range(end-406,end):
+            colors[i]=clubwear.Dye(0x9c8981,clubwear.eye)
     bones={0:'hips',1:'spine',2:'head',6:'arm.L',7:'forearm.L',12:'arm.R',13:'forearm.R'}
     weights=[blend(bones[a],bones[b],n/255) for a,b,n,_ in binding]
     verts=vertices.tolist()
@@ -277,11 +293,7 @@ def top(resident=False):
             hands.wire(piece,[(.567*s,12.817,.941),(.64*s,12.813,.594),
                               (.694*s,12.723,.171),(.674*s,12.622,.01)],.032,ink,'head')
             cord((.145*s,12.767+lens*.68,.987),(.43*s,12.766+lens*.76,.985),.011,0x645C68,'head',5)
-    if idx>=8:
-        clubwear.haircut(geo,idx,hair)
-        return
-    # Braids, a cap, a fade, tight curls, a bucket hat and a watch cap
-    # keep the silhouettes distinct even on the opposite side of the room.
+    groom.build()
     if idx==0:
         rings([(13.039,0,.142,.721,.891),(13.17,0,.14,.771,.941),
                (13.695,0,.11,.656,.78),(13.878,0,.065,.279,.39)],ink,'head',18)
@@ -290,45 +302,6 @@ def top(resident=False):
         for s in (-1,1):
             hands.wire(piece,[(.461*s,13.044,.835),(.421*s,13.418,.797),
                               (.346*s,13.697,.763),(0,13.882,.39)],.012,charcoal,'head')
-    elif idx in (1,6,7):
-        rings([(12.77,0,-.339,.628,.44),(13.131,0,-.144,.675,.698),
-               (13.43,0,.103,.58,.82),(13.61,0,.135,.52,.623),
-               (13.79,0,.113,.163,.244)],hair,'head',17,True,.036)
-        if idx!=7:
-            oval(.061,13.633,-.607,.414,.404,.388,hair,'head',11)
-        # Multiple tapered bundles instead of a solid cylinder.
-        for k in range(14):
-            a=2*pi*k/14
-            x,d=sin(a),cos(a)
-            if idx==7:
-                path=[(.43*x,13.42,.321-.44*d),(.667*x,13.052,.101-.865*d),
-                      (.694*x,12.44,.061-.845*d),(.767*x,11.91,-.056-1.024*d),
-                      (.826*x,11.06+.34*sin(9*a),-.079-1.225*d)]
-                if d<-.47: continue
-            elif idx==1:
-                path=[(.16*x,13.685,-.684+.112*d),(.259*x,13.265,-1.052+.236*d),
-                      (.26*x,12.474,-1.172+.201*d),(.46*x,11.421,-1.276+.174*d),
-                      (.149+.34*x,10.785+.45*sin(a*7+.87*k),-1.371+.257*d)]
-            else:
-                path=[(.439*x,13.55,.091-.493*d),(.556*x,13.426,.152-.739*d),
-                      (.418*x,13.42,-.393-.412*d),(.206*x,13.692,-.56-.226*d),
-                      (.266*x,13.776,-.67-.194*d)]
-            hands.wire(piece,path,[.074,.136,.123,.093,.017],hair,'head',5)
-        for s in (-1,1):
-            for i in range(3):
-                hands.wire(piece,[(s*.37,13.506,.652),(s*(.51+i*.044),13.1,.669),
-                                  (s*.612,12.566,.571+i*.038),(s*(.636+i*.082),11.956+i*.198,.66)],
-                          [.077,.059,.03,.004],hair,'head',5)
-    elif idx==2:
-        for i in range(11):
-            a=.252*i+.21
-            oval(.032*cos(i),12.938+.79*sin(a),.113+.779*cos(a),.15,.153,.177,hair,'head',7)
-    elif idx==3:
-        for k in range(40):
-            a=k*2.39996
-            r=.89*(1-(k/41)**2)**.5
-            size=.256+.087*sin(k)
-            oval(r*sin(a)*.917,12.943+k*.023+.06*sin(a*7),.051+r*cos(a),size,.29,size,hair,'head',6)
     elif idx==4:
         rings([(12.972,0,.14,.935,1.046),(13.032,0,.149,.998,1.178),
                (13.37,0,.154,.768,.916),(13.831,0,.15,.651,.781)],0x494D42,'head',16)
@@ -359,6 +332,8 @@ def skinned_part(name):
     if finishes is not None:
         surface=mesh.attributes.new('_fabric','FLOAT','POINT')
         surface.data.foreach_set('value',finishes)
+        flow=mesh.attributes.new('_detail','FLOAT_VECTOR','POINT')
+        flow.data.foreach_set('vector',np.asarray(details,dtype=np.float32).ravel())
     layer=mesh.color_attributes.new(name='Paint', type='BYTE_COLOR', domain='CORNER')
     palette={}
     for poly,(paint,smooth) in zip(mesh.polygons,paints):
@@ -430,7 +405,7 @@ def contact_shade(mesh):
 
 for idx,look in enumerate(clubwear.looks):
     shirt,pants,skin,hair=look.top,look.lower,look.skin,clubwear.Dye(look.locks,clubwear.hair)
-    finishes=[]
+    finishes,details=[],[]
     points,faces,groups,paints=[],[],[],[]
     clubwear.waist(geo,idx)
     top()

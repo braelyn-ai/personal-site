@@ -14,6 +14,7 @@ import { details } from './details'
 import { vanityMirror } from './mirror'
 import warehouseUrl from '../club/assets/warehouse.glb?url'
 import contactUrl from '../club/assets/footprint.png?url'
+import gateUrl from '../club/assets/golden-gate.webp?url'
 
 export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.Camera,
     light: { grain: T.IUniform, sunlight: T.IUniform, toSun: T.IUniform, sunDirection: T.IUniform }, mobile: boolean) {
@@ -32,6 +33,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
     const uniforms = {
         grain: light.grain, sunlight: light.sunlight, toSun: light.toSun, sunDirection: light.sunDirection,
         atlas: { value: null as T.Texture | null }, contact: { value: unshaded as T.Texture },
+        gate: { value: null as T.Texture | null },
         deck: { value: turntablePrint() },
         relaxHair: { value: interactive.relaxHair }, shelfGap: { value: interactive.shelfGap },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 }, rpm: { value: 0 },
@@ -107,6 +109,11 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
             const model = loader.loadAsync(warehouseUrl)
             if (!failures) {
                 void applyTexture(uniforms.contact, new T.TextureLoader().loadAsync(contactUrl))
+                void applyTexture(uniforms.gate, new T.TextureLoader().loadAsync(gateUrl).then(paint => {
+                    paint.colorSpace = T.SRGBColorSpace
+                    paint.anisotropy = Math.min(4,renderer.capabilities.getMaxAnisotropy())
+                    return paint
+                }))
                 void applyTexture(uniforms.atlas, graphics())
                 void applyTexture(decals, details())
             }
