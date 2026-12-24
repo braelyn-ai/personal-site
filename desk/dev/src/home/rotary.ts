@@ -70,10 +70,11 @@ export class RevCounter {
 // One mono WAV packs two seamless loops (13B, piezo) and two separate
 // exhaust reports. Each loop has 50 ms of guard audio for decoder resampling.
 function revSound(ctx: AudioContext, bus: GainNode, idle: GainNode, buffer: AudioBuffer,
-    counter: RevCounter, start: number) {
-    function clip(offset: number, duration: number, loop: boolean, when: number, rate: number, gain: number) {
+    counter: RevCounter, start: number, idleTake: AudioBuffer) {
+    function clip(offset: number, duration: number, loop: boolean, when: number, rate: number, gain: number,
+        take = buffer) {
         const source = ctx.createBufferSource(), level = ctx.createGain()
-        source.buffer = buffer
+        source.buffer = take
         source.playbackRate.value = rate
         level.gain.value = gain
         source.connect(level).connect(bus)
@@ -92,11 +93,16 @@ function revSound(ctx: AudioContext, bus: GainNode, idle: GainNode, buffer: Audi
 
     const exhaust = clip(.05,2.1,true,ctx.currentTime,1,0)
     const piezo = clip(2.25,.6,true,ctx.currentTime,1,0)
-    const pitch = exhaust.source.playbackRate
+    // Keep the uneven packets of the actual idle as the throttle opens.
+    // Read a second playhead from the same buffer so the original idle
+    // stays in time with the tachometer when the revs settle.
+    const pulse = clip(meter.start,meter.end-meter.start,true,ctx.currentTime,1,0,idleTake)
+    const pitch = exhaust.source.playbackRate, cadence = pulse.source.playbackRate
+    const params = [idle.gain,pitch,exhaust.gain,piezo.gain,cadence,pulse.gain]
     let through = 0
     function schedule(now: number, changed = false) {
         if (changed || through < now) {
-            for (const param of [idle.gain,pitch,exhaust.gain,piezo.gain]) {
+            for (const param of params) {
                 const value = param.value
                 param.cancelScheduledValues(now)
                 param.setValueAtTime(value,now)
@@ -110,20 +116,33 @@ function revSound(ctx: AudioContext, bus: GainNode, idle: GainNode, buffer: Audi
             through += .01
             const t = through-start, rpm = counter.rpm(t)
             const mix = Math.min(1,Math.max(0,(rpm-Math.max(1350,tach(t)))/1250))
-            const load = counter.cutting(t) ? .26 : counter.down ? .79+rpm*.000022 : .56
+            const load = counter.cutting(t) ? .22 : counter.down ? 1 : .53
+            const open = load*Math.sin(mix*Math.PI/2)
+            // The higher-pitched loop carries the engine note. Let the
+            // distinct pulses accelerate more slowly, up to 8.6 per second.
             pitch.linearRampToValueAtTime(Math.max(.3,rpm/4220),through)
-            exhaust.gain.linearRampToValueAtTime(load*Math.sin(mix*Math.PI/2),through)
+            cadence.linearRampToValueAtTime(1+Math.max(0,rpm-1350)/5400,through)
+            pulse.gain.linearRampToValueAtTime(.735*open,through)
+            exhaust.gain.linearRampToValueAtTime((.271+rpm*.000034)*open,through)
             idle.gain.linearRampToValueAtTime(.57*Math.cos(mix*Math.PI/2),through)
             piezo.gain.linearRampToValueAtTime(rpm >= shiftRpm ? 1 : 0,through)
         }
     }
 
+    let lastBurst = -Infinity
     function backfire(now: number) {
-        // The transients have about 78 ms of lead-in after lift-off.
-        clip(2.9,.5,false,now,.91+Math.random()*.15,.94)
-        clip(3.4,.34,false,now+.103+Math.random()*.13,.87+Math.random()*.21,.65)
+        // A quick pedal flutter is one burst. Don't pile up two sets of
+        // reports while the previous pair is still in the exhaust.
+        if (now-lastBurst < .29) return
+        lastBurst = now
+        // Both takes have ~80 ms of pre-roll. Leave a beat on overrun
+        // before the first crack lands about 210 ms after throttle lift.
+        const first = now+.12
+        clip(2.9,.5,false,first,.91+Math.random()*.15,1.53)
+        clip(3.4,.34,false,first+.125+Math.random()*.11,.87+Math.random()*.21,1.13)
     }
     function stop(end: number) {
+        pulse.source.stop(end)
         exhaust.source.stop(end)
         piezo.source.stop(end)
     }
@@ -163,11 +182,19 @@ export function rotary(context: AudioContext, output: AudioNode) {
         level.gain.value = .57
         bus.gain.setValueAtTime(0,now)
         bus.gain.linearRampToValueAtTime(1,now+.017)
-        source.connect(level).connect(bus).connect(output)
+        // Lifting and immediately getting back on the throttle can put
+        // the loudest exhaust transient on top of a full-load pulse.
+        const peaks = context.createWaveShaper()
+        peaks.curve = Float32Array.from({ length:1025 },(_,i) => {
+            const x = (i-512)/512, excess = Math.abs(x)-.67
+            return excess <= 0 ? x : Math.sign(x)*(.67+.245*Math.tanh(excess/.245))
+        })
+        source.connect(level).connect(bus).connect(peaks).connect(output)
         source.onended = () => {
             source.disconnect()
             level.disconnect()
             bus.disconnect()
+            peaks.disconnect()
         }
         source.start(now,offset)
         const since = now-offset, counter = new RevCounter()
@@ -175,7 +202,7 @@ export function rotary(context: AudioContext, output: AudioNode) {
 
         function rpm(time: number, changed = false) {
             if (counter.down && !sound && effects.buffer) {
-                sound = revSound(context,bus,level,effects.buffer,counter,since)
+                sound = revSound(context,bus,level,effects.buffer,counter,since,buffer)
             }
             if (sound && counter.settled(time-since)) {
                 sound.stop(time)

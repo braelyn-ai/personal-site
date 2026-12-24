@@ -1,5 +1,6 @@
-export const noteLines = ['i put them', 'down when', 'i was washing', 'my hands']
-export const todo = noteLines.join(' ')
+export const noteTitle = ['find spark', 'plugs']
+export const noteLines = ['i put them down', 'when i was washing', 'my hands']
+export const todo = noteTitle.join(' ') + '. ' + noteLines.join(' ')
 // Dry ledge to the right of the unoccupied middle tap in washroom.py.
 export const plugSpot = { x: 2.64, y: -19.71, z: 121.335 }
 export function withinReachOfPlugs(x: number, z: number) {
@@ -9,7 +10,7 @@ export function withinReachOfPlugs(x: number, z: number) {
 type Stage = 'idle' | 'find' | 'install' | 'start' | 'done'
 
 export const objectives = {
-    find: ['find spark plugs', 'bathroom · behind the DJ'],
+    find: [noteTitle.join(' '), 'bathroom · behind the DJ'],
     install: ['install the spark plugs', 'RX-7 · open the hood'],
     start: ['start the car', 'RX-7 · driver’s door'],
 }

@@ -140,22 +140,31 @@ export function setupInteractions(
             todo: notes.desk,
         }
         let closest: keyof typeof options | undefined
-        let distance = 25
+        let distance = 25, caseDistance = Infinity
         for (const [key, object] of Object.entries(options)) {
             if (!object?.visible || (key === 'scope' && state.isEmergencyStopped)) continue
             const hit = raycaster.intersectObject(object).find(h => h.object.visible)
             if (!hit || hit.distance >= distance) continue
+            // The casing is solid even where it has no action of its own.
+            if (key === 'screen') caseDistance = hit.distance
+            if (key === 'todo' && hit.distance > caseDistance) continue
             if (key === 'screen' && !hit.object.name.toLowerCase().includes('cube_screen_0') &&
                 !(mobile && hit.point.y > 1.8)) continue
             closest = key as keyof typeof options
             distance = hit.distance
+        }
+        // Viewed edge-on from the chair, the note is only a few pixels
+        // wide. Allow a near miss on the side panel, away from the CRT.
+        if (walk.atDesk && notes.desk.visible && !inspecting(state) &&
+            (!closest || closest === 'screen' && mobile) && distanceOnScreen(notes.desk) < (mobile ? 20 : 11)) {
+            return 'todo'
         }
         // A 1-unit iPod can occupy less than a fingertip in portrait. Only
         // expand missed taps, after testing all physical geometry first.
         if (!closest && mobile && !inspecting(state)) {
             let nearest = 22
             for (const [key, object] of Object.entries(options)) {
-                if (!object?.visible || key === 'screen' || key === 'scope') continue
+                if (!object?.visible || key === 'screen' || key === 'scope' || key === 'todo') continue
                 const d = distanceOnScreen(object)
                 if (d < nearest) {
                     closest = key as keyof typeof options

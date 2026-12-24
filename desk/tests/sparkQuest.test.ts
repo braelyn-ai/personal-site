@@ -6,7 +6,7 @@ test('both notes give one job, and entering the car cannot skip the repair', () 
     const quest = new SparkQuest()
     const messages: string[] = []
     quest.notify = message => messages.push(message)
-    expect(todo).toBe('i put them down when i was washing my hands')
+    expect(todo).toBe('find spark plugs. i put them down when i was washing my hands')
     quest.enterCar()
     quest.install()
     expect(quest.progress).toBe('idle')
