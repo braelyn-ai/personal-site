@@ -874,6 +874,10 @@ body:not(.home) > footer a {
         overflow: hidden;
     }
 
+    [data-slug="braelyn-ai-afterhours"] + .log-desc {
+        display: block;
+    }
+
     .log {
         margin-bottom: 24px;
     }
