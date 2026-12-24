@@ -4,6 +4,7 @@ uniform sampler2D grain;
 uniform sampler2D signature;
 uniform sampler2D panel, deck;
 uniform vec3 palms[2];
+uniform float platterAngle;
 uniform float time, kick;
 uniform vec3 cue;
 uniform int finish;
@@ -93,7 +94,7 @@ void main(){
                 vec2 platter=vec2(world.x-6.28*sign(world.x)+.713,p.z-100.3)/.0155;
                 float radius=length(platter);
                 float y=(p.y+15.485)/.0155;
-                float angle=time*3.49066+sign(world.x)*1.3;
+                float angle=world.x>0. && platterAngle>=0. ? platterAngle : time*3.49066+sign(world.x)*1.3;
                 if(radius<150.5 && y>27.4 && y<29.4 && n.y>.93) {
                     if(radius>49.4) {
                         vec2 ray=normalize(platter);
@@ -257,7 +258,7 @@ void main(){
             }
         }
     }
-    if (p.z>97. && p.z<103.5 && p.x<2.68 && p.y> -15.36 && p.y< -14.89) {
+    if (p.z>97. && p.z<103.5 && p.x<10. && p.y> -15.5 && p.y< -14.89) {
         for (int i=0;i<2;i++) {
             vec3 d = world-palms[i];
             vec2 shadow = (d.xz-vec2(.01,.12))*vec2(1.7,1.15);

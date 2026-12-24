@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import type { AppState } from './types'
 import { periodOf, secondsPerBeat } from './club/rhythm'
+import { guestMix } from './club/guestMix'
+import { interact } from './easterEggs'
 import { records } from './club/records'
 import { acoustics, hallLevel, roomMix } from './club/acoustics'
 import { crossfade, record } from './home/record'
@@ -83,7 +85,6 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     let musicStart: Promise<void> | null = null
     const bus = listener.context.createGain()
     const level = listener.context.createGain()
-    level.connect(bus)
     const streams: [HTMLAudioElement, HTMLAudioElement] = [new Audio(), new Audio()]
     for (const stream of streams) {
         stream.crossOrigin = 'anonymous'
@@ -98,6 +99,8 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     bus.connect(filter).connect(sound.getOutput())
     sound.setVolume(hallLevel)
     const mix = acoustics(bus,sound.gain,listener.getInput())
+    state.temple.onRetry = () => { state.isFocusingOnBooth = false }
+    const request = guestMix(listener.context,level,bus,state.temple,() => playlist,() => !!fallbackMusic)
     const vinyl = state.vinyl = record(listener,camera)
     const engine = rotary(listener.context, listener.getInput())
     state.throttle = engine.throttle
@@ -117,9 +120,16 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
             bus.gain.setTargetAtTime(hall,listener.context.currentTime,.045)
             last = hall
         }
+        let volume = 0
         if (fallbackMusic) {
             const levels = roomMix(x,z,height,effect)
-            fallbackMusic.volume = (.47*levels.direct + .32*levels.hall + .12*levels.throughWall)*fallbackTrim*hall
+            volume = (.47*levels.direct + .32*levels.hall + .12*levels.throughWall)*hall
+        }
+        const mixing = state.temple.performing
+        state.track = request.update(volume)
+        if (mixing && state.temple.progress === 'done') interact('mix_temple')
+        if (fallbackMusic) {
+            fallbackMusic.volume = volume*fallbackTrim*request.residentLevel
             return
         }
         mix(x,z,height,effect)
@@ -148,6 +158,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         musicWanted = false
         state.isAudioPlaying = false
         playlist.pause()
+        request.pause()
         vinyl.pause()
         state.engineRpm = engine.update(false,false)
     }
@@ -205,7 +216,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     function resumeMusic() {
         if (!musicWanted || document.hidden) return
         resumeAudio()
-        playlist.play()
+        request.resume()
     }
     for (const type of ['click', 'touchend', 'keydown']) {
         window.addEventListener(type, resumeMusic, { capture: true })
@@ -214,6 +225,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             playlist.pause()
+            request.pause()
             engine.suspend()
         }
         else resumeMusic()

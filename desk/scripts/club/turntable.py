@@ -14,7 +14,7 @@ blue = 0x249bff
 amber = 0xff4924
 
 
-def player(box, tube, drop=59, slider=0):
+def player(box, tube, drop=59, slider=0, fixed_arm=True):
     def post(x, z, y, h, r, color, n=16, r2=None, led=False):
         tube((x,y,z),(x,y+h,z),r,color,n,r2,led)
 
@@ -91,6 +91,11 @@ def player(box, tube, drop=59, slider=0):
     tube((360,53,94),(410,53,94),6,steel,16)
     tube((369,53,94),(401,53,94),10,black,16)
     post(385,94,62,2,6,gun)
+    if fixed_arm:
+        tonearm(tube)
+
+
+def tonearm(tube):
     # The first bend clears the platter, the second makes the cartridge
     # tangent to the groove. The stylus meets the record at y = 28 mm.
     axis=(.5914,-.8064)
@@ -111,7 +116,7 @@ def player(box, tube, drop=59, slider=0):
     tube((274.9,47,267.3),(286.4,55,280.1),2.1,black,8)
     tube((286.4,55,280.1),(291,56,278),2.25,steel,8)
     for x,y,z in [(266.4,52,273.6),(258.5,52,262.6)]:
-        post(x,z,y,1.9,1.8,bright,8)
+        tube((x,y,z),(x,y+1.9,z),1.8,bright,8)
     tube((272.5,37,259.6),(251.6,35,275.4),5.6,0x293853,8)
     tube((259.9,34,270.1),(251.4,33,276.4),4.45,0x497cbe,8)
     tube((255,31,274.1),(252.4,27.8,276.6),.67,bright,8)
@@ -126,7 +131,12 @@ def record(tube, label):
     layer(19,1.7,160,bright,159)
     layer(20.7,2,159,black,153)
     layer(22.7,3,153,rubber)
-    layer(25.7,2.3,150,0x101115)
-    layer(28,1,49,label,n=48)
+    if label is not None:
+        vinyl(tube,label)
     layer(29,8,3.62,bright,3.47,12)
     layer(37,1,3.47,bright,2.46,12)
+
+
+def vinyl(tube,label):
+    tube((180,25.7,176),(180,28,176),150,0x101115,72)
+    tube((180,28,176),(180,29,176),49,label,48)

@@ -4,6 +4,7 @@ import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
 import { inspecting, type Walk } from './walk'
 import type { Warehouse } from '../home/room'
+import { atBooth } from './templeQuest'
 import { todo, withinReachOfPlugs } from './sparkQuest'
 
 interface Actions {
@@ -12,6 +13,7 @@ interface Actions {
     openDoorLink: (link: Object3D) => void
     openPost: (row: number) => void
     collect: () => void
+    handOver: () => void
     activate: (object: 'screen' | 'paper' | 'ipod' | 'powder' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat' | 'todo') => void
 }
 
@@ -41,6 +43,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
             state.quest.available && withinReachOfPlugs(walk.position.x,walk.position.y) ? 'sink' :
             walk.inPassage ? (nearby.length ? nearby.map(a=>a.label).join('/') : 'off') :
+            state.temple.carrying && atBooth(walk.position.x,walk.position.y) ? 'delivery' :
             walk.onPodium ? 'dance' : walk.handsSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
@@ -80,6 +83,9 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             add('rear steps', () => walk.toPodium())
         } else if (mode === 'sink') {
             add('pick up spark plugs',actions.collect)
+        } else if (mode === 'delivery') {
+            add('give Temple to the DJ',actions.handOver)
+            if (walk.handsSpot && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
             if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true; interact('booth') })

@@ -464,6 +464,9 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
   overflow: visible;
   filter: drop-shadow(0 1px 2px #09110ded);
 }
+.quest-row + .quest-row { margin-top: .5em; }
+.quest-row .pressing { transform-origin: 29px 29px; }
+.quest-row .pickup { transform-origin: 55px 9px; }
 .quest-row .ratchet { transform-origin: 55px 39px; }
 .quest-row .rotor-eye { transform-origin: 44px 31px; }
 .quest-row .ratchet-lines { opacity: 0; }
@@ -505,7 +508,9 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
   height: 3px;
   background: currentColor;
 }
+.quest-row[data-stage="cue"] i::before,
 .quest-row[data-stage="install"] i::before { width: 66.67%; }
+.quest-row[data-stage="mix"] i::before,
 .quest-row[data-stage="start"] i::before { width: 100%; }
 .quest-toast {
   left: 50%;
@@ -535,6 +540,11 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
   .quest-toast div { animation: quest-message 2.7s ease both; }
   .quest-row { animation: quest-enter .46s ease-out both; }
   .quest-row i { transform-origin: bottom right; animation: quest-meter .46s ease-out both; }
+  .quest-row .pressing { animation: vinyl-spin 1.8s linear; }
+  .quest-row[data-stage="mix"] .pressing { animation-iteration-count: infinite; }
+  .quest-row .pickup { animation: needle-drop .84s .17s ease-out backwards; }
+  @keyframes vinyl-spin { to { transform: rotate(1turn); } }
+  @keyframes needle-drop { from { transform: rotate(-32deg); } }
   .quest-row .ratchet { animation: wrench-turn .74s .28s ease-in-out; }
   .quest-row .rotor-eye { animation: rotor-wink .18s .83s; }
   .quest-row .ratchet-lines { animation: wrench-tick .34s .79s; }

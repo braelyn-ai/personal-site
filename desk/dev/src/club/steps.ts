@@ -14,11 +14,12 @@ export enum Move {
 const { Sway, Rock, TwoStep, Reach, Stomp, Shuffle, Float, Sweep, Run,
     Punch, Pull, Pocket, Roll, Halo, Scissors, Drop, HeelToe, Wave } = Move
 
-// Breaks measured on the two records, in beats. Use the same playhead as
+// Breaks measured on the records, in beats. Use the same playhead as
 // the feet. Seeking or re-entering the room must not restart a build.
 const breaks: Record<string, [number,number][]> = {
     club:[[0,32],[172,192],[320,352],[448,456],[628,704],[816,832],[952,992]],
     sphinx:[[532,544]],
+    temple:[[452,480]],
 }
 type Cue = { ease:number, lift:number }
 export function crowdCue(cue: Cue, beats: number, record?: string) {

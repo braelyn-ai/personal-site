@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { Box3, BoxGeometry, DoubleSide, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
+import { TempleQuest } from '../dev/src/club/templeQuest'
 import { SparkQuest } from '../dev/src/club/sparkQuest'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, rebuild, warehouseFloor } from '../dev/src/home/plan'
@@ -204,7 +205,7 @@ test('walk under the gallery, through the shutter and all the way around the isl
 })
 
 test('the fridge can open, reverse, and close without swinging into the visitor or moving its shelves', () => {
-    const state = { softLights:false, quest: new SparkQuest() } as AppState
+    const state = { softLights:false, quest: new SparkQuest(), temple: new TempleQuest() } as AppState
     const home = mechanisms(state,{ context: { currentTime:0, state:'suspended' } } as AudioListener)
     const scene = new Group()
     const parts = ['ShoeiBlue_Solid','ShoeiOrange_Solid','ColdStore_Solid','Cheese_Solid',
@@ -251,7 +252,7 @@ test('the fridge can open, reverse, and close without swinging into the visitor 
 })
 
 test('inspection stays on the clear side of each bike and returns each helmet to its seat', () => {
-    const state = { quest: new SparkQuest() } as AppState
+    const state = { quest: new SparkQuest(), temple: new TempleQuest() } as AppState
     const home = mechanisms(state,{} as AudioListener)
     const scene = new Group()
     const shells = ['ShoeiBlue','ShoeiOrange'].map((name,i) => {
@@ -304,7 +305,7 @@ async function mountedWarehouse() {
     scene.traverse(part => {
         if (part instanceof Mesh) part.material.side = DoubleSide
     })
-    const state = { quest: new SparkQuest() } as AppState
+    const state = { quest: new SparkQuest(), temple: new TempleQuest() } as AppState
     const home = mechanisms(state,{ context: { currentTime:0, state:'suspended' } } as AudioListener)
     home.mount(scene)
     scene.position.set(entrance.x, entrance.floor, entrance.z)
@@ -313,6 +314,64 @@ async function mountedWarehouse() {
     scene.updateMatrixWorld()
     return { scene, state, home }
 }
+
+test('a ray from the console aisle picks up only the top sleeve, revealing the record stack', async () => {
+    const { scene, state, home } = await mountedWarehouse()
+    const print = scene.getObjectByName('Temple_Print')!
+    const jacket = scene.getObjectByName('Temple_Solid')!
+    const target = new Box3().setFromObject(print).getCenter(new Vector3())
+    const p = at(-7.75,-3.95)
+    expect(walkable(p.x,p.y,true)).toBeTrue()
+    const eye = new Vector3(p.x,-14,p.y)
+    const ray = new Raycaster(eye,target.sub(eye).normalize())
+    const take = home.hit(ray)!
+    expect(take.label).toContain('Temple')
+    take.run()
+    expect(state.temple.carrying).toBeTrue()
+    expect(jacket.visible || print.visible).toBeFalse()
+    expect(home.step(1/60).moving).toBeTrue()
+    expect(home.hit(ray)?.label).toBe('play a local file')
+    expect(state.quest.progress).toBe('idle')
+})
+
+test('warehouse vinyl and its printed label turn continuously through the shader seam', async () => {
+    const { scene, state, home } = await mountedWarehouse()
+    const disk = scene.getObjectByName('Platter_Solid')!
+    const label = scene.getObjectByName('Platter_Print')!
+    const arm = scene.getObjectByName('Turntable_Solid')!
+    const pivot = disk.parent!
+    expect(label.parent).toBe(pivot)
+    const stationary = arm.matrixWorld.clone()
+    const center = new Box3().setFromObject(label).getCenter(new Vector3())
+    const vinyl = { spinning:true }
+    state.vinyl = vinyl as AppState['vinyl']
+    const cadence = [1/60,1/30,1/75]
+    let elapsed = 0
+    for (let frame=0; elapsed<4*1.8; frame++) {
+        const dt = cadence[frame%cadence.length]
+        elapsed += dt
+        const { spin } = home.step(dt)
+        const angle = -2*Math.PI*elapsed/1.8
+        expect(pivot.rotation.y).toBeCloseTo(angle,9)
+        expect(Math.abs(spin)).toBeLessThan(2*Math.PI)
+        expect(Math.cos(spin)).toBeCloseTo(Math.cos(angle),9)
+        expect(Math.sin(spin)).toBeCloseTo(Math.sin(angle),9)
+    }
+    const previous = pivot.rotation.y
+    vinyl.spinning = false
+    home.step(.1)
+    vinyl.spinning = true
+    state.softLights = true
+    home.step(.1)
+    expect(pivot.rotation.y).toBe(previous)
+    state.softLights = false
+    home.step(.01)
+    expect(pivot.rotation.y).toBeCloseTo(previous-.01*2*Math.PI/1.8,9)
+    scene.updateMatrixWorld()
+    expect(arm.matrixWorld.equals(stationary)).toBeTrue()
+    const final = new Box3().setFromObject(label).getCenter(new Vector3())
+    expect(final.distanceTo(center)).toBeLessThan(1e-5)
+})
 
 test('both notes lead to the same physical hood, repair and ignition on the exported RX-7', async () => {
     const { scene, state, home } = await mountedWarehouse()
@@ -492,7 +551,7 @@ test('the lift controls are accessible from the aisle and both prints block lift
 })
 
 test('the tyre rack aisle leads to both supermotos and all the way around the lift', () => {
-    const state = { quest: new SparkQuest() } as AppState
+    const state = { quest: new SparkQuest(), temple: new TempleQuest() } as AppState
     const home = mechanisms(state,{} as AudioListener)
     const p = at(0,-1.7)
     const aisle = at(5.2,-1.7)
@@ -567,22 +626,28 @@ test('reach the open 13B from the tyre aisle and hand-turn the shaft without mov
     expect(home.hit(ray)).toBe(action)
 })
 
-test('the two warehouse jackets select their own records independently of the turntable', () => {
+test('taking Temple exposes the local crate and keeps Spiralled playing', () => {
     const hits: string[] = []
-    const state = { vinyl: {
+    const temple = new TempleQuest()
+    temple.prepare = () => hits.push('Temple')
+    const state = { temple, vinyl: {
         toggle: () => hits.push('player'),
         coldEarth: () => hits.push('Spiralled'),
-        moonPalace: () => hits.push('Moon Palace'),
+        browse: () => hits.push('crate'),
     } } as unknown as AppState
     const home = mechanisms(state,{} as AudioListener)
     const p = at(-7.74,-3.18)
-    const actions = home.nearby(new Vector3(p.x,-14,p.y))
+    const eye = new Vector3(p.x,-14,p.y)
+    const actions = home.nearby(eye)
     for (const a of actions) a.run()
-    expect(hits).toEqual(['player','Spiralled','Moon Palace'])
+    actions[2].run()
+    expect(temple.carrying).toBeTrue()
+    home.nearby(eye)[2].run()
+    expect(hits).toEqual(['player','Spiralled','Temple','crate'])
 })
 
 test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
-    const home = mechanisms({ softLights:false, quest: new SparkQuest() } as AppState,
+    const home = mechanisms({ softLights:false, quest: new SparkQuest(), temple: new TempleQuest() } as AppState,
         { context:{ currentTime:0, state:'suspended' } } as AudioListener)
     const scene = new Group()
     const lamps = ['LeftEye_Solid','RightEye_Solid'].map(name => {
@@ -612,7 +677,7 @@ test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
 })
 
 test('looking around the RX-7 keeps the lens fixed to the seat as the lift travels', () => {
-    const state = { softLights: false, quest: new SparkQuest() } as AppState
+    const state = { softLights: false, quest: new SparkQuest(), temple: new TempleQuest() } as AppState
     const home = mechanisms(state,{ context: { currentTime: 0, state: 'suspended' } } as AudioListener)
     home.mount(new Group())
     const p = at(0,-3)

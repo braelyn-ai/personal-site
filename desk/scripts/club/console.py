@@ -103,5 +103,10 @@ def console(box, tube, geometry):
     disc(305,356,0,3,1,bakelite)
     for x in (24,46,69):
         dial(x,369,.48*sin(x),.75)
-    bar(186,365,5,7.5,21,9,bakelite)
-    bar(186,365,9.7,1.55,21,.73,white)
+    # The cap travels independently along the 66 mm slot.
+    return bar
+
+
+def crossfader(bar):
+    bar(186,365,5,7.5,21,9,0x181A20)
+    bar(186,365,9.7,1.55,21,.73,0xF6F4E9)

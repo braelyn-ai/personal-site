@@ -51,6 +51,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
 
         const time = Date.now() * 0.001
 
+        state.temple.update(time,state.softLights,document.hidden)
         state.beat = beatClock(state.track,time)
         state.trip = state.pixelationAnimationStartTime ?
             exposure(time - state.pixelationAnimationStartTime * .001, state.softLights, state.untilKick, state.tripPeriod) : undefined

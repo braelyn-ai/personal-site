@@ -30,7 +30,8 @@ export const actions = {
     rebuild: 'Mazda 13B', fridge: 'Open fridge', ellie: 'Visit Ellie', mt10: 'Yamaha MT-10 SP', duke: 'Super Duke',
     exc500: 'KTM 500 EXC-F', fe501: 'Husqvarna FE 501s', blue: 'Blue Shoei', orange: 'Orange Shoei',
     vinyl: 'Play or pause vinyl', moon_palace: 'Moon Palace sleeve', cold_earth: 'Cold Earth sleeve',
-    local_record: 'Play local audio',
+    local_record: 'Play local audio', temple: 'Pick up Temple', give_temple: 'Give Temple to DJ',
+    mix_temple: 'Mix in Temple',
     // Historical visits can still contain the former photo viewer actions.
     photo_driver: 'Photo · driver’s seat', photo_hood: 'Photo · hood',
     xt5: 'Fujifilm X-T5', mju: 'Olympus Stylus Epic', a7: 'Minolta α-7', gr3: 'Ricoh GR III ING Edition', fe: 'Nikon FE',

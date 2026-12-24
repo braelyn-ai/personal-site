@@ -3,6 +3,7 @@ import type { AppState as DeskState } from '../../src/types'
 import type { exposure } from './animations/exposure'
 import type { record } from './home/record'
 import type { bikeView, cabinView } from './home/mechanisms'
+import type { TempleQuest } from './club/templeQuest'
 import type { SparkQuest } from './club/sparkQuest'
 
 export interface AppState extends DeskState {
@@ -30,6 +31,7 @@ export interface AppState extends DeskState {
     engineRpm?: number
     throttle?: (down: boolean, manual?: boolean) => void
     quest: SparkQuest
+    temple: TempleQuest
     dance: number
     track?: HTMLAudioElement
     afterimageMix?: (amount: number) => void

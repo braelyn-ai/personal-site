@@ -2,6 +2,7 @@ import { interact } from '../easterEggs'
 import { did } from '../club/analytics'
 import * as T from 'three'
 import type { AppState } from '../types'
+import { templeTitle } from '../club/templeQuest'
 import { seatedPitch } from '../club/path'
 import { actions as labels, type ActionId } from '../club/places'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, rebuild } from './plan'
@@ -213,9 +214,20 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             click(opened ? 278 : 132,.137)
         },
     }
+    const jacket: T.Mesh[] = []
+    let removedSleeve = false
     const sleeve = {
-        label: 'Moon Palace · TeeBee & Noisia',
-        run() { interact('moon_palace'); state.vinyl?.moonPalace() },
+        label: 'pick up '+templeTitle,
+        run() {
+            if (!state.temple.pickUp()) return
+            for (const mesh of jacket) mesh.visible = false
+            removedSleeve = true
+            interact('temple')
+        },
+    }
+    const crate = {
+        label: 'play a local file',
+        run() { state.vinyl?.browse() },
     }
     const coldEarth = {
         label: 'Spiralled · Mohican Sun',
@@ -318,6 +330,10 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (name === 'Leads') leads.add(child)
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
+            if (name === 'Temple') {
+                jacket.push(child)
+                child.visible = state.temple.available
+            }
             if (name === 'FridgeDoor') door.attach(child)
             if (name === 'Shaft13B') shaft.attach(child)
             if (name === 'Rotor13B') rotor.attach(child)
@@ -333,7 +349,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
                 ['Turntable','Platter'].includes(name) ? player :
                 name === 'ColdEarth' ? coldEarth :
                 ['ColdStore','FridgeDoor','Cheese'].includes(name) ? fridge :
-                name === 'MoonPalace' ? sleeve : item?.action ?? bikes.find(bike => name === bike.mesh)?.action
+                name === 'Temple' ? sleeve : name === 'Crate' ? crate : item?.action ?? bikes.find(bike => name === bike.mesh)?.action
             if (action) actions.set(child,action)
             const print = name === 'DriverPrint' || name === 'HoodPrint'
             if (print) printArea.expandByObject(child)
@@ -360,7 +376,8 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         const visiting = guest && bySofa(position)
         const byCameras = Math.abs(x+4.505)<1.36 && z> -2.35 && position.y<entrance.floor+2.6*entrance.units
         if (x < -5.15 && z > -5.4) {
-            const hiFi = visiting ? [player,coldEarth,sleeve,website] : [player,coldEarth,sleeve]
+            const selection = state.temple.available ? sleeve : crate
+            const hiFi = visiting ? [player,coldEarth,selection,website] : [player,coldEarth,selection]
             return byCameras ? [...shelf,...hiFi] : hiFi
         }
         if (byCameras) return visiting ? [...shelf,website] : shelf
@@ -391,7 +408,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         // until the panel lifts, including when aiming through the grille.
         const hits = ray.intersectObjects(targets,false)
         if (motor.visible && available.includes(bonnet)) ray.intersectObjects(underHood,false,hits)
-        const match = hits[0]
+        const match = hits.find(hit => hit.object.visible)
         if (available.includes(cabin) && throughWindow(ray.ray,Math.min(4.8*entrance.units,match?.distance ?? Infinity))) return cabin
         if (!match || match.distance>4.8*entrance.units) return
         const action = actions.get(match.object)
@@ -469,10 +486,15 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         hinge.rotation.x = ease(hinge.rotation.x,raised ? -.637 : 0,1.93)
         lock = Math.max(0,lock-dt)
         lever.rotation.z = state.softLights ? 0 : .228*Math.sin(lock*Math.PI/.47)**2
-        if (state.vinyl?.spinning && !state.softLights) {
-            platter.rotation.y = (platter.rotation.y - dt*Math.PI/ .9) % (2*Math.PI)
-        }
-        return { moving, spin: platter.rotation.y, lock: lock > 0 ? 1 : 0, height: carriage.position.y,
+        // Keep the physical rotation continuous at 33⅓ rpm. Only the shader
+        // needs a bounded angle so its fine strobe marks retain precision.
+        const turn = 2*Math.PI
+        if (state.vinyl?.spinning && !state.softLights) platter.rotation.y -= dt*turn/1.8
+        const spin = platter.rotation.y % turn
+        // Refresh the sun shadow once the top sleeve has been lifted.
+        moving ||= removedSleeve
+        removedSleeve = false
+        return { moving, spin, lock: lock > 0 ? 1 : 0, height: carriage.position.y,
             headlights: T.MathUtils.smoothstep(-hinge.rotation.x,.441,.625),
             fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }

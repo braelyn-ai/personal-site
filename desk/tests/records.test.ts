@@ -141,3 +141,22 @@ test('unavailable media can fall through once without a retry loop', () => {
     b.onerror()
     expect(playlist.index).toBe(1)
 })
+
+test('a requested cut can take the last bars without a third deck coming up', () => {
+    const { a,b,playlist,starts } = fixture()
+    playlist.play()
+    playlist.holdNext(true)
+    a.finish()
+    playlist.play()
+    expect(b.loads).toBe(0)
+    playlist.pause()
+    playlist.next()
+    expect(starts).toEqual([['club',0],['sphinx',0]])
+    b.finish()
+    expect(starts.at(-1)).toEqual(['club',0])
+    // Losing the requested record releases a side waiting at its end.
+    playlist.holdNext(true)
+    a.finish()
+    playlist.holdNext(false)
+    expect(starts.at(-1)).toEqual(['sphinx',0])
+})

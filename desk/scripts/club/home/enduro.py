@@ -66,8 +66,7 @@ def wheel(front,exc):
             tube(end.lerp(start,.084),end,.0037,steel,STEEL,5,caps=False)
         # A floating 320 mm front disc and radial four-piston caliper.
         s = 1 if front else -1
-        radius=.16 if front else .11
-        rotor(.056*s,radius,s)
+        rotor(.056*s,s,front,abs_ring=False)
         tube((s*.049,0,0),(s*.058,0,0),.048,iron,STEEL,16)
         for i in range(6):
             with group(None,tilt=i*tau/6):

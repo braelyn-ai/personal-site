@@ -1,26 +1,51 @@
 import type { AppState } from '../types'
 import { objectives } from './sparkQuest'
 import rotor from './rotor.svg?raw'
+import record from './disc.svg?raw'
+
+const delivery = {
+    deliver: ['give Temple to the DJ','club · front of the booth'],
+    cue: ['cueing Temple','Len Faki · Ø [Phase] Remix'],
+    mix: ['mixing in Temple','Len Faki · Ø [Phase] Remix'],
+}
 
 export function questDisplay(state: AppState, hoodOpen: () => boolean) {
-    const { quest } = state
+    const { quest, temple } = state
     const objective = document.createElement('aside')
     objective.className = 'quest-objective'
-    objective.setAttribute('aria-label','Current quest')
+    objective.setAttribute('aria-label','Current quests')
     objective.setAttribute('aria-live','polite')
-    const row = document.createElement('div')
-    row.className = 'quest-row'
-    row.innerHTML = rotor + '<div><strong></strong><span></span></div><i aria-hidden="true"></i>'
-    const action = row.querySelector('strong')!
-    const hint = row.querySelector('span')!
-    objective.append(row)
+    function line(icon: string) {
+        const row = document.createElement('div')
+        row.className = 'quest-row'
+        row.innerHTML = icon + '<div><strong></strong><span></span></div><i aria-hidden="true"></i>'
+        const action = row.querySelector('strong')!
+        const hint = row.querySelector('span')!
+        return (stage?: string, text?: string[], detail?: string) => {
+            if (!stage || !text) {
+                row.remove()
+                return
+            }
+            // Let the new objective enter once. Changes to a location
+            // hint should leave the other job and its animation alone.
+            if (!row.isConnected || row.dataset.stage !== stage) {
+                row.dataset.stage = stage
+                row.remove()
+                objective.append(row)
+                action.textContent = text[0]
+            }
+            const where = detail ?? text[1]
+            if (hint.textContent !== where) hint.textContent = where
+        }
+    }
+    const car = line(rotor), booth = line(record)
     const toast = document.createElement('div')
     toast.className = 'quest-toast'
     toast.setAttribute('role','status')
     objective.hidden = toast.hidden = true
     document.body.append(objective,toast)
     let dismiss: ReturnType<typeof setTimeout>
-    quest.notify = message => {
+    quest.notify = temple.notify = message => {
         clearTimeout(dismiss)
         const notice = document.createElement('div')
         notice.textContent = message
@@ -30,24 +55,19 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
     }
     let previous = ''
     return () => {
-        const stage = quest.progress
-        if (state.isEmergencyStopped || state.isIntro) toast.hidden = true
-        const current = state.isIntro || state.isEmergencyStopped ? 'idle' : stage
+        const hidden = state.isIntro || state.isEmergencyStopped
+        if (hidden) toast.hidden = true
+        const current = hidden ? 'idle' : quest.progress
+        const side = hidden ? 'shelf' : temple.progress
         const atEngine = current === 'install' && hoodOpen()
-        const key = atEngine ? 'engine' : current
+        const key = (atEngine ? 'engine' : current) + side
         if (previous === key) return
         previous = key
-        objective.hidden = current === 'idle' || current === 'done'
+        if (current === 'idle' || current === 'done') car()
+        else car(current,objectives[current],atEngine ? 'RX-7 · select the engine' : undefined)
+        if (side === 'shelf' || side === 'done') booth()
+        else booth(side,delivery[side])
+        objective.hidden = !objective.childElementCount
         document.body.classList.toggle('quest-active',!objective.hidden)
-        if (current === 'idle' || current === 'done') return
-        const [title,where] = objectives[current]
-        // Mount on a new objective only. Moving the hood merely updates
-        // the location hint, without playing the entrance a second time.
-        if (row.dataset.stage !== current) {
-            row.dataset.stage = current
-            objective.replaceChildren(row)
-        }
-        action.textContent = title
-        hint.textContent = atEngine ? 'RX-7 · select the engine' : where
     }
 }

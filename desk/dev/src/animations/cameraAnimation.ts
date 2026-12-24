@@ -17,6 +17,9 @@ const notebook = station(new V(2.89, 2.63, 1.97), new V(2.98, .23, 1.64), 1.97, 
 const booth = station(new V(0, -4.5, 94.2), new V(0, -15.26, 101.17), 24.7, 15.26)
 // Look along the length of the two decks on a tall screen.
 const endOfBooth = station(new V(15, -.6, 96.3), new V(-.22, -15.08, 100.38), 11.84, 26.4)
+// Frame his hands, the open deck and the mixer during the handoff.
+const handoff = station(new V(6.7,-5.7,91.6),new V(3.61,-13.65,101.35),15.95,10.85)
+const verticalHandoff = station(new V(13.4,-5.9,95.3),new V(3.68,-13.13,101.44),10.75,16)
 const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)
 const ipod = station(new V(1.5, 1.2, 1.63), new V(1.5, .08, 1.55), .61, 1.04)
 const bike = station(new V(-6, 2.12, 1.5), new V(-5.4, 1.68, .6), 1.38, 1.15)
@@ -87,7 +90,9 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         target = state.vehicle.center
         fov = state.vehicle.lens(camera.aspect)
     } else {
-        const focus = state.isFocusingOnBooth ? (camera.aspect<.93 ? endOfBooth : booth) :
+        const portrait = camera.aspect<.93
+        const station = state.temple.performing ? (portrait ? verticalHandoff : handoff) : (portrait ? endOfBooth : booth)
+        const focus = state.isFocusingOnBooth ? station :
             state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :
             state.isFocusingOnBike ? bike : state.isFocusingOnCar ? car : state.heldItem ?? state.vehicle

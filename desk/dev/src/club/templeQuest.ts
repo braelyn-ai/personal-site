@@ -1,0 +1,69 @@
+import { MathUtils } from 'three'
+
+export const templeTitle = 'Temple · Ø [Phase] Remix'
+export const needleDown = 6.1
+export const mixBeats = 16
+
+export function atBooth(x: number, z: number) {
+    // Stay on the floor side of the stacks, including the two ends of the booth.
+    return z <= 95 && z >= 83 && Math.abs(x) < 14 && Math.hypot(x,100.3-z) < 18
+}
+
+type Stage = 'shelf' | 'deliver' | 'cue' | 'mix' | 'done'
+
+// The same clock drives his wrists, the disc and the tonearm. Once the
+// needle is down, the *playing* media element drives the mix and fader.
+export class TempleQuest {
+    private stage: Stage = 'shelf'
+    private since = -1
+    elapsed = -1
+    blend = 0
+    notify?: (message: string) => void
+    prepare?: () => void
+    cue?: () => void
+    onRetry?: () => void
+
+    get progress() { return this.stage }
+    get available() { return this.stage === 'shelf' }
+    get carrying() { return this.stage === 'deliver' }
+    get performing() { return this.stage === 'cue' || this.stage === 'mix' }
+
+    pickUp() {
+        if (!this.available) return false
+        this.stage = 'deliver'
+        this.notify?.('new quest! give Temple to the DJ')
+        this.prepare?.()
+        return true
+    }
+
+    give() {
+        if (!this.carrying) return false
+        this.stage = 'cue'
+        this.elapsed = 0
+        this.cue?.()
+        return true
+    }
+
+    update(now: number, reduced: boolean, hidden: boolean) {
+        if (this.elapsed < 0 || !this.performing && this.elapsed >= 20) return
+        if (!hidden && this.since >= 0) this.elapsed += MathUtils.clamp(now-this.since,0,.24)
+        if (reduced) this.elapsed = Math.max(needleDown+1.4,this.elapsed)
+        this.since = hidden ? -1 : now
+    }
+
+    mix(fraction: number) {
+        if (!this.performing) return
+        this.blend = MathUtils.clamp(fraction,this.blend,1)
+        this.stage = this.blend < 1 ? 'mix' : 'done'
+        if (this.stage === 'done') this.notify?.('now playing · Len Faki — '+templeTitle)
+    }
+
+    retry() {
+        if (!this.performing) return
+        this.elapsed = this.since = -1
+        this.blend = 0
+        this.stage = 'deliver'
+        this.onRetry?.()
+        this.notify?.('record unavailable · tap the DJ to retry')
+    }
+}

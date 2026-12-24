@@ -13,6 +13,7 @@ import { mouseLook } from './club/mouseLook'
 import { keyboardActions } from './club/keyboardActions'
 import { stickyNotes } from './meshes/StickyNote'
 import { sparkPlugs } from './meshes/SparkPlugs'
+import { atBooth } from './club/templeQuest'
 import { questDisplay } from './club/questDisplay'
 import { inspecting, clearFocus, type Walk } from './club/walk'
 import { isMobileDevice } from './mobile'
@@ -196,15 +197,26 @@ export function setupInteractions(
 
     // Both touch and desktop use the same reach, occlusion and priority rules.
     // A non-interactive point on the floor can still trigger a dance on tap.
+    // The resident is a skinned instance. His bind mesh is nowhere
+    // near the booth, so give the visible head and torso their own hit area.
+    const dj = new THREE.Box3(new THREE.Vector3(-3,-16.5,102),new THREE.Vector3(3,-9.15,107))
+    function handOver() {
+        if (!state.temple.give()) return
+        interact('give_temple')
+        state.isFocusingOnBooth = true
+    }
     function target() {
         if (state.vehicle?.kind === 'cabin') return dashNote() ? readNote : undefined
         if (walk.inPassage) return home.hit(raycaster)?.run
         if (!inspecting(state) && plugs.hit(raycaster)) return collect
+        const giving = state.temple.carrying && !inspecting(state) && atBooth(walk.position.x,walk.position.y)
+        if (giving && raycaster.ray.intersectsBox(dj)) return handOver
         const link = clubObject()
         if (link) {
             if (link.object.userData.url) return () => { interact('poster'); window.open(link.object.userData.url, '_blank', 'noopener') }
             if (link.object.userData.stairs) return () => walk.descend(Math.sign(link.point.x))
             if (link.object.userData.podium) return () => walk.toPodium()
+            if (giving) return handOver
             return () => { state.isFocusingOnBooth = true; interact('booth') }
         }
         const hit = hitDesk()
@@ -415,7 +427,7 @@ export function setupInteractions(
 
     const mouse = mouseLook(canvas, walk, state, centerTarget, close)
     gestures(canvas, walk, state, terminal, tap, hover, close, mouse.looking)
-    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, collect, home })
+    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, collect, handOver, home })
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
     return () => {
         notes.desk.visible = !state.isEmergencyStopped && !state.quest.installed

@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
+import { deckX, type Handoff } from './handoff'
 import { steps } from './steps'
 import type { Sidestep } from './sidestep'
 import type { Walk } from './walk'
@@ -179,7 +180,7 @@ const limbs = [-1,1].map(s => ({
     unroll: wristFrame(new Quaternion(),new V(.12*s,-2.09,.26).normalize(),new V(0,0,1),0).invert(),
 }))
 
-export function choreographer(count: number) {
+export function choreographer(count: number, handoff?: Handoff) {
     const data = new Float32Array(joints.length * count * 12)
     const gestures = new Float32Array(4*count)
     const matrices = joints.map(() => new Matrix4())
@@ -417,7 +418,8 @@ export function choreographer(count: number) {
         const push = energy*(.84+.16*reply)*(player ? 1 : .62)
         const turn = push*((player ? .32 : .18)*sin(step+.64)+.16*sin(long))
         const lift = .17+(player ? .49 : .24)*push*bounce
-        const lean = dj ? .28+.14*sin(long) : .064+push*(.14*bounce+.078*cos(long))
+        const handling = dj && handoff ? handoff.weight : 0
+        const lean = dj ? MathUtils.lerp(.28+.14*sin(long),handoff?.lean ?? 0,handling) : .064+push*(.14*bounce+.078*cos(long))
         const beatInBar = (beats+phase)%16
         const raise = smoothstep(beatInBar,2.4,4.7)*(1-smoothstep(beatInBar,6.6,8.7))
         const sniff = smoothstep(beatInBar,5.63,6.12)*(1-smoothstep(beatInBar,6.21,6.78))
@@ -438,6 +440,7 @@ export function choreographer(count: number) {
         if (player) pivot.set(-.52*sin(PI*beats-.29)*dance+.25*shift-.08*stride*across-.091*idle*restWeight,
             7.36-lift*dance-(.21-.163*restWeight)*idle-(.195+.39*cos(cycle-.03)**2+.29*across**2+.71*Math.abs(climb))*speed-1.21*seat,
             -1.13+.19*idle+.24*seat-.08*speed*sin(2*cycle))
+        if (handling) pivot.lerp(dest.set(.05*sin(long),7.16-lift*.35,.27),handling)
         if (waiting) pivot.set(.14*sin(long*.5),7.18-.14*raise,-.14)
         joint(0,pelvis,pivot,q.setFromEuler(euler.set(.038-.13*seat,turn*.6*(1-idle)-.144*stride*along-.07*shift*across,
             -.062*sway*push*(1-idle)+.046*shift)))
@@ -452,8 +455,9 @@ export function choreographer(count: number) {
                 -turn*.74*(1-idle)+.15*armSwing,roll)
             const lookUp = dj ? smoothstep(cos(long*.25-.84),.55,.97) : 0
             const nodPhase = 2*step-.59
-            rotate(2,1,neck,lean+(.09+.16*push)*cos(nodPhase)+(dj ? .29-.76*lookUp : .013),
-                .34*sin(long*.5)-.75*turn,.078*sin(step+.14)*push-.36*roll)
+            const look = lean+(.09+.16*push)*cos(nodPhase)+(dj ? .29-.76*lookUp : .013)
+            rotate(2,1,neck,MathUtils.lerp(look,lean+.21+.045*cos(nodPhase),handling),
+                MathUtils.lerp(.34*sin(long*.5)-.75*turn,handoff?.glance ?? 0,handling),.078*sin(step+.14)*push-.36*roll)
         }
         for (let side = 0; side < 2; side++) {
             const { s, hip, knee: restKnee, ankle, shoulder, elbow, wrist } = limbs[side]
@@ -464,6 +468,14 @@ export function choreographer(count: number) {
             const stepLength = .74*cos(long)-.36*s*cos(step)
             start.copy(hip).applyMatrix4(matrices[0])
             goal.set(ankle.x+s*weight*.26,ankle.y+weight*.32,stepLength*weight)
+            if (dj && handoff?.slide) {
+                // Step the leading foot first and gather the other one
+                // under the moving hips. Reverse the order on the way back.
+                const t = handoff.slide/deckX
+                const foot = smoothstep(t,side ? .25 : 0,side ? 1 : .75)
+                goal.x += handoff.slide-deckX*foot
+                goal.y += 1.04*foot*(1-foot)
+            }
             let rock = 0
             if (idle) {
                 // In contact the sole recedes at walking speed. During the
@@ -515,7 +527,7 @@ export function choreographer(count: number) {
             if (dj) {
                 // Hands move between the faders and the last row of EQs.
                 // Follow the head when cueing, while the other hand mixes.
-                const listen = side ? smoothstep(sin(long*.36), .12, .64) : 0
+                const listen = side ? smoothstep(sin(long*.36), .12, .64)*(1-handling) : 0
                 const eq = smoothstep(sin(long*.48+s*1.7),-.54,.55)
                 const travel = 4*listen*(1-listen)
                 // Channels one and four. Lift over the cue switches,
@@ -530,9 +542,14 @@ export function choreographer(count: number) {
                 goal.z += .53*travel
                 radial.set(s*.92,-1,-.28)
                 if (listen) radial.lerp(aim.set(0.34,-0.6,0.98).transformDirection(matrices[2]),listen)
+                aim.set(-.08*s-.31*listen,-.79+1.66*listen,.68+.23*eq-.92*listen)
+                if (handling && handoff) {
+                    handoff.wrist(dest,reach,s)
+                    goal.lerp(dest,handling)
+                    aim.lerp(reach,handling)
+                }
                 reachGoal(at+3,shoulder,elbow,wrist,radial.x,radial.y,radial.z)
-                finishHand(at,side,s*(1.25-.77*listen),-.08*s-.31*listen,
-                    -.79+1.66*listen,.68+.23*eq-.92*listen,false,listen)
+                finishHand(at,side,s*(1.25-.77*listen),aim.x,aim.y,aim.z,false,listen)
                 continue
             }
 

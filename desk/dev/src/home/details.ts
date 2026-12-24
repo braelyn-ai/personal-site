@@ -138,12 +138,22 @@ export async function details() {
         shape('M-76 25Q-64 8 -31 17Q-52 -5 -33 -25Q-5 -48 1 -21Q5 -8 -9 -11Q-14 -14 -11 -21Q-31 -20 -21 -7Q-8 13 12 -3C41 -52 60 -64 115 -30Q84 -31 62 0Q41 35 46 79H-33Q-93 54 -76 25Z',inside)
         c.restore()
     }
+    // Fine overprinted gold curls and the small navy crest at the
+    // centre of the brow run across the seam at the top of the shell.
+    line('M-3 93Q201 -26 397 42Q536 65 694 17Q763 -4 821 62',umber,7)
+    line('M-4 108Q194 1 373 47Q441 64 519 52','#ffe499',5)
+    line('M563 5Q688 -9 625 43Q602 69 569 37Q536 10 573 10Q589 10 581 26',umber,7)
+    shape('M-4 21L103 64Q152 74 119 165Q79 195 30 134L-4 185Z',navy)
+    shape('M-4 38L72 81Q116 98 105 130Q89 151 64 121L17 69L4 172L-4 158Z',sky)
     curl(526,252,.92,blue,sky)
     curl(639,255,.71,navy,blue)
     c.restore()
     curl(400,806,.94,umber,sun)
     curl(520,807,.68,umber,sun)
     shape('M185 216L126 220Q222 224 238 289L255 191Z',navy)
+    line('M349 318Q490 278 532 339Q596 382 669 289Q702 267 765 323',navy,7)
+    line('M298 676Q362 637 336 590Q316 567 388 541','#f6e5a5',4)
+    line('M442 781Q452 632 599 618Q658 615 702 583',blue,10)
     c.restore()
 
     // The rear racing number sits under the exhaust ports, across the seam.
@@ -180,15 +190,69 @@ export async function details() {
     fill(19,1364,138,20,'#fc2e24')
     type('brembo',212,1253,287,59,'#ffb58a','900 100px Arial',.1)
     type('ÖHLINS',211,1328,290,61,ink,undefined,.19)
-    fill(548,1246,494,271,'#13232f')
-    fill(555,1253,472,7,'#90bdcc')
-    for (let i=0;i<42;i++)
-        fill(571+10.5*i,1282,7,23,i<6?'#deedfd':i>34?'#ec5a10':'#567f86')
-    type('0',589,1325,89,143,'#dcf7ff')
-    type('mph',686,1432,69,32,'#89a5c1')
-    type('N',899,1323,86,87,'#73f69c')
-    for (let i=0;i<5;i++) fill(866+25*i,1457,19,24,'#7eb0bf')
-    type('12:47',771,1323,86,29,'#accbe3')
+    // Red slide latches sit just above the battery's printed capacity.
+    fill(8,1412,314,102,'#141416')
+    fill(8,1412,314,46,'#b61723')
+    type('M18',15,1417,79,34,'white','900 100px Arial',.22)
+    type('REDLITHIUM',104,1423,205,23,'white',undefined,.18)
+    type('XC',19,1467,46,31,'#e92931',undefined,.22)
+    type('5.0',78,1464,74,40,'white',undefined,.13)
+    type('Ah',154,1484,26,17,'white')
+    for (let j=0;j<7;j++) fill(203+15*j,1472,10,26,j<2?'#e04336':'#555156')
+    type('FUEL',346,1414,166,45,'white','900 100px Arial',.21)
+    type('BRUSHLESS',347,1475,164,22,'#f1eae5',undefined,.13)
+    // Two recessed LCDs and the much smaller legends on the switchgear.
+    c.save()
+    c.translate(548,1246)
+    fill(0,0,240,146,'#080e19')
+    const ice = '#9dd2ff'
+    type('12:47',6,6,36,9,ice)
+    type('x1000 r/min',165,6,41,7,'#88a4c5')
+    for(let i=0;i<5;i++) fill(62+16*i,5,11,7,i>2?'#203c55':ice)
+    type('F',146,5,6,7,ice)
+    for(let i=0;i<13;i++) {
+        const y=43-Math.min(i,3)*6
+        type(String(i),6+i*17.4,y,i<10?7:13,10,i>=10?'#ff3b35':ice)
+        for(let j=0;j<4;j++) fill(5+i*17.4+j*4.35,y+13,3,7,i>=10?'#ac2c23':'#1b475d')
+    }
+    line('M6 69 L59 51 H228 L231 107','#668bd5',2)
+    type('0',134,58,25,29,'#c6e7ff')
+    type('MPH',165,80,24,7,ice)
+    type('N',154,93,18,17,'#44df8d')
+    type('A',195,70,21,30,ice)
+    type('TCS  2     PWR  1',8,96,98,10,ice)
+    type('QS    ON',8,79,42,8,ice)
+    type('ERS  A-1',183,108,43,9,ice)
+    fill(6,122,222,2,'#386496')
+    type('MODE A     /     STREET     /     21 °C',7,129,211,9,ice)
+    c.translate(254,0)
+    fill(0,0,240,146,'#e96510')
+    fill(0,0,240,16,'#2d2b2b')
+    type('RUN',6,4,26,8,paper)
+    type('12:47',199,4,34,8,paper)
+    type('N',5,20,19,21,'#c0f865')
+    type('29 °C',29,22,22,7,ink)
+    line('M8 105 L8 64 L51 39 H230',ink,2)
+    for(let i=0;i<=11;i++) {
+        const x=17+i*18.6, y=i<2?48-9*i:25
+        type(String(i),x,y,i<10?7:12,10,i===11?'white':ink)
+        fill(x,y+15,2,5,ink)
+    }
+    fill(212,39,22,6,'#be1f19')
+    type('0',185,54,38,44,ink,undefined,.23)
+    type('MPH',200,102,24,8,ink)
+    type('RIDE MODE',16,81,48,8,ink)
+    type('STREET',16,95,52,10,ink)
+    fill(0,115,240,31,'#2e2f30')
+    type('MTC     ABS         TRIP        FUEL',9,120,213,8,'#ceced1')
+    type('ON     ROAD       0.0 mi       FULL',9,133,211,8,paper)
+    c.restore()
+    for (const [i,str] of ['RES +','SET –','MODE','MENU','OFF','START'].entries())
+        type(str,552+i*82,1415,72,21,'#ecebed')
+    type('YAMALUBE',551,1465,164,29,'#dddddc',undefined,.15)
+    fill(549,1500,165,5,'#b4181e')
+    type('LC8',742,1461,111,40,'#484749',undefined,.18)
+    type('READY TO RACE',882,1469,150,22,paper,undefined,.21)
     // FC cluster. The four small gauges read from the left with their
     // pivots on the right. Only the tach needle moves (see daylight.frag).
     c.save()
@@ -333,7 +397,16 @@ export async function details() {
     fill(1042,1674,318,20,'#fc7d24')
     type('WARNING',1142,1676,118,16,ink)
     for (let i=0;i<5;i++) fill(1051,1702+i*6,285-i*18,3,ink)
-    type('MT-10 SP',1444,1565,552,65,'#efefed','bold 100px Arial',.53)
+    // Squared, forward-sloping MT-10 SP lettering on the intake and knee pads.
+    c.save()
+    c.transform(1,0,-.61,1,1483,1565)
+    shape('M0 64V0H21L43 34L65 0H86V64H71V18L49 51H37L15 18V64Z' +
+          'M93 0H157V13H133V64H117V13H93Z M164 28H204V39H164Z' +
+          'M212 14L235 0H248V64H232V16L212 28Z' +
+          'M258 8L266 0H325L333 8V56L325 64H266L258 56Z M274 12V52H317V12Z' +
+          'M347 8L355 0H421V12H363V25H413L421 33V56L413 64H347V52H405V38H355L347 30Z' +
+          'M429 64V0H505L513 8V35L505 43H445V64Z M445 12V31H497V12Z','#f4f4f2')
+    c.restore()
     fill(1444,1656,511,14,'#edeff9')
     type('YAMAHA',1444,1685,470,55,'#dfdfe2','bold 100px Arial',.28)
 

@@ -8,6 +8,8 @@ import glassShader from './glass.frag?raw'
 import washroomShader from './washroom.frag?raw'
 import hallUrl from './assets/hall.glb?url'
 import type { Walk } from './walk'
+import { Handoff } from './handoff'
+import { templeDeck } from './templeDeck'
 import { fillFloor } from './crowd'
 import { clubRig, stillBeat } from './rig'
 import { crowdShadows } from './shadows'
@@ -51,11 +53,14 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const throughDoors = sightlines()
     const shadows = crowdShadows(rig.heads)
     let last = 0
+    const handoff = new Handoff()
+    let deck: (() => void) | undefined
     let crowd: (() => void) | undefined
     const uniforms = {
         grain: { value: noise() },
         panel: { value: mixerPrint() },
         deck: { value: turntablePrint() },
+        platterAngle: { value: -1 },
         palms: { value: [new THREE.Vector3(),new THREE.Vector3()] },
         signature: { value: signature() },
         blockers: { value: shadows.texture },
@@ -90,7 +95,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     async function load(loader: GLTFLoader) {
         const [hall, dance] = await Promise.all([
             loader.loadAsync(hallUrl),
-            fillFloor(room, corridor, loader, camera, state, walk, uniforms, shadows,throughDoors.visible).catch(error => {
+            fillFloor(room, corridor, loader, camera, state, walk, uniforms, shadows,throughDoors.visible,handoff).catch(error => {
                 console.warn('Floor performers unavailable', error)
                 return undefined
             }),
@@ -128,6 +133,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
                 leaves.push(mesh)
             }
         }
+        deck = templeDeck(scene,state.temple,handoff,uniforms.palms)
         rig.mount(scene)
         room.add(scene)
         addPosters(room, state)
@@ -169,6 +175,9 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         uniforms.kick.value = fixed ? 0 : pulse
         const elapsed = last && time > last ? Math.min(.13, time - last) : 0
         last = time
+        handoff.update(state.temple,elapsed,fixed)
+        uniforms.platterAngle.value = state.temple.available ? -1 : handoff.spin
+        deck?.()
         rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? stillBeat : state.beat)
         for (const palm of uniforms.palms.value) palm.set(0,0,0)
         crowd?.()

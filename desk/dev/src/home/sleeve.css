@@ -13,7 +13,6 @@
     overflow: hidden;
     cursor: auto;
 }
-.sleeve iframe { display: block; width: 100%; height: 200px; border: 0; }
 .sleeve header, .sleeve footer {
     display: flex;
     align-items: center;
@@ -21,7 +20,7 @@
     padding-left: 12px;
 }
 .sleeve small { display: block; font-size: 11px; font-weight: normal; opacity: .8; }
-.sleeve a, .sleeve button {
+.sleeve button {
     background: none;
     border: 0;
     color: inherit;
@@ -29,10 +28,10 @@
     cursor: pointer;
     text-decoration: none;
 }
-.sleeve a:hover, .sleeve button:hover { color: white; text-decoration: underline; }
+.sleeve button:hover { color: white; text-decoration: underline; }
 .sleeve button { padding: 0 12px; min-height: 42px; }
 .sleeve header button { font: 24px/1 system-ui, sans-serif; min-width: 44px; min-height: 48px; }
-.sleeve footer { font-size: 12px; }
+.sleeve footer { font-size: 12px; padding: 0; }
 @media (max-height: 500px) {
     .sleeve { width: 238px; top: max(3px, env(safe-area-inset-top)); }
     .sleeve button, .sleeve header button { min-height: 34px; }

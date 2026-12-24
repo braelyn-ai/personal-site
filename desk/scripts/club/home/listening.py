@@ -120,11 +120,17 @@ def stereo():
                 curve([(.101*s,-.152,.031),(.101*s,-.191,.031),(.101*s,-.216,-.131),
                        (.101*s,.029,-.035)],.005,brass,CHROME)
         for j in range(3):
-            with group(None,(.776,.75+.018*j,.017),yaw=(.046,-.024,.091)[j]):
+            with group('Crate',(.776,.75+.018*j,.017),yaw=(.046,-.024,.091)[j]):
                 box(0,0,0,.334,.018,.334,choose((ivory,red,ink)),FABRIC,.002)
                 box(0,0,.167,.311,.008,.001,paper)
-        with group('MoonPalace',(.771,.802,.028),yaw=-.116,tilt=-pi/2):
-            box(0,0,0,.336,.336,.014,navy,MATTE,.003)
+                if j == 2:
+                    # A second jacket with the centre cut away. Visitors can
+                    # put a record of their own on the player from this pile.
+                    tube((0,.009,0),(0,.0096,0),.067,ink,RUBBER,36)
+                    tube((0,.0096,0),(0,.0101,0),.049,0xe3cbae,MATTE,36)
+                    tube((0,.0101,0),(0,.0107,0),.004,ink,RUBBER,12)
+        with group('Temple',(.771,.802,.028),yaw=-.116,tilt=-pi/2):
+            box(0,0,0,.336,.336,.014,0x211d20,MATTE,.003)
             placard((0,0,.008),.332,.332,(660,782,640,640))
         # Walnut acoustic slats and three large framed prints.
         for j in range(39):

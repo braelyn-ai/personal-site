@@ -18,7 +18,7 @@ function openingSide() {
 // media node is unreliable on some WebKit builds.
 export function records(players: [HTMLAudioElement, HTMLAudioElement],
     select: (player: HTMLAudioElement, trim: number) => void, index = openingSide()) {
-    let running = false
+    let running = false, reserved = false
     let failures = 0
     let player = players[index]
     let started = false, interrupted = false
@@ -40,7 +40,7 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
     }
 
     function start() {
-        if (!running) return
+        if (!running || reserved && player.ended) return
         if (interrupted) {
             // Recover on the same decoder, even when the browser has
             // already reset currentTime in response to a network error.
@@ -83,8 +83,9 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
         deck.onended = () => {
             if (deck !== player || !deck.ended || deck.seeking) return
             // Different decoders include slightly different MP3 padding.
-            if (deck.currentTime >= sides[index].seconds - .25) advance()
-            else {
+            if (deck.currentTime >= sides[index].seconds - .25) {
+                if (!reserved) advance()
+            } else {
                 position = Math.max(position,deck.currentTime)
                 recover()
             }
@@ -106,6 +107,19 @@ export function records(players: [HTMLAudioElement, HTMLAudioElement],
     }
     selectSide()
     return {
+        // Don't start an unrelated side in the last bars of a mix.
+        holdNext(hold: boolean) {
+            if (reserved && !hold && player.ended) advance()
+            reserved = hold
+        },
+        // After the guest cut finishes, give the next resident side
+        // its full run. Don't resume halfway through the outgoing track.
+        next() {
+            reserved = false
+            if (player.readyState >= 1) player.currentTime = 0
+            running = true
+            advance()
+        },
         get index() { return index },
         get current() { return player },
         play() {

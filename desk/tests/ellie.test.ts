@@ -1,3 +1,4 @@
+import { TempleQuest } from '../dev/src/club/templeQuest'
 import { expect, test } from 'bun:test'
 import { BoxGeometry, Group, Matrix4, Mesh, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import { move } from '../dev/src/club/path'
@@ -109,7 +110,7 @@ test('the laptop and Ellie lead to the same site, and upholstery stops the ray',
     lid.position.set(-5.436,.81,-3.14)
     lid.name = 'Ellie_Detail'
     room.add(couch,lid)
-    const home = mechanisms({ softLights:true } as AppState,{} as AudioListener)
+    const home = mechanisms({ softLights:true, temple: new TempleQuest() } as AppState,{} as AudioListener)
     home.mount(room)
     room.position.set(entrance.x,entrance.floor,entrance.z)
     room.rotation.y = Math.PI/2

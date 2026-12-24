@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import mosaic from '../club/assets/print.webp?url'
+import temple from '../club/assets/temple.jpg?url'
 import cover from '../club/assets/cold-earth.jpg?url'
 import discovery from '../club/assets/orbiter.png?url'
 import driver from '../club/assets/lift-driver-print.webp?url'
@@ -13,7 +14,7 @@ export async function graphics() {
     sheet.height = 3072
     const c = sheet.getContext('2d')!
     c.imageSmoothingQuality = 'high'
-    const prints = [mosaic,cover,discovery,driver,hood].map(async src => {
+    const prints = [mosaic,cover,discovery,driver,hood,temple].map(async src => {
         const art = new Image()
         art.src = src
         try {
@@ -143,7 +144,11 @@ export async function graphics() {
     }
     c.restore()
     type('YAMAHA',905,675,279,55,'white')
-    type('cardo',1777,1671,136,36,'white',undefined,.18)
+    // The wedge and lettering are moulded into the recessed radio face.
+    c.fillStyle = '#24262a'
+    c.fill(new Path2D('M1774 1681H1790L1802 1693L1790 1705H1774L1786 1693Z'))
+    type('cardo',1808,1676,105,27,'#25272a','100px Arial')
+    type('PRO',1930,1678,80,22,'#202326','bold 100px Arial',.09)
     type('DAVE DESIGNS',1767,1726,241,29,'#ffe29a',undefined,.24)
     const badge = new Path2D('M1217 713 Q1217 710 1222 706 L1255 679 Q1261 674 1268 674 H1411 Q1419 674 1425 680 L1454 706 Q1459 711 1459 714 V726 Q1459 731 1454 735 L1425 759 Q1420 764 1412 764 H1268 Q1261 764 1255 760 L1222 734 Q1217 730 1217 726 Z')
     c.fillStyle = 'white'
@@ -151,7 +156,19 @@ export async function graphics() {
     c.lineWidth = 6
     c.strokeStyle = ink
     c.stroke(badge)
-    type('SHOEI',1245,689,186,59,ink,'900 100px Arial',.135)
+    // Narrow squared shoulders on the helmet badge, also legible at the nape.
+    c.save()
+    c.translate(1247,690)
+    c.fillStyle = '#0c0e12'
+    c.fill(new Path2D(
+        'M32 0V12H13V21L29 28Q33 30 33 35V50Q33 58 26 58H1V46H20V37L5 30Q0 28 0 23V8Q0 0 7 0Z' +
+        'M38 0H51V22H61V0H74V58H61V34H51V58H38Z' +
+        'M79 8Q79 0 87 0H105Q114 0 114 8V50Q114 58 105 58H87Q79 58 79 50ZM92 12V46H101V12Z' +
+        'M120 0H151V12H133V23H148V34H133V46H151V58H120ZM157 0H171V58H157Z'
+    ),'evenodd')
+    circle(180,5,4,ink)
+    circle(180,5,2.7,'white')
+    c.restore()
     c.lineWidth = 2
     c.strokeStyle = 'white'
     c.stroke(badge)
@@ -204,29 +221,7 @@ export async function graphics() {
     type('ROBINSON',311,1983,55,7,paper)
     circle(377,1981,4,paper)
 
-    // Alternate jacket for the Subtitles twelve. The credit and catalog
-    // number are on the sleeve, away from the screen while exploring.
-    const midnight = '#0c2032', mist = '#aed9c9', persimmon = '#e95429'
-    c.save()
-    c.translate(660,782)
-    fill(0,0,640,640,midnight)
-    type('TEEBEE  &  NOISIA',36,34,218,16,mist)
-    type('SUBTITLES     056',454,34,148,15,mist)
-    fill(36,68,565,2,mist)
-    circle(326,309,207,paper)
-    circle(355,271,168,'#f5b961')
-    circle(375,263,141,persimmon)
-    for (let i=0;i<33;i++) {
-        const x = 170+i*11
-        const h = Math.sin(i*.62)*34+Math.sin(i*.19)*52
-        fill(x,317+h,8,189-h,midnight)
-    }
-    for (let j=0;j<20;j++) {
-        fill(43,360+j*8,550,j%2 ? 3 : 1,midnight)
-        fill(180+19*Math.sin(j),373+j*7,267+53*Math.cos(2.3*j),1.75,mist)
-    }
-    type('MOON PALACE',33,526,570,69,paper)
-    c.restore()
+    const midnight = '#0c2032', persimmon = '#e95429'
     // Keep the artist and track legible around the spindle.
     const coral = '#db5568'
     circle(1460,912,109,coral)
@@ -277,11 +272,40 @@ export async function graphics() {
     fill(648,1606,380,147,paper)
     for (let j=0; j<65; j++) fill(691+4.49*j,1622,1.3+(j*j*17%7)*.35,j%8===0?91:81,ink)
     type('1   3  B     –    0  0  7    /   F  C',710,1713,246,25,ink)
-    type('Snap-on',1361,1062,265,76,paper,undefined,.22)
+    // Pencilled metric parts bins, in the gap between record and sun strip.
+    const sizes = ['M5 × .8', 'M6 × 1', 'M8 × 1.25', 'M10 × 1.5', 'NUTS', 'CLIPS']
+    sizes.forEach((s,i) => type(s,1588,807+33*i,75,15,'#443531','italic bold 100px monospace'))
+    // The chrome stamp on the ratchets and the enamel badge on the
+    // cabinet share a die. The black handles get the same mark in white.
+    c.save()
+    c.translate(1381,1065)
+    c.transform(.932,0,-.35,1,0,0)
+    c.fillStyle = '#fffaf0'
+    c.fill(new Path2D(
+        'M9 2H43V13H14V20H37L43 26V43L34 52H0V41H29V34H7L0 27V11ZM48 15H81L85 19V52H72V25H61V52H48Z' +
+        'M93 15H121L125 19V52H94L89 47V33L94 28H112V24H90ZM102 36V43H112V36Z' +
+        'M130 15H164L168 19V46L163 52H143V65H130ZM143 25V42H155V25ZM171 29H188V37H171Z' +
+        'M197 15H225L230 20V46L224 52H197L192 47V21ZM205 25V42H217V25ZM235 15H267L272 20V52H259V25H248V52H235Z'
+    ),'evenodd')
+    c.restore()
     type('ROTARY',1355,1175,282,53,gold,undefined,.25)
     type('13B',1377,1258,218,87,ink,undefined,.13)
-    type('DEWALT',1070,1668,222,55,ink)
-    for (const y of [1659,1729]) fill(1068,y,229,6,ink)
+    // Hand-lettered signature and lightning underline on the power tools.
+    c.save()
+    c.translate(1070,1679)
+    c.transform(1,-.101,-.055,1,0,0)
+    c.strokeStyle = c.fillStyle = 'white'
+    c.lineWidth = 6.7
+    c.stroke(new Path2D(
+        'M3 9L18 2L15 51M17 17L31 2L29 48M30 14L44 0L42 42' +
+        'M55 15L53 36L64 29L68 0L64 35L76 23M76 12L74 34L85 27L87 14L87 33L98 26L100 12' +
+        'M126 15Q105 9 105 27L105 33L122 24M123 12L121 33L134 25L136 12L134 33L148 25L149 12' +
+        'M156 33L160 0M159 24L179 11M166 20L176 32L184 27' +
+        'M185 25Q205 17 194 13Q182 11 183 32L206 23Q226 17 217 12Q205 11 205 32L228 20'
+    ))
+    fill(52,3,7,6,'white')
+    c.fill(new Path2D('M5 60L89 38L80 45L153 34L141 41L223 35L119 53L131 46L57 59L68 52Z'))
+    c.restore()
 
     // Oil cases above the number plate. The small labels sit on their
     // sides in the strip above the coffee bags (home/parts.py).
@@ -460,7 +484,7 @@ export async function graphics() {
     type('KTM',418,1862,189,55,paper,'900 100px Arial',.46)
     type('Husqvarna',416,1945,303,43,paper,'900 100px Arial')
 
-    const [print,jacket,orbiter,driverPrint,hoodPrint] = await Promise.all(prints)
+    const [print,jacket,orbiter,driverPrint,hoodPrint,remixes] = await Promise.all(prints)
     // Both prints fit sideways in the existing atlas.
     for (const [i,photo] of [driverPrint,hoodPrint].entries()) {
         if (!photo) continue
@@ -471,6 +495,22 @@ export async function graphics() {
         c.restore()
     }
     if (print) c.drawImage(print,16,710,608,874)
+    // The full Fusion Remixes cover from the supplied MP3. A white
+    // shop sticker identifies the cut even at the edge of the cabinet.
+    c.save()
+    c.translate(660,782)
+    fill(0,0,640,640,midnight)
+    if (remixes) c.drawImage(remixes,0,0,640,640)
+    c.translate(23,440)
+    c.rotate(-.048)
+    fill(3,4,363,178,'#15141c86')
+    fill(0,0,363,178,'#f2ede1')
+    type('LEN FAKI',15,11,113,19,ink)
+    type('FIGURE',250,11,95,19,'#e72842')
+    fill(16,39,332,2,ink)
+    type('TEMPLE',10,44,342,74,ink,'900 100px Arial')
+    type('Ø [PHASE] REMIX',16,132,285,30,ink)
+    c.restore()
     if (jacket) c.drawImage(jacket,1472,2080,552,552)
     else {
         fill(1472,2080,552,552,coral)

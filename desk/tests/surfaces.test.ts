@@ -110,6 +110,9 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
     const hall = await glb('hall')
     expect(hall.nodes.some(n => n.name === 'Booth Xone96 Console')).toBeTrue()
     expect(hall.nodes.some(n => n.name === 'Booth Xone96 Signal')).toBeTrue()
+    for (const part of ['stylus','side','fader']) {
+        expect(hall.nodes.some(n => n.name === 'Booth '+part+' Iron')).toBeTrue()
+    }
     expect(hall.nodes.some(n => n.name.startsWith('Podium'))).toBeTrue()
     expect(hall.nodes.filter(n => n.name.endsWith(' Lens')).map(n => n.name).sort()).toEqual(
         ['Head0 Lens','Head1 Lens','Head2 Lens','Head3 Lens'])
@@ -180,7 +183,7 @@ test('the two sliding doors, warehouse mechanisms and their print surfaces survi
         'BedroomDoor_Solid','Bedroom_Glass','LookingGlass_Solid','Loft_Glass','Wardrobe_Solid',
         'Ellie_Solid','Ellie_Detail','EllieInk_Detail','EllieHead_Solid','EllieLids_Solid','EllieEyes_Solid',
         'EllieLeftIndex_Solid','EllieLeftMiddle_Solid','EllieRightIndex_Solid','EllieRightMiddle_Solid',
-        'Platter_Print','ColdEarth_Print','MoonPalace_Print','Turntable_Solid','Tea_Print','Mosaic_Print','Discovery_Print']) {
+        'Platter_Print','ColdEarth_Print','Temple_Print','Temple_Solid','Crate_Solid','Turntable_Solid','Tea_Print','Mosaic_Print','Discovery_Print']) {
         const node = house.nodes.find(n => n.name === name)
         const primitive = house.meshes[node.mesh].primitives[0]
         expect(house.materials[primitive.material].name).toBe(name.split('_')[1])

@@ -104,7 +104,7 @@ export function markFound(id: EggId) {
 const awards: Partial<Record<ActionId, EggId>> = {
     terminal: 'terminal', notebook: 'notepad', ipod: 'ipod', github: 'octocat', powder: 'powder',
     bagel: 'bagel', r1: 'r1', rx7: 'rx7', emergency: 'backrooms',
-    cabin: 'cabin', ellie: 'ellie', dance_podium: 'podium', fridge: 'cheese',
+    mix_temple: 'mix', cabin: 'cabin', ellie: 'ellie', dance_podium: 'podium', fridge: 'cheese',
 }
 const tried = new Set<ActionId>()
 

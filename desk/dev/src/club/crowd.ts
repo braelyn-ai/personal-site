@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import type { Walk } from './walk'
+import type { Handoff } from './handoff'
 import { gallery } from './guests'
 import { choreographer, crowdLayout, joints, wardrobeSize } from './choreography'
 import { crowdCue } from './steps'
@@ -43,12 +44,12 @@ export async function fillFloor(
     room: THREE.Group, passage: THREE.Group, loader: GLTFLoader, camera: THREE.Camera, state: AppState,
     walk: Walk, uniforms: Record<string, THREE.IUniform>,
     shadows: ReturnType<typeof crowdShadows>,
-    throughDoors: (box: THREE.Box3) => boolean,
+    throughDoors: (box: THREE.Box3) => boolean, handoff: Handoff,
 ) {
     const { scene } = await loader.loadAsync(crowdUrl)
     scene.updateMatrixWorld(true)
     const people = crowdLayout()
-    const palette = choreographer(people.length)
+    const palette = choreographer(people.length,handoff)
     const texture = new THREE.DataTexture(palette.data, joints.length*3, people.length, THREE.RGBAFormat, THREE.FloatType)
     const material = new THREE.ShaderMaterial({
         uniforms: { ...uniforms, poses: { value: texture } }, vertexColors: true, vertexShader,
@@ -279,7 +280,7 @@ export async function fillFloor(
             const dj = role === 'dj'
             const upstairs = role==='gallery' || role==='balcony'
             const ground = upstairs ? gallery.floor : dj ? -23.66 : -27
-            const cx = x+(step?.offset.x ?? 0), cz = z+(step?.offset.y ?? 0)
+            const cx = x+(dj ? handoff.slide : step?.offset.x ?? 0), cz = z+(step?.offset.y ?? 0)
             const mask = casting && (dancing || role==='pillar' || upstairs) ?
                 shadows.affects(cx,cz,ground+7) : 0
             sphere.center.set(cx,ground+7,cz)
@@ -294,7 +295,7 @@ export async function fillFloor(
                 palette.dancePose(i,dancer,beat,1-step.tuck,step)
                 posed.delete(i)
                 changed = true
-            } else if (!posed.has(i)) {
+            } else if (!posed.has(i) || dj && state.temple.performing) {
                 palette.pose(i,dancer,beat)
                 changed = true
                 posed.add(i)

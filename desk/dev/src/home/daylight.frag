@@ -127,23 +127,25 @@ float tyreBlocks(vec3 p) {
 vec3 visor(vec3 p,vec3 n,vec3 v){
     vec3 r=reflect(-v,n);
     float rim=1.-clamp(dot(n,v),0.,1.);
-    vec3 metal=mix(vec3(.86,.235,.006),vec3(1.,.57,.013),smoothstep(-.26,.36,r.y));
-    vec3 tint=mix(metal,vec3(.34,.96,.68),smoothstep(.33,.86,rim+.34*r.y));
+    vec3 metal=mix(vec3(.77,.332,.022),vec3(.95,.693,.086),smoothstep(-.34,.34,r.y));
+    vec3 tint=mix(metal,vec3(.18,.79,.64),smoothstep(.28,.88,rim+.39*r.y));
     vec3 ceiling=p+r*max(0.,7.41-p.y)/max(r.y,.02);
     vec2 grid=abs(fract(ceiling.xz/vec2(2.33,4.33))-.5);
     float roof=1.-smoothstep(.431,.493,max(grid.x,grid.y));
-    float value=.16+smoothstep(-.45,.36,r.y)*.65+smoothstep(-.19,-.135,r.y)*.58;
-    value*=1.-smoothstep(.19,.42,r.y)*(.86-.46*roof);
+    float value=.14+smoothstep(-.49,.42,r.y)*.43+smoothstep(-.22,.04,r.y)*.34;
+    value*=1.-smoothstep(.19,.42,r.y)*(.74-.39*roof);
     // Break the band of amber along the horizon with the uprights
     // and dark lower bays opposite the bike.
     float bay=abs(fract(1.95*atan(r.x,r.z)+p.x*.22)-.5);
     float horizon=1.-smoothstep(.05,.34,abs(r.y+.04));
     value*=1.-horizon*(.17+.59*smoothstep(.34,.39,bay));
     value+=horizon*(1.-smoothstep(.012,.036,abs(bay-.316)))*.5;
-    value+=.96*(1.-smoothstep(.019,.046,abs(r.y-.17)));
-    vec3 panes=windowLight(p,r,.033);
+    // A row of short clerestory lights should end at each column.
+    float lamp=(1.-smoothstep(.012,.036,abs(r.y-.17)))*(1.-smoothstep(.258,.315,bay));
+    value+=.65*lamp;
+    vec3 panes=windowLight(p,r,.29);
     vec3 sun=vec3(3.,2.8,2.4)*pow(max(0.,dot(r,sunDirection)),165.);
-    return tint*(value+2.1*panes)+.26*panes+sun+vec3(.03,.07,.092)*rim;
+    return tint*(value+1.49*panes)+.119*panes+sun+vec3(.01,.048,.069)*rim;
 }
 
 #ifdef CAMERA
@@ -286,6 +288,12 @@ void main(){
                 gl_FragColor=vec4(col*1.12,1.);
                 return;
             }
+        }
+        // LCDs behind the bike visors. Let the bezels catch the skylight
+        // while keeping the speed and gear legible from the seated angle.
+        if(surface.y>.607 && surface.y<.683 && surface.x>.265 && surface.x<.511) {
+            gl_FragColor=vec4(col*.91,1.);
+            return;
         }
         if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
             // Same centre and arc as the 0–9k dial in details.ts. Draw
@@ -499,17 +507,27 @@ void main(){
     }else if(kind==41){
         vec2 rim=vec2(-p.z-2.931,p.x+8.884);
         float row=(p.y-.839)/.00325;
-        float phase=(atan(rim.y,rim.x)+spin)*.159155*(143.+7.*floor(row));
+        float marks=(143.+7.*floor(row))*.159154943;
+        float phase=(atan(rim.y,rim.x)+spin)*marks;
+        // Measure the pixel footprint before the angle seam and row steps.
+        float span=max(fwidth(row),length(fwidth(rim))*marks/max(.001,length(rim)));
         float dotSize=length((fract(vec2(phase,row))-.5)*vec2(1.7,1.));
-        float fleck=mix(1.-smoothstep(.19,.42,dotSize),.18,smoothstep(.35,1.1,fwidth(phase)));
+        float fleck=mix(1.-smoothstep(.19,.42,dotSize),.18,smoothstep(.35,1.,span));
         col=vec3(.012+fleck*.55);
         col+=vec3(.83,.03,.008)*fleck*exp(-25.*length(rim-vec2(-.153,.104)));
         rough=.33; reflectivity=.12;
     }else if(kind==13){
         vec2 radial=p.xz-vec2(-8.884,-2.931);
         float rad=length(radial);
-        float groove=.5+.5*cos(rad*1717.);
-        float sheen=pow(.5+.5*sin(2.*atan(radial.y,radial.x)-spin*.4),5.);
+        float phase=rad*1717.;
+        float groove=.5+.5*cos(phase)*(1.-smoothstep(1.5,3.2,fwidth(phase)));
+        // Concentric grooves reflect the windows along two opposite radii.
+        // Only the slight variation in the pressing turns with the label.
+        vec2 spoke=radial/max(rad,.001);
+        vec2 light=v.xz+sunDirection.xz;
+        float alignment=dot(spoke,light)/max(.08,length(light));
+        float pressing=dot(spoke,vec2(cos(spin),-sin(spin)));
+        float sheen=pow(alignment*alignment,5.)*(.89+.11*pressing);
         col+=vec3(.039,.052,.066)*sheen*(.45+.55*groove);
         rough=.2; reflectivity=.17;
     }else if(kind==16){

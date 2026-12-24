@@ -44,7 +44,7 @@ export function record(listener: AudioListener, camera: Camera) {
     let needle: AudioBufferSourceNode | undefined, started = 0, groove = 0
     let file: HTMLAudioElement | undefined
     let input: MediaElementAudioSourceNode | undefined
-    let paused = false, streaming = false, range = 0, playing = false
+    let paused = false, range = 0, playing = false
 
     function unloadDisc() {
         if (!disc) return
@@ -102,7 +102,7 @@ export function record(listener: AudioListener, camera: Camera) {
     }
 
     function cue() {
-        const run = !!range && !paused && !streaming && !document.hidden
+        const run = !!range && !paused && !document.hidden
         const current = file ?? disc
         if (current) {
             if (run && !playing) {
@@ -148,33 +148,24 @@ export function record(listener: AudioListener, camera: Camera) {
         file = undefined
         playing = false
     }
-    const panel = sleeve(
-        active => { streaming = active; cue() },
-        source => {
-            streaming = true
-            cue()
-            stopFile()
-            const audio = new Audio(URL.createObjectURL(source))
-            file = audio
-            audio.addEventListener('playing', () => interact('local_record'), { once: true })
-            audio.loop = true
-            input = ctx.createMediaElementSource(audio)
-            input.connect(filter)
-            audio.onerror = () => {
-                if (file !== audio) return
-                stopFile()
-                streaming = false
-                cue()
-            }
-            paused = false
-            streaming = false
-            cue()
-        },
-    )
-    document.addEventListener('visibilitychange', () => {
+    const panel = sleeve(source => {
+        paused = true
         cue()
-        if (document.hidden) panel.pause()
+        stopFile()
+        const audio = file = new Audio(URL.createObjectURL(source))
+        audio.addEventListener('playing', () => interact('local_record'), { once: true })
+        audio.loop = true
+        input = ctx.createMediaElementSource(audio)
+        input.connect(filter)
+        audio.onerror = () => {
+            if (file !== audio) return
+            stopFile()
+            cue()
+        }
+        paused = false
+        cue()
     })
+    document.addEventListener('visibilitychange',cue)
     let lastGain = -1, lastFilter = -1, lastPan = 2
     function update(x: number,z: number,level: number,cabin = false) {
         if (level || (x < -34 && z > 52 && z < 94)) prepare()
@@ -208,9 +199,8 @@ export function record(listener: AudioListener, camera: Camera) {
     return {
         update,
         get panelOpen() { return panel.visible },
-        get spinning() { return playing || streaming },
+        get spinning() { return playing },
         get title() {
-            if (streaming) return 'Moon Palace · TeeBee & Noisia'
             if (file) return 'local file'
             return backup ? 'Daybreak' : 'Spiralled · Mohican Sun'
         },
@@ -232,13 +222,7 @@ export function record(listener: AudioListener, camera: Camera) {
             paused = !alternate && !paused
             cue()
         },
-        moonPalace() {
-            if (panel.close()) return
-            stopFile()
-            paused = false
-            cue()
-            panel.open()
-        },
+        browse: panel.open,
         close: panel.close,
     }
 }

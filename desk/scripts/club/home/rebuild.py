@@ -33,7 +33,10 @@ def stand():
             tube((x, 154, z), (x, 163, z), 10, alloy, STEEL, 6)
     box(0, 125, -80, 68, 61, 716, enamel, PAINT, 3)
     box(0, 550, -466, 76, 804, 73, enamel, PAINT, 4)
+    snap = (1357, 1059, 274, 84)
+    placard((0, 125, 340), 168, 44, snap)
     for s in (-1, 1):
+        placard((39*s, 590, -466), 210, 51, snap, yaw=s*pi/2, roll=pi/2)
         beam((s*214, 149, -466), (s*30, 365, -466), 32, 34, enamel, PAINT)
         tube((s*48, 160, 307), (s*48, 171, 307), 10, zinc, STEEL, 6)
     box(0, 158, 307, 132, 9, 60, enamel, PAINT, 1)
@@ -54,9 +57,9 @@ def stand():
         box(0, 0, -178, 159, 176, 17, zinc, STEEL, 4)
         for s in (-1, 1):
             for h in (-67, 67):
-                beam((s*44, h*.61, -163), (s*102, h, -163), 22, 16, iron)
-                tube((s*102, h, -177), (s*102, h, -88), 11, steel, STEEL)
-                tube((s*102, h, -184), (s*102, h, -176), 10, bright, STEEL, 6)
+                beam((s*44, h*.61, -163), (s*82, h, -163), 22, 16, iron)
+                tube((s*82, h, -177), (s*82, h, -137), 11, steel, STEEL)
+                tube((s*82, h, -184), (s*82, h, -176), 10, bright, STEEL, 6)
 
 
 def radial(t):
@@ -75,61 +78,188 @@ def chamber(q, offset, y):
     return radial(t)*R + radial(3*t)*E + offset*normal + y*Y
 
 
+# The long flat on +Z carries the exhaust manifold. The paired plugs sit
+# opposite, between the narrow water passages on the back of the casting.
+# Millimetres in the deck plane, relative to the eccentric shaft.
+outline = [
+    (-163,151.5), (-157,151.5), (-150.5,147), (-141.5,133.5), (-137,130),
+    (-131,129), (38,129), (50.5,128), (65.5,125), (80.5,120), (92,115),
+    (106,106), (116.5,97), (127,86), (136,75), (144.5,61.5), (151,46.5),
+    (155,32), (157,18), (158,1.5), (156.5,-15), (153.5,-30), (149.5,-43.5),
+    (143.5,-57), (135.5,-70.5), (128,-80), (119.5,-89), (110.5,-97),
+    (102.5,-102), (98.5,-106.5), (98.5,-112), (104.5,-116), (108.5,-122),
+    (107.5,-129), (104,-135), (97,-139.5), (89.5,-140), (63.5,-135),
+    (47,-132), (-50,-132), (-59,-134), (-73,-139), (-82,-146), (-91,-156),
+    (-98.5,-161), (-107.5,-165), (-124,-167), (-158.5,-167), (-156.5,-156),
+    (-158,-148.5), (-158.5,-141), (-145,-141), (-138.5,-144), (-132.5,-143),
+    (-126.5,-146), (-123.5,-153), (-116.5,-154.5), (-107.5,-152), (-101.5,-148),
+    (-96.5,-138), (-88,-124), (-87.5,-119), (-89.5,-117), (-99.5,-111),
+    (-110.5,-103), (-121,-94), (-129.5,-85), (-136,-76), (-143,-64),
+    (-149.5,-49.5), (-154,-34), (-157,-19.5), (-158.5,-5), (-158.5,10),
+    (-156.5,28), (-152.5,43.5), (-147.5,59), (-146.5,64.5), (-150.5,70.5),
+    (-152.5,77), (-152,84), (-148,90), (-138.5,94), (-135.5,97),
+    (-134.5,102), (-134.5,114), (-136,118.5), (-141.5,121.5), (-155,124), (-162.5,129)
+]
+bolts = [
+    (17,112), (-35.5,110), (-106,79.5), (-128.5,51), (-142,6.5),
+    (-137,-38), (-115.5,-76), (-81.5,-103), (-44.5,-115), (9.5,-114.5),
+    (58,-110), (95.5,-92), (125,-60), (142,-8.5), (136.5,35), (115,73)
+]
+# Cores wrap around the tension bolts, including the dogleg around the
+# leading plug, the three long passages at the exhaust and a gusset pocket.
+cores = [
+    [(128,68), (141,48), (133,46), (127,42), (124,43), (114,61), (117,64), (121,65), (124,70)],
+    [(148,28), (151,8), (151,0), (142,2), (134,1), (130,25), (139,25), (144,29)],
+    [(149,-19), (145,-40), (138,-56), (128,-50), (122,-46), (130,-27), (131,-19)],
+    [(127,-72), (118,-84), (108,-93), (104,-84), (99,-78), (112,-64), (120,-70)],
+    [(83,-88), (86,-97), (93,-103), (82,-110), (74,-92)],
+    [(70,-94), (79,-113), (69,-112), (64,-101), (58,-99)],
+    [(52,-100), (48,-105), (48,-117), (42,-121), (36,-120), (35,-103)],
+    [(31,-103), (32,-121), (23,-120), (20,-116), (18,-109), (11,-103)],
+    [(5,-103), (1,-108), (-2,-121), (-9,-122), (-19,-122), (-18,-104)],
+    [(-23,-105), (-22,-122), (-29,-122), (-34,-118), (-35,-109), (-39,-104),
+     (-47,-105), (-53,-109), (-55,-117), (-60,-120), (-76,-116), (-76,-112),
+     (-71,-106), (-71,-96), (-58,-98), (-46,-100)],
+    [(-102,-76), (-95,-83), (-83,-91), (-89,-95), (-92,-104), (-100,-98),
+     (-115,-88), (-108,-84), (-105,-75)],
+    [(-124,-42), (-118,-55), (-112,-65), (-119,-66), (-124,-72), (-128,-70),
+     (-142,-49), (-133,-49), (-127,-43)],
+    [(-131,-3), (-129,-27), (-138,-28), (-146,-31), (-148,-25), (-151,-3), (-143,-4), (-134,-1)],
+    [(-141,46), (-134,41), (-122,41), (-128,23), (-130,13), (-140,16), (-149,17), (-145,37)],
+    [(-116,78), (-113,72), (-104,68), (-116,53), (-120,55), (-123,61), (-131,63)],
+    [(-92,116), (-92,112), (-108,105), (-122,91), (-126,91), (-126,117)],
+    [(-48,116), (-44,105), (-38,98), (-55,95), (-74,88), (-96,74), (-96,83),
+     (-106,91), (-95,100), (-76,111), (-58,116)],
+    [(8,120), (5,112), (10,101), (-27,100), (-24,109), (-26,119)],
+    [(26,121), (50,119), (68,116), (88,108), (106,96), (115,85), (107,81),
+     (102,74), (82,91), (60,98), (43,103), (25,102), (28,112)]
+]
+
+
+def machined_face(edge, holes, color, kind, axes=(2,0), normals=None):
+    """Triangulate the land between actual apertures, retaining shared edges."""
+    from mathutils.geometry import delaunay_2d_cdt
+    points, loops, planar = [], [], []
+    for loop in [edge, *holes]:
+        indices = list(range(len(points), len(points)+len(loop)))
+        points.extend(loop)
+        flat = [V((p[axes[0]], p[axes[1]])) for p in loop]
+        planar.extend(flat)
+        if sum(a.cross(b) for a,b in zip(flat,flat[1:]+flat[:1])) < 0:
+            indices.reverse()
+        loops.append(indices)
+    _,_,triangles,indices,_,regions = delaunay_2d_cdt(planar, [], loops, 0, .0001)
+    faces = [tuple(indices[i][0] for i in tri) for tri,ids in zip(triangles,regions) if ids==[0]]
+    mesh(points, faces, color, kind, bool(normals), normals=normals)
+
+
+def fillet(corners):
+    """Small foundry radii on the sand cores. Preserve the thin webs."""
+    pts = [V((x,0,z)) for x,z in reversed(corners)]
+    result = []
+    for i,p in enumerate(pts):
+        a,b = pts[i-1]-p, pts[(i+1)%len(pts)]-p
+        u,v = a*min(3/a.length,.36), b*min(3/b.length,.36)
+        if a.normalized().dot(b.normalized())<-.84:
+            result.append(p+(u+v)*.19)
+        else:
+            result.extend([p+u,p+(u+v)*.24,p+v])
+    return result
+
+
+def move_edge(loop, width, y):
+    """Parallel chamfer along a clockwise outline, as viewed from above."""
+    moved = []
+    for i,p in enumerate(loop):
+        a = Y.cross(p-loop[i-1]).normalized()
+        b = Y.cross(loop[(i+1)%len(loop)]-p).normalized()
+        moved.append(p+(a+b)*(width/(1+a.dot(b)))+Y*(y-p.y))
+    return moved
+
+
 def jacket():
-    # A machined fire ring and a broken-up outer land. Each cell has the
-    # same twelve boundary vertices, with a round stud bore or a longer,
-    # rounded rectangular water passage cut through it.
-    cells = 36
-    per_cell = tau/cells
-    # Twelve points around a square, starting at its outside right corner.
-    square = [(1, 1), (1, 1/3), (1, -1/3), (1, -1), (1/3, -1), (-1/3, -1),
-              (-1, -1), (-1, -1/3), (-1, 1/3), (-1, 1), (-1/3, 1), (1/3, 1)]
-    for i in range(cells):
-        water = i % 2 == 1
-        q = (i+.5)*per_cell
-        axis = (chamber(q, 1, 0) - chamber(q, 0, 0)).normalized()
-        tangent = axis.cross(Y)
+    # Keep a bright, continuous chrome edge where the rotor's tips run.
+    def ring_at(offset,y):
+        return [chamber(i*tau/144, offset, y) for i in range(144)]
+    throat = ring_at(0,-1.2)
+    inner = ring_at(3.2,0)
+    sleeve = ring_at(.9,0)
+    seal = ring_at(1.7,0)
+    band(throat, sleeve, 0xa5957d, SATIN)
+    band(sleeve, seal, 0x806344, OILED)
+    band(seal, inner, 0x473224, OILED)
+    holes = [inner]
 
-        def edge(size, y):
-            if not water:
-                # The spacing along the curved land changes, but the
-                # through-bolt drillings themselves stay circular.
-                p = chamber(q, 18.5, y)
-                return [p + (axis*v+tangent*u).normalized()*(size*12) for u, v in square]
-            def point(u, v):
-                s = size/(u**4 + v**4)**.25
-                return chamber(q + u*s*per_cell*.5, 18.5 + 12.5*v*s, y)
-            return [point(u, v) for u, v in square]
+    def drilling(x,z,r,collar=False):
+        count = 16 if r>=7 else 12
+        def circle(y,radius):
+            return [V((x,y,z))+radial(tau*i/count)*radius for i in range(count)]
+        lip = circle(0,r+.65)
+        land = circle(-.85,r)
+        wall = circle(-34 if r>2 else -9,r)
+        if 4 < r < 6:
+            seat = circle(0,r+1.4)
+            holes.append(seat)
+            band(lip,seat,0x89725a if z>0 else 0x75634d,OILED)
+        else:
+            holes.append(lip)
+        band(land,lip,0x9b8669,SATIN)
+        band(wall,land,0x513b28,STEEL,True)
+        mesh(wall,[tuple(reversed(range(count)))],0x19130e)
+        if collar:
+            # Thin-walled tubular dowels stay in the two opposing bosses.
+            lathe((x,0,z),Y,[(-6,r-.1),(2.6,r-.1),(3.1,r-.5),(3.1,r-1.6),
+                             (2.6,r-2),(-7,r-2)],0x5c5143,STEEL,16,False)
+    for x,z in bolts:
+        drilling(x,z,5.55)
+    drilling(-137.5,79,7.9,True)
+    drilling(95,-125,7.9,True)
+    drilling(-134,-156,5.9)
+    drilling(-62.5,124.5,1.65)
 
-        border = [chamber(q + u*.5*per_cell, 18.5+12.5*v, 0) for u, v in square]
-        aperture = .868 if water else .55
-        lip = edge(aperture, 0)
-        inside = edge(aperture-.09, -1.7)
-        bottom = edge(aperture-.15, -29 if water else -19)
-        band(lip, border, tint(0xb9a68b, .95+.06*cos(i*4.62)), CAST)
-        band(inside, lip, 0xd7b98a if not water else 0x816345, SATIN)
-        band(bottom, inside, oxide if not water else 0x473220, STEEL, True)
-        mesh(bottom, [tuple(reversed(range(12)))], oil)
-        if i in (4, 16, 24, 32):
-            # Two locating dowels and two studs still in the casting.
-            p = chamber(q, 18.5, 0)
-            if i < 17:
-                lathe(p, Y, [(-7, 6), (9, 6), (9, 4.5), (-4, 4.5)], alloy, STEEL, 10, False)
-            else:
-                tube(p-Y*7, p+Y*23, 4.7, iron_plate, STEEL)
-                for k in range(4):
-                    tube(p+Y*(14+2*k), p+Y*(15+2*k), 5, steel, SATIN, 9)
-    def loop(r, y):
-        return [chamber(i*tau/(cells*3), r, y) for i in range(cells*3)]
-    for a, b, color, kind in [
-        ((0,-79), (0,-5), 0x5e4934, OILED), ((0,-5), (0,0), 0x956a3e, STEEL),
-        ((0,0), (2,0), alloy, SATIN), ((2,0), (3,0), oil, STEEL),
-        ((3,0), (6,0), 0xae8755, OILED), ((31,0), (34,0), 0xbea680, OILED),
-        ((34,0), (35,-2), casting, CAST)
+    # Seal grooves dogleg around the two returns of the mounting foot.
+    for path in [
+        [(-155,130),(-146,129),(-141,127),(-138,125),(-135,124),(-128,124)],
+        [(-81,-123),(-90,-142),(-94,-150),(-99,-156),(-106,-160),(-114,-162),(-125,-162)],
+        [(-144,-163),(-154,-163)]
     ]:
-        band(loop(*a), loop(*b), color, kind, a[0]==b[0])
-    # Bottom of the open chamber, visible through the gaps at the flanks.
-    mesh(loop(0, -79), [tuple(reversed(range(cells*3)))], 0x35240f, OILED)
+        centres = [V((x,0,z)) for x,z in path]
+        offsets = [Y.cross(centres[min(j+1,len(path)-1)]-centres[max(j-1,0)]).normalized()
+                   for j in range(len(path))]
+        def track(r,y):
+            pairs = list(zip(centres,offsets))
+            return [p+n*r+Y*y for p,n in pairs] + [p-n*r+Y*y for p,n in reversed(pairs)]
+        groove = track(.95,0)
+        base = track(.55,-.92)
+        holes.append(groove)
+        band(base,groove,0x756456,STEEL)
+        machined_face(base,[],0x312118,MATTE)
+
+    for i,points in enumerate(cores):
+        lip = fillet(points)
+        throat = move_edge(lip,-.6,-1.15)
+        # Shallow, curved bridges over the exhaust liner and the plug bosses.
+        if i==16:
+            floor = [V((p.x,-12-.016*(p.x+65)**2,p.z)) for p in throat]
+            shade = 0x745f46
+        else:
+            depth = 22 if i in (6,7,8,9) else 39 if i==15 else 52
+            floor = [V((p.x,-depth,p.z)) for p in throat]
+            shade = 0x302319
+        holes.append(lip)
+        band(throat,lip,0x85694d,STEEL)
+        band(floor,throat,0x544032,CAST,True)
+        normals = [V((.032*(p.x+65),1,0)).normalized() for p in floor] if i==16 else None
+        machined_face(floor,[],shade,STEEL,normals=normals)
+    # Thin ribs set back inside the water jackets, below the deck.
+    for x,z,u,v in [(151,14,132,13), (147,-38,127,-30), (118,-86,104,-72),
+                    (-99,-101,-91,-84), (-133,-64,-116,-55), (-150,-16,-130,-15),
+                    (-147,34,-124,30), (71,115,62,97), (95,103,84,89)]:
+        tube((x,-10,z),(u,-10,v),1.6,0x847564,STEEL,6)
+    outer = [V((x,0,z)) for x,z in reversed(outline)]
+    machined_face(move_edge(outer,-1.2,0),holes,0x756859,OILED)
+    floor = ring_at(0,-79)
+    mesh(floor,[tuple(reversed(range(len(floor))))],0x42321d,OILED)
 
 
 def rotor():
@@ -212,80 +342,187 @@ def eccentric():
     tube((0, -4, 21), (0, -4, 22.25), 3.1, oil, MATTE, 9)
 
 
-def ports(y):
-    """Gasket face, recessed exhaust port and threaded manifold studs."""
-    box(0, y, 122, 196, 74, 15, casting, CAST, 4)
-    box(0, y, 130, 188, 69, 6, iron_plate, OILED, 2)
-    # Pull the oval out to the corners of the mounting pad.
-    angles = [i*tau/24 for i in range(24)]
-    loops = []
-    for z, w, h, square in [(132, 45, 32, True), (144, 45, 32, True),
-                            (145, 43, 30, True), (145, 32, 24, False),
-                            (143, 30, 22, False), (133.4, 28, 20, False)]:
-        edge = []
-        for a in angles:
-            c, s = cos(a), sin(a)
-            scale = 1/max(abs(c), abs(s)) if square else 1
-            edge.append((-9+w*c*scale, y+h*s*scale, z))
-        loops.append(edge)
-    for i, (color, kind) in enumerate([(casting, CAST), (alloy, STEEL), (casting, CAST),
-                                       (bronze, OILED), (0x4b3325, CAST)]):
-        band(loops[i], loops[i+1], color, kind)
-    mesh(loops[-1], [tuple(range(24))], 0x190f0b)
-    for side in (-1, 1):
-        x = -9+side*63
-        box(x, y, 137, 36, 64, 15, casting, CAST, 2)
-        for h in (-20, 20):
-            p = V((x, y+h, 144))
-            tube(p, p+Z*2, 8, oxide, STEEL, 10)
-            length = 48 if side*h < 0 else 37
-            tube(p, p+Z*length, 4.5, 0x685846, STEEL, 8)
-            for k in range(7):
-                tip = p+Z*(length-2*k)
-                tube(tip-Z, tip, 4.9, alloy, SATIN, 8, 4.4, False)
-        tube((x, y, 144), (x, y, 145), 6.5, oil, MATTE, 9)
+# Sector limits on the liner, port centre, outer face sign, bore radii.
+# Each port joins the actual cut in the liner to one in the casting wall.
+ports = [(44,54,-65,1,16,15), (100,106,-21,-1,5,4.7), (113,117,33,-1,3.8,3.3)]
+
+
+def port_rim(port, z, width, height):
+    lo,hi,x,s,_,_ = port
+    n = 2*(hi-lo+2)
+    return [V((x+s*width*cos(i*tau/n),-40+height*sin(i*tau/n),z)) for i in range(n)]
+
+
+def liner():
+    # Keep whole strips between the ports. Around each window, join the
+    # curved wall to the machined opening at the same angular resolution.
+    def at(j,y):
+        return chamber(j*tau/144,0,y)
+    def wall(a,b,closed=False):
+        # Continuity of the ground chrome surface is especially visible in
+        # grazing window reflections across a plug opening.
+        points = [at(j,y) for j,y in a+b]
+        normals = [at(j,y)-chamber(j*tau/144,1,y) for j,y in a+b]
+        n = len(a)
+        faces = [(j,(j+1)%n,n+(j+1)%n,n+j) for j in range(n if closed else n-1)]
+        mesh(points,faces,0x655447,OILED,True,normals=normals)
+    for i,port in enumerate(ports):
+        lo,hi,x,s,w,h = port
+        stop = ports[(i+1)%len(ports)][0] + (144 if i==len(ports)-1 else 0)
+        wall([(j,-79) for j in range(hi,stop+1)],[(j,-1.2) for j in range(hi,stop+1)])
+        rim = [(lo,-40)] + [(j,-1.2) for j in range(lo,hi+1)]
+        rim += [(hi,-40)] + [(j,-79) for j in range(hi,lo-1,-1)]
+        entry = []
+        for p in port_rim(port,0,w,h):
+            # Invert the monotone X section to stay exactly on the bore.
+            a,b = lo,hi
+            for _ in range(17):
+                j = (a+b)*.5
+                if s*(at(j,0).x-p.x)>0:
+                    a = j
+                else:
+                    b = j
+            entry.append(((a+b)*.5,p.y))
+        wall(entry,rim,True)
+        entry = [at(j,y) for j,y in entry]
+        bevel = [p*.93+V((x,-40,p.z))*.07+Z*(s*1.6) for p in entry]
+        band(bevel,entry,0x75624e,SATIN,True)
+        shoulder = port_rim(port,s*103,w*.93,h*.93)
+        band(shoulder,bevel,0x382c23,CAST,True)
+
+
+def port_side(port):
+    """Oval exhaust liner and two counterbored spark plug wells."""
+    _,_,x,s,w,h = port
+    def rim(depth,rx,ry):
+        return port_rim(port,s*depth,rx,ry)
+    last = rim(103,w*.93,h*.93)
+    if s==1:
+        steps = [(124,18,16,0x38271d,CAST), (131,20,17,0x73523c,CAST),
+                 (134,21,18,0x826749,OILED), (134.5,26,22,0x766556,STEEL),
+                 (134.5,27,23,0x40301d,OILED), (133,28,24,0xb5a186,SATIN)]
+    else:
+        steps = [(106,w,h,0x3f3023,STEEL), (106,6.6,6.6,0x90725a,STEEL),
+                 (121,6.6,6.6,0x403228,STEEL), (121,10.4,10.4,0x715741,OILED),
+                 (131,11,11,0x564633,CAST), (135,11,11,0x604634,CAST),
+                 (136,12,12,0xb09e80,SATIN), (136,13.2,13.2,0xa38d6e,OILED),
+                 (131,13.8,13.8,casting,CAST)]
+        for k in range(5):
+            ring((x,-40,-109-k*2),Z,6.45,.38,0x927c60,STEEL,12,4)
+    for d,rx,ry,tone,finish in steps:
+        current = rim(d,rx,ry)
+        band(current,last,tone,finish,True)
+        last = current
+    return last
+
+
+def manifold(face):
+    # The mounting pad is part of the end wall. The oval collar and the
+    # shallow exhaust-stained blind holes are machined into its face.
+    corners = [(-127,-58),(-125,-64),(-98,-65),(-87,-72),(-41,-72),
+               (-31,-64),(28,-63),(34,-58),(34,-22),(29,-15),
+               (-31,-15),(-41,-8),(-87,-8),(-99,-14),(-125,-16),(-127,-21)]
+    pad = [V((x,y,128)) for x,y in corners]
+    machined_face(face,[pad],casting,CAST,(0,1))
+    front = [p+Z*5 for p in pad]
+    band(pad,front,casting,CAST)
+    cutouts = [port_side(ports[0])]
+    for x,y in [(-104,-39),(-23,-41),(15,-40)]:
+        def circle(z,r):
+            return [V((x+r*cos(a),y+r*sin(a),z)) for a in (j*tau/12 for j in range(12))]
+        lip = circle(133,5.6)
+        floor = circle(119,4.8)
+        band(lip,floor,oxide,STEEL,True)
+        mesh(floor,[tuple(range(12))],oil)
+        cutouts.append(lip)
+    machined_face(front,cutouts,0x847b71,STEEL,(0,1))
+    for x,y,length in [(-117,-41,32),(-2,-39,36),(27,-32,23)]:
+        p = V((x,y,133))
+        lathe(p,Z,[(-1,7),(1,7),(1.6,4.5),(length-1,4.5),(length,4)],0x755c45,STEEL,12)
+        for k in range(7):
+            tip = p+Z*(length-1-1.6*k)
+            tube(tip-Z*.85,tip,4.9,0x98846a,SATIN,10,4.4,False)
+
+
+def casting_wall():
+    # The outer ribs and the darker side irons follow the unequal lobes,
+    # including the feet and the narrow return around the rear mounting ear.
+    edge = [V((x,0,z)) for x,z in reversed(outline)]
+    def at(width,y):
+        return move_edge(edge,width,y)
+    band(at(-1.2,0),at(0,-1.2),0xaa977e,STEEL)
+    band(at(0,-1.2),at(0,-4),casting,CAST,True)
+    band(at(0,-4),at(-1,-5),0x6a5848,STEEL)
+    top,bottom = at(-1,-5),at(-1,-74)
+    sides = []
+    for i,p in enumerate(edge):
+        j = (i+1)%len(edge)
+        panel = [top[i],top[j],bottom[j],bottom[i]]
+        if p.z==edge[j].z==129:
+            manifold(panel)
+        elif p.z==edge[j].z==-132:
+            machined_face(panel,[port_side(port) for port in ports[1:]],casting,CAST,(1,0))
+        else:
+            n = len(edge)
+            sides.append((i,j,n+j,n+i))
+    mesh(top+bottom,sides,0x908679,CAST,True)
+    # Cast-in ribs over the tension-bolt bosses, easing out at both ends.
+    for i in (3,4,5,6,7,11,12,13,14,15):
+        x,z = bolts[i]
+        p = V((x,0,z))
+        def nearest(a,b):
+            d = b-a
+            return a+d*min(1,max(0,(p-a).dot(d)/d.length_squared))
+        q = min((nearest(a,b) for a,b in zip(edge,edge[1:]+edge[:1])),key=lambda v:(v-p).length)
+        direction = (q-p).normalized()
+        span = direction.cross(Y)
+        profile = [(-8,-3.5),(-6,1),(-3,3),(3,3),(6,1),(8,-3.5)]
+        strip([[q+span*u+direction*(v-d)+Y*y for u,v in profile]
+               for y,d in [(-5,3.8),(-12,0),(-67,0),(-74,3.8)]],0x968b79,CAST,True)
+    band(bottom,at(0,-75),0x968878,STEEL)
+    band(at(0,-75),at(0,-78),casting,CAST,True)
+    band(at(0,-78),at(-1,-79),oxide,OILED)
+    band(at(-1,-79),at(-1,-81),oil)
+    band(at(-1,-81),at(-.2,-82),0x6d5f52,STEEL)
+    band(at(-.2,-82),at(-.2,-123),iron_plate,CAST,True)
+    band(at(-.2,-123),at(-1.2,-124),0x6d5f52,STEEL)
+    band(at(-1.2,-124),at(-1.2,-126),oil)
+    # Webbed reliefs below the two overhanging toes of the casting.
+    for shape in [
+        [(-143,-151),(-133,-117),(-103,-98),(-86,-121),(-103,-150),(-120,-161)],
+        [(-152,128),(-116,122),(-122,85),(-141,86),(-137,103),(-138,116)]]:
+        upper = [V((x,-46,z)) for x,z in shape]
+        lower = [p-Y*8 for p in upper]
+        if sum(a.z*b.x-b.z*a.x for a,b in zip(upper,upper[1:]+upper[:1]))>0:
+            upper.reverse()
+            lower.reverse()
+        band(upper,lower,casting,CAST)
+        mesh(upper,[tuple(reversed(range(len(upper))))],0x786347,CAST)
+        mesh(lower,[tuple(range(len(lower)))],oxide,CAST)
+    # Recessed intake windows on the irons between the rotor housings.
+    for s in (-1,1):
+        box(-8,-102,s*131.5,168,38,12,iron_plate,CAST,3)
+        for x in (-52,36):
+            box(x,-102,s*138,48,27,4,oil,STEEL,2)
+            box(x,-102,s*140,40,21,2,ink,MATTE)
+        for x in (-80,-8,64):
+            tube((x,-102,s*135),(x,-102,s*144),6,steel,STEEL,6)
 
 
 def block():
-    # Alternating cast aluminium housings and dark centre/rear irons.
-    def shell(height, radius, count=54):
-        return [chamber(i*tau/count, radius, height) for i in range(count)]
-    for h in (0, -126):
-        band(shell(h-2 if h==0 else h, 35, 108), shell(h-79, 35, 108), casting, CAST, True)
-        for y in (h-6, h-74):
-            band(shell(y+2, 35), shell(y, 38), alloy, STEEL)
-            band(shell(y, 38), shell(y-3, 38), 0x958975, STEEL, True)
-            band(shell(y-3, 38), shell(y-3, 35), iron_plate)
-        band(shell(h-79, 35, 108), shell(h-81, 37, 108), oil)
-        band(shell(h-81, 37, 108), shell(h-123, 37, 108), iron_plate, CAST, True)
-        band(shell(h-123, 37, 108), shell(h-126, 35, 108), oxide)
-        # Ribs and the cast bosses on either side of the water jacket.
-        for side in (-1, 1):
-            for j in range(-2, 3):
-                q = j*.25 + (0 if side>0 else pi)
-                p = chamber(q, 37, h-74)
-                tube(p, p+Y*69, 6 if j%2 else 9, 0x968b79, CAST, 9)
-                tube(p-Y*46, p-Y*6, 8, iron_plate, CAST, 8)
-                if j%2 == 0:
-                    tube(p+Y*68, p+Y*72, 7, alloy, STEEL, 6)
-            for k in range(3):
-                y = h-20-19*k
-                box(side*154, y, 0, 10, 4, 69, casting, STEEL, 1.4)
-            box(103*side, h-39, -106, 36, 70, 19, casting, CAST, 3)
-            # Side ports recessed into the iron behind each rotor housing.
-            box(0, h-102, side*126, 179, 42, 17, iron_plate, CAST, 4)
-            for x in (-51, 51):
-                box(x, h-102, side*135, 49, 27, 4, oil, STEEL, 2)
-                box(x, h-102, side*137, 41, 22, 2, ink, MATTE)
-            for x in (-86, 0, 86):
-                tube((x, h-102, side*129), (x, h-102, side*140), 7, steel, STEEL, 6)
-            tube((side*149, h-102, 0), (side*168, h-102, 0), 12, oxide, CAST, 10)
-            tube((side*167, h-102, 0), (side*176, h-102, 0), 9, alloy, SATIN, 6)
-        box(0, h-40, -125, 171, 75, 11, casting, CAST, 2)
-        ports(h-40)
-    back = shell(-252, 35, 108)
-    mesh(back, [tuple(range(len(back)))], iron_plate, STEEL)
-    lathe((0, -284, 0), Y, [(-15, 23), (0, 32), (3, 76), (10, 96), (32, 96)], iron_plate, STEEL, 24)
+    for h in (0,-126):
+        with group(None,(0,h,0)):
+            casting_wall()
+            if h==0:
+                liner()
+            else:
+                for port in ports:
+                    _,_,_,s,w,hole = port
+                    stop = port_rim(port,s*103,w*.93,hole*.93)
+                    mesh(stop,[tuple(range(len(stop)))],ink)
+    back = move_edge([V((x,0,z)) for x,z in reversed(outline)],-1.2,-252)
+    mesh(back,[tuple(range(len(back)))],iron_plate,STEEL)
+    lathe((0,-284,0),Y,[(-15,23),(0,32),(3,76),(10,96),(32,96)],iron_plate,STEEL,24)
 
 
 def build_rebuild():

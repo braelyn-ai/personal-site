@@ -568,11 +568,12 @@ for x in (-9, -4.5, 0, 4.5, 9):
             tube((x+dx, y, 97.17), (x+dx, y, 96.91), .18, zinc, 8)
         box(x-.38, y, 97.13, .97, .16, .12, 0xadff94, 'Signal')
 sys.path.insert(0, str(Path(__file__).parent))
-from turntable import player, record
+from turntable import player, record, tonearm, vinyl
 
 # Both decks face the DJ. Keep the two 452 x 352 mm faceplates clear
 # of the Xone at the same scale as the channel strips.
 def at_deck(x, side):
+    global zone
     unit = .0155
     def point(p):
         return x+(p[0]-226)*unit, -15.485+p[1]*unit, 100.3+(p[2]-176)*unit
@@ -580,8 +581,14 @@ def at_deck(x, side):
         box(*point((u,y,z)),w*unit,h*unit,d*unit,color,'Deck' if plate else 'Signal' if led else 'Iron')
     def part(a,b,r,color,n,r2=None,led=False):
         tube(point(a),point(b),unit*r,color,n,'Signal' if led else 'Iron',unit*r2 if r2 else None)
-    player(case,part,slider=4.5*side)
-    record(part,0xc5653c if side<0 else 0x449fa1)
+    player(case,part,slider=4.5*side,fixed_arm=side<0)
+    record(part,0xc5653c if side<0 else None)
+    if side>0:
+        zone = 'Booth stylus'
+        tonearm(part)
+        zone = 'Booth side'
+        vinyl(part,0x449fa1)
+        zone = 'Booth'
 
 for sign in (-1, 1):
     at_deck(sign*6.28,sign)
@@ -598,9 +605,11 @@ for sign in (-1, 1):
     tube(p,(x-sign*.35,-13.51,101.15),.468,0xffe4bd,18,'Amber')
 
 # Keep the thin panels out of the cabinet bevel.
-from console import console
+from console import console, crossfader
 zone = 'Booth Xone96'
-console(box,tube,geometry)
+bar = console(box,tube,geometry)
+zone = 'Booth fader'
+crossfader(bar)
 zone = 'Booth details'
 ivory = 0xD5D1B6
 for sign in (-1,1):
