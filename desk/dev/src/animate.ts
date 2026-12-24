@@ -9,7 +9,7 @@ import { Oscilloscope } from '../../src/meshes/Oscilloscope'
 import { updateIpodScreen } from './objects/IpodClassic'
 import type { Walk } from './club/walk'
 import { inspecting } from './club/walk'
-import { beatClock } from './club/rhythm'
+import { danceClock } from './club/rhythm'
 import { updateCamera } from './animations/cameraAnimation'
 import { updateRaveLights } from './animations/raveLights'
 import { updateEffects } from './animations/effects'
@@ -42,6 +42,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
     const lungeStart = new THREE.Vector3()
     let lungeStartTime: number | null = null
     const baseRotation = new THREE.Euler()
+    const danceBeat = danceClock()
 
     function animate(): void {
         requestAnimationFrame(animate)
@@ -52,7 +53,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         const time = Date.now() * 0.001
 
         state.temple.update(time,state.softLights,document.hidden)
-        state.beat = beatClock(state.track,time)
+        state.beat = danceBeat(state.track,performance.now()*.001)
         state.trip = state.pixelationAnimationStartTime ?
             exposure(time - state.pixelationAnimationStartTime * .001, state.softLights, state.untilKick, state.tripPeriod) : undefined
         updateCamera(camera, controls, state, deps.walk)

@@ -5,6 +5,7 @@ import record from './disc.svg?raw'
 
 const delivery = {
     deliver: ['give Temple to the DJ','club · front of the booth'],
+    loading: ['loading Temple','the current record keeps playing'],
     cue: ['cueing Temple','Len Faki · Ø [Phase] Remix'],
     mix: ['mixing in Temple','Len Faki · Ø [Phase] Remix'],
 }
@@ -58,7 +59,7 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
         const hidden = state.isIntro || state.isEmergencyStopped
         if (hidden) toast.hidden = true
         const current = hidden ? 'idle' : quest.progress
-        const side = hidden ? 'shelf' : temple.progress
+        const side = hidden ? 'shelf' : temple.loading && temple.performing ? 'loading' : temple.progress
         const atEngine = current === 'install' && hoodOpen()
         const key = (atEngine ? 'engine' : current) + side
         if (previous === key) return

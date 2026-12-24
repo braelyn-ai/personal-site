@@ -233,6 +233,54 @@ async function desktop(browser, url) {
     console.log('Passed desktop Space, mouse look, E on the stairs, warehouse recovery and cursor restoration.')
 }
 
+// A WebKit blob URL can jump into the outro with no error or change in
+// currentTime. Measure the actual output over a loud section while offline.
+async function checkTemple(browser) {
+    const page = await browser.newPage()
+    const url = new URL('/temple-test',server.resolvedUrls.local[0]).href
+    await page.route(url,r => r.fulfill({ contentType:'text/html', body:'<button>Play</button>' }))
+    await page.goto(url)
+    await page.evaluate(async () => {
+        const { fetchTemple, templeSource } = await import('/dev/src/club/templeMedia.ts')
+        const deck = new Audio(await templeSource(await fetchTemple()))
+        const ctx = new AudioContext()
+        const meter = ctx.createAnalyser(), mute = ctx.createGain()
+        mute.gain.value = 0
+        ctx.createMediaElementSource(deck).connect(meter).connect(mute).connect(ctx.destination)
+        const peaks = Array(8).fill(0)
+        const samples = new Float32Array(meter.fftSize)
+        window.result = new Promise((resolve,reject) => {
+            deck.onerror = () => reject(deck.error)
+            document.querySelector('button').onclick = () => {
+                ctx.resume()
+                deck.currentTime = 216
+                deck.play().catch(reject)
+                const measure = () => {
+                    const i = Math.floor(deck.currentTime)-224
+                    if (i >= peaks.length) {
+                        deck.pause()
+                        resolve(peaks)
+                        return
+                    }
+                    if (i >= 0 && !deck.seeking) {
+                        meter.getFloatTimeDomainData(samples)
+                        peaks[i] = Math.max(peaks[i],...samples)
+                    }
+                    requestAnimationFrame(measure)
+                }
+                measure()
+            }
+        })
+    })
+    await page.context().setOffline(true)
+    await page.locator('button').click()
+    await page.waitForFunction(() => window.result, null, { timeout:45_000 })
+    const peaks = await page.evaluate(() => window.result)
+    assert.ok(peaks.every(p => p > .05), `Missing Temple audio from 3:44 to 3:52. Peaks ${peaks}`)
+    await page.close()
+    console.log('Passed offline Temple playback across 3:46.')
+}
+
 const server = await createServer({
     server: { host: '127.0.0.1', port: 0, open: false, hmr: false },
     define: { 'import.meta.env.VITE_API_URL': JSON.stringify('http://127.0.0.1:8000') },
@@ -244,7 +292,9 @@ try {
     browser = process.argv.includes('--webkit')
         ? await webkit.launch({ headless: !headed })
         : await chromium.launch({ headless: !headed, args: ['--enable-unsafe-swiftshader'] })
-    if (process.argv.includes('--desktop')) {
+    if (process.argv.includes('--temple')) {
+        await checkTemple(browser)
+    } else if (process.argv.includes('--desktop')) {
         await desktop(browser, new URL(process.argv.includes('--dev') ? '/dev' : '/', server.resolvedUrls.local[0]).href)
     } else {
         await touch(browser)

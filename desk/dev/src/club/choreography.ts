@@ -229,7 +229,7 @@ export function choreographer(count: number, handoff?: Handoff) {
         segment(at,a,b,start,hinge)
         segment(at+1,b,c,hinge,goal)
     }
-    function finishHand(at: number, side: number, roll: number, dx: number, dy: number, dz: number, player=false, listen=0) {
+    function finishHand(at: number, side: number, roll: number, dx: number, dy: number, dz: number, player=false, listen=0, grip=0) {
         const { s,shoulder,elbow,wrist,upper,unroll } = limbs[side]
         reach.subVectors(goal,hinge).normalize()
         // Share the bend plane between both links. A world-space up
@@ -242,12 +242,17 @@ export function choreographer(count: number, handoff?: Handoff) {
             radial.copy(upperArm).negate()
         }
         wristFrame(q,reach,radial,roll)
-        swing.copy(q).multiply(unroll)
-        joint(at+4,elbow,hinge,swing)
         aim.set(dx,dy,dz).normalize()
         if (player) aim.lerp(reach,.24).normalize()
-        swing.setFromUnitVectors(reach,aim)
-        q.premultiply(swing)
+        if (grip && handoff) {
+            // Turn the forearm with the palm. Twisting only the hand
+            // would pinch the wrist at the edge of the wristband.
+            wristFrame(cue,aim,handoff.normal,-s*handoff.roll)
+            cue.premultiply(swing.setFromUnitVectors(aim,reach))
+            q.slerp(cue,grip)
+        }
+        joint(at+4,elbow,hinge,swing.copy(q).multiply(unroll))
+        q.premultiply(swing.setFromUnitVectors(reach,aim))
         if (listen) q.slerp(cue.setFromRotationMatrix(matrices[2]).multiply(cupGrip),smoothstep(listen,.28,.97))
         joint(at+5,wrist,goal,q)
     }
@@ -547,9 +552,10 @@ export function choreographer(count: number, handoff?: Handoff) {
                     handoff.wrist(dest,reach,s)
                     goal.lerp(dest,handling)
                     aim.lerp(reach,handling)
+                    radial.lerp(dest.set(.79*s,-.34,-1.09),handling*handoff.controls)
                 }
                 reachGoal(at+3,shoulder,elbow,wrist,radial.x,radial.y,radial.z)
-                finishHand(at,side,s*(1.25-.77*listen),aim.x,aim.y,aim.z,false,listen)
+                finishHand(at,side,s*(1.25-.77*listen),aim.x,aim.y,aim.z,false,listen,handling && handoff ? handoff.grip : 0)
                 continue
             }
 

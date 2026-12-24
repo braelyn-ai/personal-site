@@ -2,10 +2,17 @@ import type { records } from './records'
 import { beatClock, periodOf, temple } from './rhythm'
 import { mixBeats, needleDown, type TempleQuest } from './templeQuest'
 import { MathUtils } from 'three'
-import templeUrl from './assets/temple.mp3?url'
+import { fetchTemple, templeSource } from './templeMedia'
 
 const duration = 336.5
-// Measured at -6.9 LUFS with true peaks above 0 dBFS. Pad the incoming
+// A fully buffered decoder may stop reporting progress briefly under
+// load. A seek or the first frame can take longer still.
+function stallSeconds(deck: HTMLAudioElement, position: number) {
+    if (!position || deck.seeking) return 3
+    return !deck.paused && deck.readyState >= 3 ? 1.5 : .7
+}
+
+// Measured at -7.3 LUFS with true peaks above 0 dBFS. Pad the incoming
 // master before the handoff so the kick has space on the shared room bus.
 const trim = .56
 
@@ -22,10 +29,14 @@ export function faders(t: number) {
     }
 }
 
+function preload(ready: (src: string) => void, fail: () => void) {
+    void fetchTemple().then(templeSource).then(ready).catch(fail)
+}
+
 // Cue from the next bar. The requested record has its own decoder and
 // never participates in the automatic two-side rotation.
 export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, quest: TempleQuest,
-    resident: () => ReturnType<typeof records>, fallback: () => boolean) {
+    resident: () => ReturnType<typeof records>, fallback: () => boolean, load = preload) {
     function channel() {
         const low = ctx.createBiquadFilter(), gain = ctx.createGain()
         low.type = 'lowshelf'
@@ -40,8 +51,10 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
     let phase: 'idle' | 'prime' | 'armed' | 'running' | 'live' | 'retired' = 'idle'
     let outgoing = 1, incoming = 0, speed = 1, bar = -1
     let position = 0, retryAt = -1, offset = 0, primeTime = 0
-    let beatCount = mixBeats, reported = 0, lastProgress = 0, lastFrame = 0
-    let primeHead = 0
+    let beatCount = mixBeats, reported = 0, stalledAt = -1, lastFrame = 0
+    let primeHead = 0, attempt = 0
+    let suspended = false
+    let src = ''
     function set(t: number) {
         const mix = faders(t)
         outgoing = mix.out
@@ -55,44 +68,48 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
     }
 
     function fail() {
-        if (!guest) return
-        // Leave the resident audible if the requested file was unavailable.
-        // After the handoff, never jump to another side on a network error.
-        if (!quest.performing) return
+        if (!guest || (!quest.performing && phase !== 'live')) return
+        const interrupted = phase === 'live'
         phase = 'idle'
+        attempt++
         guest.onloadedmetadata = null
         guest.pause()
-        if (!guest.error && guest.readyState) guest.currentTime = 0
         if (fallback()) guest.volume = 0
         set(0)
+        // The outgoing side was paused at the end of the fade. Continue
+        // right there, unless it actually reached its last groove.
         resident().holdNext(false)
-        quest.retry()
+        if (!document.hidden && !suspended) resident().play()
+        quest.retry(interrupted)
     }
     function play() {
-        if (!guest || document.hidden || !guest.paused) return
+        if (!guest || suspended || document.hidden || !guest.paused || guest.ended || guest.onloadedmetadata) return
+        const id = ++attempt
         void guest.play().catch(error => {
-            if (error.name !== 'AbortError' && !document.hidden) fail()
+            if (id === attempt && error.name !== 'AbortError' && !document.hidden) fail()
         })
     }
     function recover() {
-        const deck = guest!
-        if (phase !== 'running' && phase !== 'live') return
-        if (!position) return fail()
-        // Once per interruption. A new gesture can retry a longer outage.
-        if (position <= retryAt+.1) return
+        if (!guest || (phase !== 'running' && phase !== 'live')) return
+        const deck = guest
+        // Re-open the local copy once at the last good sample. If that
+        // decoder also stalls, give the room back to the resident.
+        if (!position || position <= retryAt+.1) return fail()
         retryAt = position
+        stalledAt = -1
+        attempt++
         deck.pause()
         deck.onloadedmetadata = () => {
             deck.onloadedmetadata = null
+            stalledAt = -1
             deck.currentTime = position
             play()
         }
         deck.load()
     }
 
-    quest.prepare = () => {
-        if (guest) return
-        const deck = guest = new Audio()
+    function createDeck() {
+        const deck = new Audio()
         deck.dataset.record = 'temple'
         deck.preload = 'auto'
         if (!fallback()) {
@@ -103,7 +120,10 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
         deck.ontimeupdate = () => {
             if ((phase === 'running' || phase === 'live') && !deck.error && !deck.seeking) position = Math.max(position,deck.currentTime)
         }
-        deck.onerror = recover
+        deck.onerror = () => {
+            if (phase === 'prime' || phase === 'armed') fail()
+            else recover()
+        }
         deck.onended = () => {
             if (!deck.ended || deck.seeking || phase !== 'live' && phase !== 'running') return
             if (deck.currentTime < duration-.25) {
@@ -114,14 +134,33 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
             quest.groove = 1
             quest.platterRate = 0
             phase = 'retired'
+            attempt++
+            if (src.startsWith('blob:')) URL.revokeObjectURL(src)
+            src = ''
+            guest = undefined
             set(0)
             resident().next()
         }
-        deck.src = templeUrl
+        return deck
     }
-    quest.cue = () => {
-        if (!guest) return
-        if (guest.error) guest.load()
+    function prepare() {
+        if (quest.loading || src) return
+        const deck = guest ??= createDeck()
+        quest.loading = true
+        load(url => {
+            quest.loading = false
+            src = url
+            deck.src = src
+            if (quest.performing) cue()
+        },() => {
+            quest.loading = false
+            fail()
+        })
+    }
+    function cue() {
+        if (!guest || !src) return prepare()
+        if (guest.error || !guest.src) guest.src = src
+        else if (guest.currentTime) guest.currentTime = 0
         guest.preservesPitch = false
         guest.playbackRate = temple.period/periodOf(resident().current)
         if (fallback()) guest.muted = true
@@ -132,15 +171,18 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
         position = reported = offset = 0
         play()
     }
+    quest.prepare = prepare
+    quest.cue = cue
+
     function update(roomVolume: number) {
         const current = resident().current
         if (!guest || phase === 'idle' || phase === 'retired') return current
-        if (document.hidden) return quest.blend >= .5 ? guest : current
+        if (document.hidden || suspended) return quest.blend >= .5 ? guest : current
         const now = performance.now()*.001
         const halfFrame = MathUtils.clamp((now-lastFrame)*.5,0,.045)
         lastFrame = now
         if (phase === 'prime') {
-            // The first play is silent, inside the visitor's gesture. Some
+            // Prime silently on handoff, or once the file arrives. Some
             // decoders report buffered samples as part of the playhead.
             // Measure that lead here, then rewind before lowering the arm.
             const elapsed = now-primeTime
@@ -178,25 +220,32 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
             beatCount = Number.isFinite(remaining) ? MathUtils.clamp(Math.floor(remaining),1,mixBeats) : mixBeats
             if (!playing) beatCount = 1
             phase = 'running'
-            lastProgress = quest.elapsed
+            stalledAt = -1
             if (fallback()) guest.muted = false
             play()
         }
         const beat = beatClock(guest,0)
-        if (phase === 'running') {
-            if (beat > reported && !guest.seeking) {
-                lastProgress = quest.elapsed
-                reported = beat
+        // The quest clock stops after the mix. Watch actual playback for
+        // the entire side, including browsers that never dispatch stalled.
+        if (beat > reported && !guest.seeking && !guest.error) {
+            stalledAt = -1
+            reported = beat
+            position = guest.currentTime
+            if (phase === 'running') {
                 quest.mix(beat/beatCount)
                 set(quest.blend)
                 if (quest.progress === 'done') {
                     phase = 'live'
                     resident().pause()
                 }
-            } else if (quest.elapsed-lastProgress > 14) {
-                fail()
-                return current
             }
+        } else if (stalledAt < 0) {
+            // Start timing on the first *observed* flat sample. A long
+            // render frame by itself says nothing about audio continuity.
+            stalledAt = now
+        } else if (now-stalledAt > stallSeconds(guest,position)) {
+            recover()
+            return quest.blend >= .5 ? guest : resident().current
         }
         if (phase === 'live' && guest.playbackRate !== 1 && beat >= beatCount) {
             const rate = MathUtils.lerp(speed,1,MathUtils.smoothstep(beat,beatCount,beatCount+16))
@@ -217,11 +266,21 @@ export function guestMix(ctx: AudioContext, level: GainNode, bus: GainNode, ques
     return {
         update,
         get residentLevel() { return outgoing },
-        pause() { guest?.pause() },
+        pause() {
+            suspended = true
+            attempt++
+            guest?.pause()
+        },
         resume() {
+            if (suspended) {
+                suspended = false
+                stalledAt = -1
+                // The download can complete while the page is hidden.
+                if (phase === 'prime') cue()
+            }
             if (phase !== 'live') resident().play()
             if (guest && (phase === 'running' || phase === 'live')) {
-                if (guest.error) { retryAt = -1; recover() }
+                if (guest.error) recover()
                 else play()
             }
         },

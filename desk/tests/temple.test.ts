@@ -5,19 +5,40 @@ import { Handoff, armPivot, deckX, radius } from '../dev/src/club/handoff'
 import { choreographer, crowdLayout } from '../dev/src/club/choreography'
 import { beatClock, periodOf, temple } from '../dev/src/club/rhythm'
 import { atBooth, TempleQuest, needleDown } from '../dev/src/club/templeQuest'
+import { fetchTemple, templeBytes } from '../dev/src/club/templeMedia'
 import { faders } from '../dev/src/club/guestMix'
 
-test('the 320 kbps Temple pressing is intact and the beat clock follows its own decoder', () => {
+test('the 160 kbps Temple pressing is intact and the beat clock follows its own decoder', () => {
     const mp3 = readFileSync(new URL('../dev/src/club/assets/temple.mp3', import.meta.url))
     const info = mp3.indexOf('Info')
     expect(info).toBeGreaterThan(35)
     expect(mp3.readUInt32BE(info+12)).toBe(mp3.length-(info-36))
     const duration = mp3.readUInt32BE(info+8)*1152/44100
     expect(duration).toBeWithin(336.25,336.75)
-    expect(mp3.length*.008/duration).toBeCloseTo(320,0)
+    expect(mp3.length*.008/duration).toBeCloseTo(160,0)
+    expect(mp3.length).toBe(templeBytes)
     const deck = { dataset:{record:'temple'}, currentTime:temple.lead+64*60/139, readyState:4 } as HTMLAudioElement
     expect(periodOf(deck)).toBe(60/139)
     expect(beatClock(deck,0)).toBeCloseTo(64)
+})
+
+test('a short response cannot reach the deck and is retried once without the cached copy', async () => {
+    const attempts: (RequestCache|undefined)[] = []
+    const media = readFileSync(new URL('../dev/src/club/assets/temple.mp3', import.meta.url))
+    const cached = await fetchTemple(async (_,options) => {
+        attempts.push(options?.cache)
+        return new Response(attempts.length===1 ? media.subarray(0,512) : media)
+    })
+    expect(attempts).toEqual(['default','reload'])
+    expect(cached.size).toBe(templeBytes)
+    expect(cached.type).toBe('audio/mpeg')
+
+    let count = 0
+    await expect(fetchTemple(async () => {
+        count++
+        return new Response(null,{status:503})
+    })).rejects.toThrow()
+    expect(count).toBe(2)
 })
 
 test('one request per visit, reachable across the booth but never from the WC or the balcony', () => {
@@ -65,11 +86,16 @@ test('the fingers track the rim, the disc clears the console and the raised styl
     const action = new Handoff()
     const palette = choreographer(1,action)
     const dj = crowdLayout().find(p => p.role==='dj')!
-    const finger = (s:number) => {
+    // Actual pads on the resident's mixer hand (scripts/club/hands.py).
+    // Coordinates are measured across the palm, toward the thumb and
+    // along the fingers from the wrist in the unposed mesh.
+    const hand = (s:number,back:number,thumb:number,along:number) => {
         const d = palette.data, k = (s===-1?8:14)*12
-        const part = (at:number) => d[at]*s*1.79+d[at+1]*5.73+d[at+2]*.46+d[at+3]
+        const part = (at:number) => d[at]*s*(2+back)+d[at+1]*(6.52-along)+d[at+2]*(.38+thumb)+d[at+3]
         return new Vector3(action.slide-part(k),-23.66+part(k+4)*dj.size,dj.z-part(k+8))
     }
+    const index = (s:number) => hand(s,-.411,.519,1.301)
+    const axis = new Vector3(1,0,0)
     const tip = () => new Vector3(-132.6,-25.2,182.6).multiplyScalar(.0155)
         .applyAxisAngle(new Vector3(1,0,0),-action.armLift)
         .applyAxisAngle(new Vector3(0,1,0),action.armYaw).add(armPivot)
@@ -87,9 +113,23 @@ test('the fingers track the rim, the disc clears the console and the raised styl
         palette.pose(0,dj,2.13*t)
         const {center} = action
         if (t>1.45 && t<3.96) for (const s of [-1,1]) {
-            const edge = center.clone()
-            edge.x -= s*radius
-            maxMiss = Math.max(maxMiss,finger(s).distanceTo(edge))
+            const local = (back:number,u:number,v:number) =>
+                hand(s,back,u,v).sub(center).applyAxisAngle(axis,-action.tilt)
+            const thumb = local(-.507,.498,.614)
+            const middle = local(-.391,.301,1.396)
+            const ring = local(-.545,-.006,1.16)
+            const rim = (p:Vector3) => Math.hypot(Math.hypot(p.x,p.z)-radius,p.y)
+            if (t<3.22) {
+                // Both palms face in and up. The thumb and finger support
+                // opposite sides of the vinyl, even when it is tilted.
+                const inward = local(-1,0,0).sub(local(0,0,0))
+                expect(inward.x*s).toBeGreaterThan(.6)
+                expect(inward.y).toBeGreaterThan(.5)
+                expect(thumb.y).toBeGreaterThan(0)
+                expect(middle.y).toBeLessThan(0)
+                expect(rim(thumb)).toBeLessThan(.04)
+            }
+            maxMiss = Math.max(maxMiss,Math.min(rim(thumb),rim(middle),rim(ring)))
         }
         if (t>1 && t<3.2) nearest = Math.min(nearest,center.y-radius*Math.abs(Math.sin(action.tilt)))
         if (t>5.1 && t<5.8) expect(tip().y).toBeGreaterThan(center.y+.14)
@@ -102,10 +142,12 @@ test('the fingers track the rim, the disc clears the console and the raised styl
             expect(Math.hypot(tip().x-deckX,tip().z-100.3)/.0155).toBeWithin(141,147)
         }
         if (t>=7.6 && t<13.4) {
-            expect(finger(-1).x).toBeCloseTo(.279+action.fader,1)
+            expect(index(-1).x).toBeCloseTo(.279+action.fader,2)
+            expect(index(-1).y).toBeCloseTo(-15.084,2)
+            expect(index(-1).z).toBeCloseTo(102.935,2)
         }
     }
-    expect(maxMiss).toBeLessThan(.35)
+    expect(maxMiss).toBeLessThan(.15)
     expect(nearest).toBeGreaterThan(-14.78)
     expect(action.slide).toBeCloseTo(0)
     expect(action.weight).toBe(0)

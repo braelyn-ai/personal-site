@@ -17,6 +17,7 @@ export class TempleQuest {
     private stage: Stage = 'shelf'
     private since = -1
     elapsed = -1
+    loading = false
     blend = 0
     // The objective ends at the crossfade. The stylus keeps tracking
     // the incoming record until the decoder reaches its actual end.
@@ -49,7 +50,7 @@ export class TempleQuest {
     }
 
     update(now: number, reduced: boolean, hidden: boolean) {
-        if (this.elapsed < 0 || !this.performing && this.elapsed >= 20) return
+        if (this.loading || this.elapsed < 0 || !this.performing && this.elapsed >= 20) return
         if (!hidden && this.since >= 0) this.elapsed += MathUtils.clamp(now-this.since,0,.24)
         if (reduced) this.elapsed = Math.max(needleDown+1.4,this.elapsed)
         this.since = hidden ? -1 : now
@@ -62,13 +63,13 @@ export class TempleQuest {
         if (this.stage === 'done') this.notify?.('now playing · Len Faki — '+templeTitle)
     }
 
-    retry() {
-        if (!this.performing) return
+    retry(interrupted = false) {
+        if (!this.performing && !(interrupted && this.stage === 'done')) return
         this.elapsed = this.since = -1
         this.blend = this.groove = 0
         this.platterRate = 1
         this.stage = 'deliver'
         this.onRetry?.()
-        this.notify?.('record unavailable · tap the DJ to retry')
+        this.notify?.('Temple interrupted · tap the DJ to retry')
     }
 }
