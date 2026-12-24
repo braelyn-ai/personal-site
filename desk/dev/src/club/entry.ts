@@ -44,8 +44,19 @@ export function loading(state: AppState) {
 export function createRenderer() {
     try {
         const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' })
-        renderer.domElement.addEventListener('webglcontextlost', () => {
+        const canvas = renderer.domElement
+        canvas.addEventListener('webglcontextlost', () => {
+            if (status.className === 'unavailable') return
             unavailable('The room lost its graphics connection.')
+            const notice = status.firstElementChild
+            // Three restores the renderer in place. Give the loading loop
+            // back its status element unless a separate load error took over.
+            canvas.addEventListener('webglcontextrestored', () => {
+                if (status.firstElementChild !== notice) return
+                status.hidden = true
+                status.className = 'loading'
+                status.textContent = ''
+            }, { once: true })
         })
         return renderer
     } catch {
