@@ -298,8 +298,13 @@ void main(){
                 float d=abs(dot(dial,vec2(dir.y,-dir.x)))-3.4+.023*along;
                 float aa=max(.81,.57*fwidth(surface.y*2048.));
                 float blade=1.-smoothstep(-aa,aa,max(d,max(-4.-along,along-96.)));
+                // Light the last thousand on the dial with the piezo buzzer.
+                if (rpm>=8000.) {
+                    float arc=smoothstep(61.,97.,length(dial)) * smoothstep(.65,.91,dial.x/103.);
+                    col+=vec3(.44,.033,.005)*arc*(.43+.57*smoothstep(-3.,29.,dial.y));
+                }
                 col=mix(col,vec3(.26,.25,.24),1.-smoothstep(8.-aa,8.+aa,length(dial)));
-                col=mix(col,vec3(1.,.79,.54),blade);
+                col=mix(col,rpm>=8000.?vec3(1.48,.33,.09):vec3(1.,.79,.54),blade);
             }
             gl_FragColor=vec4(col*.76,1.);
             return;

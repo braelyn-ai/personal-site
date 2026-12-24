@@ -28,6 +28,7 @@ export interface AppState extends DeskState {
     tripPeriod?: number
     updateMusic?: (feet?: THREE.Vector2) => void
     engineRpm?: number
+    throttle?: (down: boolean, manual?: boolean) => void
     quest: SparkQuest
     dance: number
     track?: HTMLAudioElement

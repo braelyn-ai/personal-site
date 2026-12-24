@@ -89,6 +89,8 @@ export class Walk {
                 return
             }
             if (!keys.has(e.code)) return
+            // A held throttle key must be lifted before it can move us on foot.
+            if (e.repeat && e.code === 'KeyW' && !this.pressed.has(e.code)) return
             e.preventDefault()
             this.pressed.add(e.code)
         })

@@ -100,6 +100,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     const mix = acoustics(bus,sound.gain,listener.getInput())
     const vinyl = state.vinyl = record(listener,camera)
     const engine = rotary(listener.context, listener.getInput())
+    state.throttle = engine.throttle
     state.analyser = new THREE.AudioAnalyser(sound,256)
     let period = secondsPerBeat
     let last = 1

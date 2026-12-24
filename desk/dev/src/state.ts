@@ -1,6 +1,6 @@
 import type { AppState } from './types'
 import { state as desk } from '../../src/state'
-import { savedQuest } from './club/sparkQuest'
+import { SparkQuest } from './club/sparkQuest'
 
 export const state: AppState = {
     ...desk,
@@ -9,7 +9,7 @@ export const state: AppState = {
     showOverrideUntil: 0,
     clubReady: false,
     warehouseReady: false,
-    quest: savedQuest(),
+    quest: new SparkQuest(),
     beat: 0,
     dance: 0,
     clubLinks: [],

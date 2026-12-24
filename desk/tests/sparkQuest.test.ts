@@ -49,9 +49,8 @@ test('the plugs are in reach at the middle tap and out of reach from behind the 
     }
 })
 
-test('the sink can be discovered first, even with storage disabled', () => {
-    const blocked = () => { throw new Error('private browsing') }
-    const quest = new SparkQuest({ getItem:blocked, setItem:blocked })
+test('the sink can be discovered first', () => {
+    const quest = new SparkQuest()
     quest.collect()
     expect(quest.progress).toBe('install')
     quest.install()
@@ -59,22 +58,15 @@ test('the sink can be discovered first, even with storage disabled', () => {
     expect(quest.progress).toBe('done')
 })
 
-test('a reload keeps the current objective and only a valid installation enables ignition', () => {
-    const values = new Map<string,string>()
-    const resume = () => new SparkQuest({
-        getItem(key) { return values.get(key) ?? 'invalid' },
-        setItem(key, value) { values.set(key,value) },
-    })
-    expect(resume().progress).toBe('idle')
-    resume().read()
-    expect(resume().progress).toBe('find')
-    resume().collect()
-    expect(resume().progress).toBe('install')
-    expect(resume().installed).toBeFalse()
-    resume().install()
-    expect(resume().progress).toBe('start')
-    expect(resume().installed).toBeTrue()
-    resume().enterCar()
-    expect(resume().progress).toBe('done')
-    expect(resume().installed).toBeTrue()
+test('a fresh page puts the plugs back and relocks the ignition at every stage', () => {
+    const first = new SparkQuest()
+    for (const action of ['read','collect','install','enterCar'] as const) {
+        first[action]()
+        const fresh = new SparkQuest()
+        fresh.enterCar()
+        expect(fresh.progress).toBe('idle')
+        expect(fresh.available).toBeTrue()
+        expect(fresh.installed).toBeFalse()
+    }
+    expect(first.progress).toBe('done')
 })

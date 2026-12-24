@@ -283,6 +283,21 @@ body > canvas, .walk {
   white-space: nowrap;
 }
 .walk .rotate-hint { animation: hint 6s both; }
+.walk .rev {
+  position: absolute;
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: calc(var(--bottom) + 22px);
+  flex-direction: column;
+  gap: 1px;
+  width: 58px;
+  height: 58px;
+  border: 1px solid rgb(255 219 182 / 52%);
+  border-radius: 50%;
+  background: rgb(17 11 9 / 48%);
+  color: #ffd1ab;
+  touch-action: none;
+}
+.walk .rev:active { background: rgb(145 48 19 / 60%); transform: scale(.95); }
 .walk .shell-keys {
   display: flex;
   background: rgb(5 5 6 / 75%);

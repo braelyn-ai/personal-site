@@ -62,6 +62,9 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
     root.hidden = true
     root.innerHTML = `
       <div class="stick" aria-hidden="true"><i></i></div>
+      <button class="rev" hidden aria-label="Hold to rev the RX-7" aria-keyshortcuts="W">
+        ${icon('M3 17a9 9 0 1 1 18 0M12 14l5-6M6 17h12')}rev
+      </button>
       <button class="stand" aria-label="Stand up" aria-keyshortcuts="Space" hidden>${mobile
         ? icon('M6 11l6-6 6 6M12 5v14')+'stand' : '<kbd>space</kbd> to stand'}</button>
       <span class="instructions"></span>
@@ -93,6 +96,39 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         shell.appendChild(control)
     }
     const stick = root.querySelector<HTMLElement>('.stick')!
+    const rev = root.querySelector<HTMLButtonElement>('.rev')!
+    const canRev = () => state.isCameraLocked && !state.isIntro && !state.isEmergencyStopped &&
+        state.vehicle?.kind === 'cabin' && state.quest.installed
+    // Keep the pedal independent of walking. A key held on the way up to
+    // the door shouldn't rev the car, and a cancelled hold isn't a lift-off.
+    let keyDown = false
+    const pedal = trackPointer(rev, up => {
+        if (!keyDown) state.throttle?.(false,!!up && canRev())
+    })
+    rev.onpointerdown = e => {
+        if (canRev() && pedal.begin(e)) {
+            e.preventDefault()
+            state.throttle?.(true)
+        }
+    }
+    window.addEventListener('keydown', e => {
+        if (e.code !== 'KeyW' || e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || !canRev()) return
+        e.preventDefault()
+        keyDown = true
+        state.throttle?.(true)
+    })
+    window.addEventListener('keyup', e => {
+        if (e.code !== 'KeyW' || !keyDown) return
+        keyDown = false
+        if (!pedal.active) state.throttle?.(false,canRev())
+    })
+    function release() {
+        keyDown = false
+        pedal.cancel()
+        state.throttle?.(false,false)
+    }
+    window.addEventListener('blur',release)
+    document.addEventListener('visibilitychange',release)
     const stand = root.querySelector<HTMLButtonElement>('.stand')!
     stand.onclick = () => { if (walk.stand()) capture() }
     const thumb = stick.querySelector('i')!
@@ -146,13 +182,17 @@ export function mountControls(state: AppState, walk: Walk, terminal: Terminal, c
         const mode = !state.isCameraLocked ? 'off' : state.isIntro ? 'intro' : state.pixelationAnimationStartTime ? 'trip' :
             state.isFocusingOnScreen ? 'terminal' : state.isFocusingOnBike || state.isFocusingOnCar || state.heldItem || state.vehicle ? 'model' :
             focus ? 'focus' : state.isEmergencyStopped ? 'off' : walk.atDesk ? 'desk' : 'explore'
-        const key = mode + state.clubReady
+        const ignition = canRev()
+        const key = mode + state.clubReady + ignition
         if (key === previous) return
         previous = key
         root.hidden = mode === 'off'
         shell.hidden = !mobile || mode !== 'terminal' || state.isEmergencyStopped
-        rotateHint.hidden = mode !== 'model' || (!mobile && state.vehicle?.kind === 'cabin')
-        rotateHint.textContent = state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' :
+        if (!ignition && (keyDown || pedal.active)) release()
+        rev.hidden = !mobile || !ignition
+        rotateHint.hidden = mode !== 'model' || (!mobile && state.vehicle?.kind === 'cabin' && !ignition)
+        rotateHint.textContent = ignition && !mobile ? 'hold W to rev' :
+            state.vehicle?.kind === 'cabin' ? 'drag to look · tap to leave' :
             state.heldItem?.title ? state.heldItem.title+' · drag to turn' : 'drag to turn'
         controls.hidden = focus || mode === 'trip'
         stand.hidden = mode !== 'desk' || !state.clubReady

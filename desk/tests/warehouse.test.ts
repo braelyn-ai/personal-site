@@ -7,7 +7,7 @@ import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { contactSheet } from '../dev/src/home/photos'
 import { crossfade } from '../dev/src/home/record'
-import { playhead, tach } from '../dev/src/home/rotary'
+import { playhead, RevCounter, tach } from '../dev/src/home/rotary'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
 
@@ -24,6 +24,41 @@ test('the starter fires once and the tach tracks the same idle across the audio 
         expect(tach(12*lap+3.1)).toBeCloseTo(tach(3.1),5)
         const seam = 12*lap+2.4
         expect(Math.abs(tach(seam-.001)-tach(seam+.001))).toBeLessThan(12)
+    }
+})
+
+test('the starter catches before the throttle opens and a held pedal bounces off 9000', () => {
+    const engine = new RevCounter()
+    engine.press(true,.14)
+    expect(engine.rpm(.47)).toBe(tach(.47))
+    expect(engine.rpm(.98)).toBeGreaterThan(4500)
+    const limit = Array.from({length: 360},(_,i) => 2+i/180)
+    const samples = limit.map(t => engine.rpm(t))
+    expect(Math.max(...samples)).toBe(9000)
+    expect(Math.min(...samples)).toBeWithin(8760,8770)
+    expect(limit.some(t => engine.cutting(t))).toBeTrue()
+    expect(limit.every(t => engine.cutting(t))).toBeFalse()
+    expect(engine.rpm(608)).toBeWithin(8760,9001)
+    expect(engine.press(false,608)).toBeTrue()
+    expect(engine.cutting(608.01)).toBeFalse()
+    expect(engine.rpm(609.2)).toBe(tach(609.2))
+})
+
+test('a lift triggers one backfire burst from 8000, even between frames', () => {
+    for (const rpm of [4800,7999,8000,8001,9000]) {
+        const engine = new RevCounter()
+        const down = 1.2
+        engine.press(true,down)
+        const up = down+(rpm-tach(down))/6650
+        expect(engine.rpm(up)).toBeCloseTo(rpm,5)
+        expect(engine.press(true,up-.01)).toBeFalse()
+        expect(engine.press(false,up)).toBe(rpm>=8000)
+        expect(engine.press(false,up+.01)).toBeFalse()
+        const falling = engine.rpm(up+.14)
+        expect(falling).toBeLessThan(rpm)
+        engine.press(true,up+.14)
+        expect(engine.rpm(up+.14)).toBeCloseTo(falling,0)
+        expect(engine.rpm(up+.33)).toBeGreaterThan(falling)
     }
 })
 

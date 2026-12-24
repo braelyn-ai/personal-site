@@ -6,7 +6,6 @@ export function withinReachOfPlugs(x: number, z: number) {
     // Approach from the stalls, never through the wall behind the DJ.
     return z >= 128 && Math.abs(x) < 6.1 && Math.hypot(x-plugSpot.x,z-plugSpot.z) < 14
 }
-const key = 'club_rx7_plugs'
 type Stage = 'idle' | 'find' | 'install' | 'start' | 'done'
 
 export const objectives = {
@@ -21,20 +20,12 @@ export class SparkQuest {
     private stage: Stage = 'idle'
     notify?: (message: string) => void
 
-    constructor(private storage?: Pick<Storage,'getItem' | 'setItem'>) {
-        try {
-            const saved = storage?.getItem(key)
-            if (saved === 'find' || saved === 'install' || saved === 'start' || saved === 'done') this.stage = saved
-        } catch { /* The quest also works in a single visit without storage. */ }
-    }
-
     get progress() { return this.stage }
     get installed() { return this.stage === 'start' || this.stage === 'done' }
     get available() { return this.stage === 'idle' || this.stage === 'find' }
 
     private advance(stage: Stage, message: string) {
         this.stage = stage
-        try { this.storage?.setItem(key,stage) } catch { /* Storage is optional. */ }
         this.notify?.(message)
     }
 
@@ -56,9 +47,4 @@ export class SparkQuest {
     enterCar() {
         if (this.stage === 'start') this.advance('done','quest complete! RX-7 started')
     }
-}
-
-export function savedQuest() {
-    try { return new SparkQuest(window.localStorage) }
-    catch { return new SparkQuest() }
 }
