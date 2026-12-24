@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { exposure } from '../dev/src/animations/exposure'
 import { Walk } from '../dev/src/club/walk'
-import { SparkQuest, plugSpot } from '../dev/src/club/sparkQuest'
+import { SparkQuest, withinReachOfPlugs } from '../dev/src/club/sparkQuest'
 import { crowdLayout } from '../dev/src/club/choreography'
 import { passingCrowd } from '../dev/src/club/sidestep'
 import { secondsPerBeat } from '../dev/src/club/rhythm'
@@ -33,7 +33,7 @@ function inRoom(run: (walk: Walk, state: AppState, step: (frames: number) => voi
     }
 }
 
-test('guided arrivals frame the four plugs through a full dance cycle only during the search', () => {
+test('guided arrivals face the DJ even while the player is searching for plugs', () => {
     for (const reduced of [false,true]) for (const hunting of [false,true]) inRoom((walk,state,step) => {
         walk.atDesk = false
         walk.seat = 0
@@ -44,18 +44,9 @@ test('guided arrivals frame the four plugs through a full dance cycle only durin
         step(350)
         expect(walk.touring).toBeFalse()
         expect(walk.onPodium).toBeTrue()
-        if (!hunting) {
-            expect(walk.pitch).toBeCloseTo(-.12)
-            return
-        }
-        for (let i=0; i<80; i++) {
-            state.beat = i/20
-            step(1)
-            const aim = walk.eye.clone().addScaledVector(walk.direction,
-                (plugSpot.y+.5-walk.eye.y)/walk.direction.y)
-            expect(Math.abs(aim.x-plugSpot.x)).toBeLessThan(1.35)
-            expect(Math.abs(aim.z-plugSpot.z)).toBeLessThan(.99)
-        }
+        expect(walk.pitch).toBeCloseTo(-.12)
+        expect(walk.direction.z).toBeGreaterThan(.97)
+        expect(withinReachOfPlugs(walk.position.x,walk.position.y)).toBeFalse()
     })
 })
 

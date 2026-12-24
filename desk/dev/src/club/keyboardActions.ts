@@ -4,7 +4,7 @@ import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
 import { inspecting, type Walk } from './walk'
 import type { Warehouse } from '../home/room'
-import { todo } from './sparkQuest'
+import { todo, withinReachOfPlugs } from './sparkQuest'
 
 interface Actions {
     home: Warehouse
@@ -39,6 +39,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             state.vehicle?.kind === 'cabin' && !state.quest.installed ? 'dashboard' :
             inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
+            state.quest.available && withinReachOfPlugs(walk.position.x,walk.position.y) ? 'sink' :
             walk.inPassage ? (nearby.length ? nearby.map(a=>a.label).join('/') : 'off') :
             walk.onPodium ? 'dance' : walk.handsSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
@@ -77,8 +78,9 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
             add('stairs', () => walk.descend(Math.sign(walk.direction.x)))
         } else if (mode === 'platform') {
             add('rear steps', () => walk.toPodium())
+        } else if (mode === 'sink') {
+            add('pick up spark plugs',actions.collect)
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
-            if (mode === 'dance' && state.quest.available) add('pick up spark plugs',actions.collect)
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
             if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true; interact('booth') })
         }

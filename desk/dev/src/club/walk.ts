@@ -1,6 +1,5 @@
 import { interact } from '../easterEggs'
 import { periodOf } from './rhythm'
-import { plugSpot } from './sparkQuest'
 import * as THREE from 'three'
 import type { AppState } from '../types'
 import { soundLock } from '../home/plan'
@@ -8,11 +7,12 @@ import { chair, deskView, eyeHeight, frontDance, move, nearChair, podiumHeight, 
     seatedPitch, stepDistance } from './path'
 
 export function inspecting(s: AppState) {
-    return !!s.heldItem || !!s.vehicle || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
+    return !!s.heldItem || !!s.vehicle || !!s.isReadingNote || s.isFocusingOnBooth || s.isFocusingOnScreen || s.isFocusingOnNotepad || s.isFocusingOnIpod ||
         s.isFocusingOnButton || s.isFocusingOnBike || s.isFocusingOnCar
 }
 
 export function clearFocus(s: AppState) {
+    s.isReadingNote = false
     s.heldItem = undefined
     s.vehicle = undefined
     s.isFocusingOnBooth = s.isFocusingOnScreen = s.isTypingOnScreen = s.isFocusingOnNotepad = false
@@ -25,9 +25,6 @@ const clamp = THREE.MathUtils.clamp
 const stage = new THREE.Vector2(0, 100)
 const podium = new THREE.Vector2(0, 31)
 const leanDistance = 1.24
-const plugYaw = Math.atan2(plugSpot.x-podium.x,podium.y-plugSpot.z)
-const plugPitch = Math.atan2(plugSpot.y+.5-eyeHeight(podium.x,podium.y),
-    Math.hypot(plugSpot.x-podium.x,plugSpot.z-podium.y)-leanDistance)
 const shortest = (angle: number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // The walk pose lives separately from the animated inspection camera. Closing
@@ -76,6 +73,9 @@ export class Walk {
     constructor(private state: AppState) {
         this.home()
         window.addEventListener('keydown', e => {
+            if (e.code === 'Space' && this.state.isReadingNote && !e.repeat && !e.altKey && !e.ctrlKey && !e.metaKey) {
+                this.state.isReadingNote = false
+            }
             if (!this.enabled || e.altKey || e.ctrlKey || e.metaKey) return
             if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLButtonElement) &&
                 (this.atDesk ? this.stand() : this.raiseHands())) {
@@ -267,9 +267,8 @@ export class Walk {
         this.atDesk = false
         if (this.motion.matches) {
             this.position.copy(podium)
-            const hunting = this.state.quest.progress === 'find'
-            this.yaw = hunting ? plugYaw : Math.PI
-            this.pitch = hunting ? plugPitch : -.12
+            this.yaw = Math.PI
+            this.pitch = -.12
             this.cut = true
             this.touring = false
             return
@@ -360,9 +359,7 @@ export class Walk {
         const podium = this.destination === 'podium'
         if (this.touring && podium && !this.pan && this.path.length===1 &&
             this.path[0].distanceTo(this.position)<=15) {
-            // Only the guided climb during the search looks down at the plugs.
-            const hunting = this.state.quest.progress === 'find'
-            this.turnTo(hunting ? plugYaw : Math.PI,this.position.clone(),hunting ? plugPitch : -.12)
+            this.turnTo(Math.PI,this.position.clone(),-.12)
         }
         const changingSeat = !!this.transfer
         if (this.transfer) {

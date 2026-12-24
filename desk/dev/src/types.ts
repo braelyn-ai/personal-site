@@ -7,6 +7,7 @@ import type { SparkQuest } from './club/sparkQuest'
 
 export interface AppState extends DeskState {
     isFocusingOnBooth: boolean
+    isReadingNote?: boolean
     softLights: boolean
     showOverrideUntil: number
     clubReady: boolean

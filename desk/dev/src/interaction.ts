@@ -41,6 +41,7 @@ export function setupInteractions(
     const updateQuest = questDisplay(state,home.hoodOpen)
 
     function readNote() {
+        if (!state.vehicle) state.isReadingNote = true
         interact('todo')
         state.quest.read()
     }
@@ -220,6 +221,8 @@ export function setupInteractions(
                 child.scale.setScalar(child === over ? 1.08 : 1)
                 if (child === over) active = true
             }
+        } else if (state.isReadingNote) {
+            active = true
         } else if (state.isFocusingOnNotepad) {
             const row = paperRow()
             notepad.setHovered(row)
@@ -231,6 +234,7 @@ export function setupInteractions(
     }
 
     function tap(clientX: number, clientY: number) {
+        if (state.isReadingNote) return close()
         if (state.vehicle?.kind === 'cabin') {
             aim(clientX,clientY)
             if (dashNote()) return readNote()
@@ -406,6 +410,7 @@ export function setupInteractions(
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
     return () => {
         notes.desk.visible = !state.isEmergencyStopped && !state.quest.installed
+        notes.update(camera,!!state.isReadingNote,walk.motion.matches)
         notes.dash.visible = state.vehicle?.kind === 'cabin' && !state.quest.installed
         plugs.update()
         updateQuest()

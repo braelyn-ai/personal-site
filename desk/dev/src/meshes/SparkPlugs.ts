@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { AppState } from '../types'
 import type { Walk } from '../club/walk'
-import { plugSpot } from '../club/sparkQuest'
+import { plugSpot, withinReachOfPlugs } from '../club/sparkQuest'
 
 // Profile measurements in millimetres. Terminal at -Y, firing end at +Y.
 // The 13B uses two plugs per rotor. Four low grounds surround the centre,
@@ -78,21 +78,6 @@ function wrap() {
     return label
 }
 
-function spark() {
-    const sheet = document.createElement('canvas')
-    sheet.width = sheet.height = 128
-    const c = sheet.getContext('2d')!
-    const light = c.createRadialGradient(64,64,0,64,64,64)
-    light.addColorStop(0,'#fffce7')
-    light.addColorStop(.24,'#ffb93d73')
-    light.addColorStop(1,'#ff990000')
-    c.fillStyle = light
-    c.fillRect(0,0,128,128)
-    c.fillStyle = '#fff7b4'
-    c.fill(new Path2D('M64 2 Q68 60 112 64 Q68 68 64 126 Q60 68 16 64 Q60 60 64 2'))
-    return new T.CanvasTexture(sheet)
-}
-
 export function sparkPlugs(scene: T.Scene, camera: T.PerspectiveCamera, state: AppState, walk: Walk) {
     const group = new T.Group()
     group.name = 'Rotary spark plugs'
@@ -100,34 +85,29 @@ export function sparkPlugs(scene: T.Scene, camera: T.PerspectiveCamera, state: A
         uniforms: { label: { value: wrap() } },
         vertexColors: true,
         vertexShader: `
-            varying vec3 n, view, tint;
+            varying vec3 n, tint;
             varying vec2 tex;
             void main(){
                 vec4 p=modelViewMatrix*vec4(position,1.);
-                view=-p.xyz;
-                n=normalMatrix*normal;
+                n=mat3(modelMatrix)*normal;
                 tex=uv;
                 tint=color;
                 gl_Position=projectionMatrix*p;
             }`,
         fragmentShader: `
             uniform sampler2D label;
-            varying vec3 n, view, tint;
+            varying vec3 n, tint;
             varying vec2 tex;
             void main(){
                 vec3 normal=normalize(n);
-                vec3 r=reflect(-normalize(view),normal);
-                float softbox=pow(max(0.,dot(r,normalize(vec3(-.2,.9,.4)))),10.);
-                float light=.6+.35*normal.y+.24*normal.z;
-                float strip=pow(1.-abs(r.y*.8-r.x*.45),10.);
+                // Matte ceramic and worn metal lit by the washroom tubes.
+                float light=.22+.46*max(0.,dot(normal,normalize(vec3(.32,1.,.24))));
                 vec3 colour=tint*texture2D(label,tex).rgb;
-                vec3 steel=colour*(.24+.32*r.y+1.25*strip+softbox);
-                vec3 glaze=colour*light+.38*softbox;
-                gl_FragColor=vec4((tint.r>.8?glaze:steel)*vec3(1.,.86,.8),1.);
+                gl_FragColor=vec4(colour*light*vec3(.69,.94,.87),1.);
             }`,
     })
     const leading = plug(false), trailing = plug(true)
-    const layout = [[-55,-7,-.18],[-18,4,.09],[15,3,-.12],[52,-8,.29]]
+    const layout = [[-55,-1,-.18],[-18,1,.09],[15,0,-.12],[52,-1,.29]]
     for (const [i,[x,z,yaw]] of layout.entries()) {
         const model = new T.Mesh(i<2 ? leading : trailing,material)
         model.name = i<2 ? 'BUR7EQ' : 'BUR9EQ'
@@ -136,20 +116,14 @@ export function sparkPlugs(scene: T.Scene, camera: T.PerspectiveCamera, state: A
         model.rotateY(Math.PI/2)
         group.add(model)
     }
-    const glint = new T.Sprite(new T.SpriteMaterial({
-        map:spark(), color:0xffe6ae, blending:T.AdditiveBlending, depthWrite:false,
-    }))
-    // The amber edge strips on the top step end at z=35. Keep everything
-    // on the rubber surface, away from the rail and the auto-walk landing.
+    // The steel shelf measures 1.16 units from splashback to inside lip.
     const spot = new T.Vector3().copy(plugSpot)
     group.position.copy(spot)
-    group.scale.setScalar(.017)
-    glint.position.copy(spot).add(new T.Vector3(.08,.51,0))
-    scene.add(group,glint)
-    const bounds = new T.Box3().setFromCenterAndSize(glint.position,new T.Vector3(2.9,1.25,2.06))
+    group.scale.setScalar(.014)
+    scene.add(group)
+    const bounds = new T.Box3().setFromCenterAndSize(spot.clone().add(new T.Vector3(0,.23,0)),new T.Vector3(2.68,.94,1.64))
     let raisedAt = 0
-    const near = () => walk.onFloor && !walk.touring && !walk.atDesk &&
-        Math.hypot(walk.position.x-spot.x,walk.position.y-spot.z) < 14
+    const near = () => walk.enabled && !walk.touring && withinReachOfPlugs(walk.position.x,walk.position.y)
     function hit(ray: T.Raycaster) {
         return state.quest.available && near() && ray.ray.intersectsBox(bounds)
     }
@@ -161,13 +135,9 @@ export function sparkPlugs(scene: T.Scene, camera: T.PerspectiveCamera, state: A
     }
     function update() {
         const now = performance.now()
-        const pickingUp = raisedAt > 0 && now-raisedAt < 1850 && walk.onFloor && walk.enabled
-        const ready = state.quest.available && !state.isIntro && !state.isEmergencyStopped && walk.onFloor
+        const pickingUp = raisedAt > 0 && now-raisedAt < 1850 && walk.enabled && walk.position.y>95
+        const ready = state.quest.available && !state.isIntro && !state.isEmergencyStopped && walk.position.y>95
         group.visible = ready || pickingUp
-        glint.visible = ready && state.quest.progress === 'find'
-        if (glint.visible) {
-            glint.scale.setScalar(state.softLights ? 1.15 : 1.21+.53*Math.cos(now*.004))
-        }
         if (!pickingUp) return
         // Let the player see the actual plugs close up on pickup. They
         // never have to dismiss an inspection or give up camera control.

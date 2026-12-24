@@ -1,5 +1,6 @@
 import type { AppState } from '../types'
 import { objectives } from './sparkQuest'
+import rotor from './rotor.svg?raw'
 
 export function questDisplay(state: AppState, hoodOpen: () => boolean) {
     const { quest } = state
@@ -7,9 +8,12 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
     objective.className = 'quest-objective'
     objective.setAttribute('aria-label','Current quest')
     objective.setAttribute('aria-live','polite')
-    const action = document.createElement('strong')
-    const hint = document.createElement('span')
-    objective.append(action,hint)
+    const row = document.createElement('div')
+    row.className = 'quest-row'
+    row.innerHTML = rotor + '<div><strong></strong><span></span></div><i aria-hidden="true"></i>'
+    const action = row.querySelector('strong')!
+    const hint = row.querySelector('span')!
+    objective.append(row)
     const toast = document.createElement('div')
     toast.className = 'quest-toast'
     toast.setAttribute('role','status')
@@ -18,13 +22,16 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
     let dismiss: ReturnType<typeof setTimeout>
     quest.notify = message => {
         clearTimeout(dismiss)
-        toast.textContent = message
+        const notice = document.createElement('div')
+        notice.textContent = message
+        toast.replaceChildren(notice)
         toast.hidden = false
         dismiss = setTimeout(() => { toast.hidden = true },2700)
     }
     let previous = ''
     return () => {
         const stage = quest.progress
+        if (state.isEmergencyStopped || state.isIntro) toast.hidden = true
         const current = state.isIntro || state.isEmergencyStopped ? 'idle' : stage
         const atEngine = current === 'install' && hoodOpen()
         const key = atEngine ? 'engine' : current
@@ -34,6 +41,12 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
         document.body.classList.toggle('quest-active',!objective.hidden)
         if (current === 'idle' || current === 'done') return
         const [title,where] = objectives[current]
+        // Mount on a new objective only. Moving the hood merely updates
+        // the location hint, without playing the entrance a second time.
+        if (row.dataset.stage !== current) {
+            row.dataset.stage = current
+            objective.replaceChildren(row)
+        }
         action.textContent = title
         hint.textContent = atEngine ? 'RX-7 · select the engine' : where
     }
