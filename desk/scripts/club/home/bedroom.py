@@ -5,6 +5,7 @@ from interior import pad, book, bone
 from plants import trailing
 from bedroom_art import decorations
 from wardrobe import wardrobe
+from ellie import spline
 
 plaster, cream, wood = 0xe38780, 0xf1dfcd, 0x714939
 velvet, scarlet = 0x914751, 0x9e4551
@@ -22,21 +23,49 @@ def scroll(path,z,r,side=1,paint=cast):
 
 
 def pendant():
-    # One opal glass drop in an iron cage. The bead at the bottom sits
-    # a little over two metres above the floor.
-    lathe((0,3.075,0),Y,[(0,.023),(.042,.041),(.067,.093),(.103,.109)],cast,STEEL,20)
-    for i in range(10):
-        link(0,3.044-.045*i,0,.017,.031,.0045,angle=(i%2)*pi/2,n=10)
-    lathe((0,2.51,0),Y,[(0,.089),(.029,.092),(.076,.03),(.106,.021)],cast,STEEL,20)
-    glass = [(-.218,.026),(-.182,.087),(-.126,.153),(-.071,.177),(0,.184),
-             (.061,.179),(.121,.148),(.17,.101),(.201,.074)]
-    lathe((0,2.321,0),Y,glass,0xffddb4,LAMP,32)
+    # A pair of tapered hexagons meeting at a raised belt. Each face
+    # carries the same mirrored iron curls as the photographed lantern.
+    lathe((0,3.073,0),Y,[(0,.018),(.021,.036),(.074,.10),(.091,.112),(.108,.11)],cast,STEEL,20)
     for i in range(6):
-        with group(None,origin,i*tau/6):
-            curve([(r+.014,2.321+t,0) for t,r in glass],.009,cast,STEEL,6)
-    for y,r,tone in ((2.53,.096,cast),(2.329,.202,cast),(2.311,.199,gilt),(2.104,.061,cast)):
-        ring((0,y,0),Y,r,.006 if tone==gilt else .01,tone,STEEL,32)
-    lathe((0,2.111,0),-Y,[(0,.061),(.035,.044),(.058,.024),(.074,.029),(.132,.004)],cast,STEEL,16)
+        link(0,3.055-.044*i,0,.017,.031,.0045,angle=(i%2)*pi/2,n=10)
+    lathe((0,2.668,0),Y,[(0,.078),(.021,.077),(.038,.041),(.093,.016),(.113,.023)],cast,STEEL,16)
+    link(0,2.8,0,.019,.031,.005)
+    lathe((0,2.101,0),-Y,[(0,.074),(.02,.07),(.044,.027),(.076,.021),
+                          (.084,.036),(.095,.034),(.11,.031),(.164,.006)],cast,STEEL,12)
+    # From the narrow cap to the waist, in fractions of a half pane.
+    curls = [
+        [(.14,.125),(.33,.096),(.47,.13),(.44,.174),(.24,.212),(0,.287)],
+        [(0,.287),(.25,.37),(.5,.403),(.58,.367),(.48,.319),(.32,.33),(.32,.359)],
+        [(0,.287),(0,.438),(.21,.473),(.53,.493),(.638,.548),(.566,.607),
+         (.367,.627),(.195,.586),(.241,.549),(.372,.551),(.398,.578)],
+        [(0,.868),(.16,.781),(.47,.714),(.53,.654),(.422,.59),(.19,.616),(0,.694)],
+    ]
+    waist, half, cap, radius = 2.393, .292, .087, .162
+    for i in range(6):
+        with group(None,(0,waist,0),i*tau/6-.093):
+            for side in (-1,1):
+                def point(u,v,relief=0):
+                    r = cap+(radius-cap)*v
+                    return (r*u/2,side*half*(1-v),r*.866025+relief)
+                pane = [point(x,y,-.003) for x,y in [(-1,0),(1,0),(1,1),(-1,1)]]
+                mesh(pane,[(0,1,2,3) if side<0 else (3,2,1,0)],0xff2117,LANTERN)
+                tube(point(-1,0),point(-1,1),.01,cast,STEEL,6)
+                for v in (.022,.972):
+                    tube(point(-1,v),point(1,v),.006,cast,STEEL,6)
+                for sign in (-1,1):
+                    tube(point(sign*.78,.051),point(sign*.858,.95),.003,iron,STEEL,5)
+                    for path in curls:
+                        curve(spline([point(sign*x,v,.0035) for x,v in path],3),.0037,cast,STEEL,5)
+                for v in (.072,.927):
+                    tube(point(-.82,v),point(.82,v),.003,cast,STEEL,5)
+                ball(point(0,.289,.004),(.007,.01,.006),cast,STEEL,6,3)
+                # The six scrolls sweep in towards the suspension and finial.
+                curve(spline([(0,side*(half+h),r) for h,r in ((.074,.018),(.099,.047),(.089,.075),
+                       (.067,.082),(.053,.07),(.065,.058),(.085,.062))],3),.006,cast,STEEL,6)
+                curve(spline([(0,side*(half+h),r) for h,r in ((.004,.061),(.03,.095),(.055,.107),
+                       (.063,.094),(.055,.085))],3),.008,cast,STEEL,6)
+            tube(point(-1,1),point(1,1),.011,cast,STEEL,8)
+            ball((0,0,.152),(.008,.015,.008),iron,STEEL,7,4)
 
 
 def gauze():

@@ -374,15 +374,20 @@ test('the aerosol kit and bag sit over the boot pile inside the bench footprint'
     const print=nodes.find(n=>n.getName()==='Foyer_Print')!
     const [mesh]=print.getMesh()!.listPrimitives()
     const uv=mesh.getAttribute('TEXCOORD_0')!
-    let cans=0,patches=0
+    let cans=0,patches=0,cover=0,spine=0
     for (let i=0;i<uv.getCount();i++) {
         const [u,v]=uv.getElement(i,[])
+        // The Red Mars title must show both from above and from the aisle.
+        if (Math.abs(v*3072-1963)<.4 && Math.abs(u*2048-17)<.4) cover++
+        if (Math.abs(v*3072-1968)<.4 && Math.abs(u*2048-204)<.4) spine++
         if (Math.abs(v*3072-1912)>.4) continue
         if (Math.abs(u*2048-756)<.4) cans++
         if (Math.abs(u*2048-928)<.4) patches++
     }
     expect(cans).toBe(6)
     expect(patches).toBe(1)
+    expect(cover).toBe(1)
+    expect(spine).toBe(1)
     const solid=nodes.find(n=>n.getName()==='Foyer_Solid')!
     const world=new Matrix4().fromArray(solid.getWorldMatrix())
     const position=solid.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!
@@ -395,6 +400,25 @@ test('the aerosol kit and bag sit over the boot pile inside the bench footprint'
     expect(pile.min.x).toBeGreaterThan(2.5)
     expect(pile.min.z).toBeGreaterThan(-1.05)
     expect(pile.max.x-pile.min.x).toBeGreaterThan(1.25)
+})
+
+test('both halves of the iron pendant enclose the shader’s red bulb with glass', async () => {
+    const node=(await workshop()).find(n=>n.getName()==='Bedroom_Solid')!
+    const world=new Matrix4().fromArray(node.getWorldMatrix())
+    const [mesh]=node.getMesh()!.listPrimitives()
+    const uv=mesh.getAttribute('TEXCOORD_0')!, position=mesh.getAttribute('POSITION')!
+    const panes=new Box3(), bulb=new Vector3(-3.88,5.913,-14.36)
+    const heights=new Set<number>()
+    for (let i=0;i<uv.getCount();i++) {
+        if (Math.floor(uv.getElement(i,[])[0]*64)!==45) continue
+        const corner=new Vector3().fromArray(position.getElement(i,[])).applyMatrix4(world)
+        heights.add(Math.round((corner.y-bulb.y)*10))
+        panes.expandByPoint(corner)
+    }
+    expect(heights).toEqual(new Set([-3,0,3]))
+    expect(panes.getCenter(new Vector3()).distanceTo(bulb)).toBeLessThan(.01)
+    expect(panes.max.x-panes.min.x).toBeGreaterThan(.28)
+    expect(panes.max.z-panes.min.z).toBeGreaterThan(.28)
 })
 
 test('the middle workshop shelf has all six labelled bottles and both kinds of bike parts beside Mazdatrix', async () => {

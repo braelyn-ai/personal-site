@@ -196,8 +196,13 @@ def bench():
             box(x,.281,.012,.373,.193,.387,0x364437,FABRIC,.014)
             box(x,.332,.208,.124,.044,.012,ink)
         pad((-.766,.564,0),(1.844,.164,.541),0x6a6443,.307,True)
-        for j,hue in enumerate((milk,iron,red)):
+        for j,hue in enumerate((milk,iron)):
             book(-1.041,.646+.056*j,-.086,.373,.055,.284,hue,uniform(-.189,.127))
+        # Red Mars lies across the other books, spine towards the aisle.
+        with group(None,(-1.03,.758,-.053),pi/2+uniform(-.189,.127)):
+            book(0,0,0,.222,.052,.337,0x971f18)
+            placard((0,.0544,0),.337,.222,(17,1963,165,108),tilt=-pi/2,roll=pi/2)
+            placard((-.117,.026,0),.333,.05,(204,1968,181,27),-pi/2)
         with group(None,(1.454,.507,-.047)): herbs(.531,milk)
         with group(None,(.466,.51,.049),-.222,tilt=-.085): pack()
         paint_kit()

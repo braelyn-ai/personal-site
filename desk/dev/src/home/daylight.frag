@@ -472,6 +472,17 @@ void main(){
         col*=.57+.7*patina+.25*max(0.,n.y);
         rough=.42;
         reflectivity=.087;
+    }else if(kind==45){
+        // A red bulb behind six pairs of pebbled glass panels. Light
+        // falls away into both narrow ends and the recessed edges.
+        vec3 bulb=p-vec3(-3.88,5.913,-14.36);
+        vec2 pane=vec2(dot(bulb.xz,vec2(n.z,-n.x)),bulb.y);
+        float glass=noise2(pane*516.)*.54+noise2(pane*114.)*.46;
+        float hot=pool(bulb*vec3(.69,1.,.69),.132);
+        float rim=smoothstep(.018,.06,abs(pane.x)+.094*abs(pane.y));
+        vec3 light=mix(col*.085,vec3(3.15,.137,.063),hot*hot+.06);
+        gl_FragColor=vec4(light*(.33+1.33*glass)*(1.-.53*rim)*(.64+.36*ao)+.058*edge,1.);
+        return;
     }else if(kind==11 || kind==12 || kind==15){
         float power=kind==11?2.45:(kind==12?4.7:1.35);
         gl_FragColor=vec4(col*power,1.);
@@ -547,11 +558,11 @@ void main(){
     vec3 bench=p-vec3(6.13,2.18,-12.49);
     ambient+=vec3(.94,.73,.47)*pool(bench*vec3(.32,1.,1.4),.79);
     if(p.z < -13.08 && p.y>3.5 && p.x<-.8) {
-        // Single opal pendant, soft bounce from the pastel plaster and
+        // Red lantern, soft bounce from the pastel plaster and
         // a cooler strip of daylight through the recessed rear window.
-        vec3 pendant=p-vec3(-3.88,5.841,-14.36);
+        vec3 pendant=p-vec3(-3.88,5.913,-14.36);
         ambient+=vec3(.35,.312,.322)*(.75+.19*n.y);
-        ambient+=vec3(1.44,1.149,.979)*softLight(pendant,n,1.69);
+        ambient+=vec3(1.93,.185,.092)*softLight(pendant,n,1.48);
         vec3 shadeLight=p-vec3(-5.841,4.313,-17.208);
         ambient+=vec3(1.61,.841,.392)*softLight(shadeLight,n,.693);
         vec3 sill=p-vec3(-1.851,5.176,-17.968);

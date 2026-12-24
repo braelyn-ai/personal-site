@@ -169,6 +169,41 @@ export async function graphics() {
     c.fillStyle = 'white'
     c.fill(new Path2D('M37 1908 L68 1875 L99 1908 L89 1918 L75 1902 V1940 H61 V1902 L47 1918 Z'))
 
+    // Red Mars, tucked sideways below the CLUB sign. A small Phobos
+    // hangs above the terraced rim of the crater.
+    c.save()
+    c.translate(182,1963)
+    c.rotate(Math.PI/2)
+    const sky = c.createLinearGradient(0,0,0,136)
+    sky.addColorStop(0,'#8e100d')
+    sky.addColorStop(.59,'#e64219')
+    sky.addColorStop(1,'#ffb554')
+    c.fillStyle = sky
+    c.fillRect(0,0,108,165)
+    type('RED',7,8,66,23,paper,'900 100px Arial')
+    type('MARS',7,35,94,23,paper,'900 100px Arial')
+    circle(83,78,11,paper)
+    circle(80,76,10,'#ee5524')
+    for (const [i,tone] of ['#ee6929','#a33624','#651622','#231a21'].entries()) {
+        c.fillStyle = tone
+        c.beginPath()
+        c.moveTo(0,165)
+        for (let x=0;x<=108;x+=2) {
+            const ridge = Math.sin(.104*x+5*i)+.54*Math.sin(.28*x+i)+.29*Math.cos(.83*x)
+            c.lineTo(x,101+i*11+ridge*2.7-Math.abs(x-66)*(.19+.13*i))
+        }
+        c.lineTo(108,165)
+        c.fill()
+    }
+    type('KIM STANLEY',9,140,90,8,paper)
+    type('ROBINSON',9,151,90,10,paper)
+    c.restore()
+    fill(204,1968,181,27,'#951614')
+    type('RED MARS',210,1974,88,14,paper,'900 100px Arial')
+    type('KIM STANLEY',311,1973,55,7,paper)
+    type('ROBINSON',311,1983,55,7,paper)
+    circle(377,1981,4,paper)
+
     // Alternate jacket for the Subtitles twelve. The credit and catalog
     // number are on the sleeve, away from the screen while exploring.
     const midnight = '#0c2032', mist = '#aed9c9', persimmon = '#e95429'
