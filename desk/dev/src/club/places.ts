@@ -26,6 +26,7 @@ export const actions = {
     stairs: 'Take the stairs', podium: 'Walk to podium', dance: 'Dance on the floor',
     dance_podium: 'Dance on the podium', hands: 'Raise hands', booth: 'Inspect DJ booth', poster: 'Why This poster',
     lift: 'Operate lift', lights: 'Pop-up headlights', cabin: 'Sit in RX-7', bedroom: 'Try bedroom door',
+    todo: 'Read spark plug note', plugs: 'Collect spark plugs', hood: 'Open RX-7 hood', install: 'Install spark plugs', start_rx7: 'Start RX-7',
     rebuild: 'Mazda 13B', fridge: 'Open fridge', ellie: 'Visit Ellie', mt10: 'Yamaha MT-10 SP', duke: 'Super Duke',
     exc500: 'KTM 500 EXC-F', fe501: 'Husqvarna FE 501s', blue: 'Blue Shoei', orange: 'Orange Shoei',
     vinyl: 'Play or pause vinyl', moon_palace: 'Moon Palace sleeve', cold_earth: 'Cold Earth sleeve',

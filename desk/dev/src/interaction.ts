@@ -11,6 +11,9 @@ import { ensureBackroomsLoaded } from './objects/Backrooms'
 import { gestures, mountControls } from './club/controls'
 import { mouseLook } from './club/mouseLook'
 import { keyboardActions } from './club/keyboardActions'
+import { stickyNotes } from './meshes/StickyNote'
+import { sparkPlugs } from './meshes/SparkPlugs'
+import { questDisplay } from './club/questDisplay'
 import { inspecting, clearFocus, type Walk } from './club/walk'
 import { isMobileDevice } from './mobile'
 import { cycleShow } from './animations/raveLights'
@@ -31,6 +34,25 @@ export function setupInteractions(
 ): () => void {
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
+    const notes = stickyNotes()
+    const plugs = sparkPlugs(scene,camera,state,walk)
+    scene.add(notes.desk)
+    home.dashboard.add(notes.dash)
+    const updateQuest = questDisplay(state,home.hoodOpen)
+
+    function readNote() {
+        interact('todo')
+        state.quest.read()
+    }
+
+    function collect() {
+        if (plugs.collect()) interact('plugs')
+    }
+
+    function dashNote() {
+        return notes.dash.visible && (raycaster.intersectObject(notes.dash).length > 0 ||
+            mobile && distanceOnScreen(notes.dash) < 24)
+    }
 
     const { startMusic, stopMusic } = setupAudio(camera, scene, state)
 
@@ -114,6 +136,7 @@ export function setupInteractions(
             powder: state.powerPilePivot, screen: state.computerPivot, paper: state.notepadPivot,
             button: state.emergencyButtonPivot, ipod: state.ipodPivot, bike: state.bikePivot,
             car: state.carPivot, octocat: state.octocatPivot, bagel: state.bagelPivot, scope: state.scopePivot,
+            todo: notes.desk,
         }
         let closest: keyof typeof options | undefined
         let distance = 25
@@ -164,7 +187,9 @@ export function setupInteractions(
     // Both touch and desktop use the same reach, occlusion and priority rules.
     // A non-interactive point on the floor can still trigger a dance on tap.
     function target() {
+        if (state.vehicle?.kind === 'cabin') return dashNote() ? readNote : undefined
         if (walk.inPassage) return home.hit(raycaster)?.run
+        if (!inspecting(state) && plugs.hit(raycaster)) return collect
         const link = clubObject()
         if (link) {
             if (link.object.userData.url) return () => { interact('poster'); window.open(link.object.userData.url, '_blank', 'noopener') }
@@ -206,6 +231,10 @@ export function setupInteractions(
     }
 
     function tap(clientX: number, clientY: number) {
+        if (state.vehicle?.kind === 'cabin') {
+            aim(clientX,clientY)
+            if (dashNote()) return readNote()
+        }
         if (state.heldItem || state.vehicle || state.pixelationAnimationStartTime) return close()
         aim(clientX, clientY)
         if (state.isIntro) {
@@ -247,6 +276,9 @@ export function setupInteractions(
 
     function activate(hit: ReturnType<typeof hitDesk>) {
         switch (hit) {
+            case 'todo':
+                readNote()
+                break
             case 'powder':
                 if (!state.pixelationAnimationStartTime) {
                     state.pixelationAnimationStartTime = Date.now()
@@ -370,9 +402,13 @@ export function setupInteractions(
 
     const mouse = mouseLook(canvas, walk, state, centerTarget, close)
     gestures(canvas, walk, state, terminal, tap, hover, close, mouse.looking)
-    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, home })
+    const updateActions = keyboardActions(state, walk, notepad, { enter, openDoorLink, openPost, activate, collect, home })
     const updateControls = mountControls(state, walk, terminal, close, mouse.capture)
     return () => {
+        notes.desk.visible = !state.isEmergencyStopped && !state.quest.installed
+        notes.dash.visible = state.vehicle?.kind === 'cabin' && !state.quest.installed
+        plugs.update()
+        updateQuest()
         updateActions()
         updateControls()
         mouse.update()

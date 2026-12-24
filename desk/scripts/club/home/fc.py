@@ -7,6 +7,7 @@ trim, lights, graphics, LHD cockpit, running gear and lift independently.
 from collections import defaultdict
 from mathutils.kdtree import KDTree
 from mesh import *
+import enginebay
 
 centre, angle = (2.26, 0, -5.75), -.96
 pearl, dish, dark = 0xe9ceb0, 0xf6f5eb, 0x28272c
@@ -107,7 +108,7 @@ def islands(obj, skin):
             continue
         index = {v:k for k,v in enumerate(ids)}
         normals = [(0,0,0)]*len(ids)
-        triangles, paints = [], []
+        triangles, paints, bonnet = [], [], []
         for f in faces[i]:
             indices = [index[v] for v in f.vertices]
             for k,j in zip(indices,f.loop_indices):
@@ -118,6 +119,8 @@ def islands(obj, skin):
             if name == 'body_focus_0' and .39<abs(a)<.721 and .44<b<.613 and d>1.644:
                 continue
             tint = color
+            if color == pearl and enginebay.on_hood([pts[k] for k in indices]):
+                bonnet.append(indices)
             if color == pearl and d < -1.45 and b<.675:
                 for face, colorway in bumper(indices,pts,normals):
                     triangles.append(face)
@@ -134,14 +137,23 @@ def islands(obj, skin):
                 first = len(verts)
                 verts.extend(pts)
                 faces_out.extend([[k+first for k in f] for f in triangles])
-            if color == pearl and 0x36383e in paints:
+            if bonnet:
+                # Keep the full projection surface for lettering, but don't
+                # leave a second copy of the hood welded to the shell.
+                enginebay.panel_skin(pts, normals, bonnet, pearl)
+                moving = set(map(tuple, bonnet))
+                triangles, paints = zip(*[(f,c) for f,c in zip(triangles,paints) if tuple(f) not in moving])
+            if name == 'body_body plastic_0' and -.705<c.x<-.55 and .69<c.z<.93 and span.x<.065:
+                with group('Hood'):
+                    mesh(pts,triangles,paints,kind,True,normals=normals)
+            elif color == pearl and 0x36383e in paints:
                 # The split-off rear bumper has an unpainted satin finish.
                 for shade, finish in ((pearl,PEARL),(0x36383e,RUBBER)):
                     selected = [f for f,c in zip(triangles,paints) if c == shade]
                     if selected:
                         mesh(pts,selected,shade,finish,True,normals=normals)
             else:
-                mesh(pts,triangles,paints,kind,True,normals=normals)
+                mesh(pts,triangles,list(paints),kind,True,normals=normals)
 
 
 def project(tree, start, axis, distance=.2, gap=.0025):
@@ -313,6 +325,30 @@ def cover(s, u, v):
     return V((s*p.x,p.y,p.z))
 
 
+def lamp_skin(s):
+    # The passenger side has a bare-metal intake above the cone filter.
+    # Press the ramp into the panel and leave a real opening at its rear.
+    if s > 0:
+        # From the wing inwards so the occlusion rays go out of the car.
+        strip([[cover(s,.982-i*.964/8,.021+j*.958/5) for i in range(9)]
+               for j in range(6)],pearl,PEARL,True)
+        return
+    us = (.018,.16,.28,.315,.355,.52,.685,.725,.76,.88,.982)
+    vs = (.021,.108,.211,.288,.43,.58,.77,.886,.979)
+    def skin(i,j):
+        point = cover(s,us[i],vs[j])
+        if 3 < i < 7 and 2 < j < 8:
+            point.y -= .020*(1-(vs[j]-.288)/(.886-.288))**2
+        return point
+    rows = [[skin(i,j) for i in range(len(us))] for j in range(len(vs))]
+    points = [p for row in rows for p in row]
+    faces = [f for f in quads(len(vs),len(us)) if not (2*len(us)+3 <= f[0] < 2*len(us)+7)]
+    mesh(points,faces,0xadb0b7,STEEL,True)
+    edge = rows[2][3:8]
+    strip([edge,[p-Y*.004 for p in edge]],0x78797e,STEEL)
+    strip([[p-Y*.004 for p in edge],[p-Y*.028 for p in edge],rows[3][3:8]],ink,RUBBER)
+
+
 def lamps():
     opening = Matrix.Rotation(-lamp_angle,3,'X')
     shut = opening.transposed()
@@ -329,10 +365,9 @@ def lamps():
 
         with group(label):
             # Leave a 3–4 mm channel at each edge, and roll it under.
-            strip([[cover(s,.018+i*.964/8,.021+j*.958/5) for i in range(9)]
-                   for j in range(6)],pearl,PEARL,True)
+            lamp_skin(s)
             strip([rim(.018,.021,0),rim(.012,.014,.0016),rim(.013,.015,.006),
-                   rim(.034,.035,.008)],pearl,PEARL,True)
+                   rim(.034,.035,.008)],pearl if s>0 else 0xadb0b7,PEARL if s>0 else STEEL,True)
             strip([rim(.034,.035,.008),rim(.041,.045,.013)],ink,RUBBER)
             # Profile the sides under the lid in its open position, then
             # fold the entire assembly back around the common hinge.
@@ -585,7 +620,8 @@ def graphics(skin):
         mesh(vertices,quads(ny+1,nx+1),color,PRINT,True,uv)
     def decal(x,v):
         return project(skin['body'],(x,.92,1.888-v),-Y,.37,.0034)
-    badge((0,0),(.795,.189),(0,0,992,196),decal,26,10,0x9e9a98)
+    with group('Hood'):
+        badge((0,0),(.795,.189),(0,0,992,196),decal,26,10,0x9e9a98)
     for s in (-1,1):
         def bodywork(z,y):
             return project(skin['body'],(s*.968,y,-s*z),-s*X,.197,.0038)
@@ -712,4 +748,5 @@ def build_fc(root):
         wheels()
         graphics(skin)
         underbody()
+        enginebay.build()
         lift()

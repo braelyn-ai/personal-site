@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
-import { Box3, BoxGeometry, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
+import { Box3, BoxGeometry, DoubleSide, Group, Mesh, PerspectiveCamera, Raycaster, Vector2, Vector3, type AudioListener } from 'three'
 import type { AppState } from '../dev/src/types'
+import { SparkQuest } from '../dev/src/club/sparkQuest'
 import { eyeHeight, move, walkable } from '../dev/src/club/path'
 import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles, passage, rebuild, warehouseFloor } from '../dev/src/home/plan'
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
@@ -168,7 +169,7 @@ test('walk under the gallery, through the shutter and all the way around the isl
 })
 
 test('the fridge can open, reverse, and close without swinging into the visitor or moving its shelves', () => {
-    const state = { softLights:false } as AppState
+    const state = { softLights:false, quest: new SparkQuest() } as AppState
     const home = mechanisms(state,{ context: { currentTime:0, state:'suspended' } } as AudioListener)
     const scene = new Group()
     const parts = ['ShoeiBlue_Solid','ShoeiOrange_Solid','ColdStore_Solid','Cheese_Solid',
@@ -215,7 +216,7 @@ test('the fridge can open, reverse, and close without swinging into the visitor 
 })
 
 test('inspection stays on the clear side of each bike and returns each helmet to its seat', () => {
-    const state = {} as AppState
+    const state = { quest: new SparkQuest() } as AppState
     const home = mechanisms(state,{} as AudioListener)
     const scene = new Group()
     const shells = ['ShoeiBlue','ShoeiOrange'].map((name,i) => {
@@ -228,7 +229,8 @@ test('inspection stays on the clear side of each bike and returns each helmet to
     home.mount(scene)
     const near = at(.32,-9.6)
     const actions = home.nearby(new Vector3(near.x,-14,near.y))
-    expect(actions).toHaveLength(7)
+    expect(actions).toHaveLength(8)
+    expect(actions.at(-1)?.label).toBe('open RX-7 hood')
     for (const [i,bike] of motorcycles.entries()) {
         const part = shells[i]
         const world = () => part.getWorldPosition(new Vector3())
@@ -264,8 +266,11 @@ async function mountedWarehouse() {
     const file = new URL('../dev/src/club/assets/warehouse.glb', import.meta.url)
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
     const { scene } = await loader.parseAsync(await Bun.file(file).arrayBuffer(), '')
-    const state = {} as AppState
-    const home = mechanisms(state,{} as AudioListener)
+    scene.traverse(part => {
+        if (part instanceof Mesh) part.material.side = DoubleSide
+    })
+    const state = { quest: new SparkQuest() } as AppState
+    const home = mechanisms(state,{ context: { currentTime:0, state:'suspended' } } as AudioListener)
     home.mount(scene)
     scene.position.set(entrance.x, entrance.floor, entrance.z)
     scene.rotation.y = Math.PI / 2
@@ -273,6 +278,89 @@ async function mountedWarehouse() {
     scene.updateMatrixWorld()
     return { scene, state, home }
 }
+
+test('both notes lead to the same physical hood, repair and ignition on the exported RX-7', async () => {
+    const { scene, state, home } = await mountedWarehouse()
+    const { quest } = state
+    const c = Math.cos(bay.yaw), s = Math.sin(bay.yaw)
+    const car = (x: number,y: number,z: number) => scene.localToWorld(new Vector3(
+        bay.x+x*c+z*s,y,bay.z-x*s+z*c))
+    const front = car(.06,1.625,2.88)
+    const side = car(1.41,1.625,.63)
+    const aim = (spot: Vector3,x: number,y: number,z: number) =>
+        home.hit(new Raycaster(spot,car(x,y,z).sub(spot).normalize()))
+    const step = (dt: number) => {
+        const {height} = home.step(dt)
+        scene.updateMatrixWorld()
+        return height
+    }
+    for (const spot of [front,side]) expect(walkable(spot.x,spot.z)).toBeTrue()
+    const engine = scene.getObjectByName('Engine_Solid')!.parent!
+    const leads = scene.getObjectByName('Leads_Solid')!.parent!
+    const lid = scene.getObjectByName('Hood_Solid')!.parent!
+    const springs = scene.getObjectByName('Struts_Solid')!.parent!
+    const rods = scene.getObjectByName('Pistons_Solid')!.parent!
+    expect(scene.getObjectByName('Hood_Print')!.parent).toBe(lid)
+    expect(scene.getObjectByName('HoodPrint_Print')!.parent).not.toBe(lid)
+    const high = step(0)
+    expect(engine.visible).toBeFalse()
+    expect(leads.visible).toBeFalse()
+    const door = aim(side,.833,high+.45,-.4)!
+    expect(door.label).toBe('look inside the RX-7')
+    door.run()
+    expect(state.vehicle?.kind).toBe('cabin')
+    expect(quest.installed).toBeFalse()
+    expect(quest.progress).toBe('idle')
+    quest.read()
+    state.vehicle = undefined
+    const bonnet = aim(front,0,high+.68,1.62)!
+    expect(bonnet.label).toBe('open RX-7 hood')
+    bonnet.run()
+    step(.34)
+    expect(lid.rotation.x).toBeWithin(-1.08,-.05)
+    expect(engine.visible).toBeTrue()
+    expect(rods.parent).toBe(springs)
+    expect(rods.position.y).toBeGreaterThan(0)
+    bonnet.run()
+    step(.51)
+    expect(engine.visible).toBeFalse()
+    expect(rods.position.y).toBeCloseTo(0)
+    bonnet.run()
+    const low = step(3)
+    expect(low).toBeCloseTo(.052)
+    expect(home.hoodOpen()).toBeTrue()
+    expect(rods.position.y).toBeWithin(.22,.31)
+    expect(aim(front,0,low+.62,1.27)).toBeUndefined()
+    quest.collect()
+    const fit = aim(front,0,low+.62,1.27)!
+    expect(fit.label).toBe('install spark plugs')
+    expect(home.nearby(front)).toContain(fit)
+    bonnet.run()
+    fit.run()
+    expect(quest.progress).toBe('install')
+    step(1)
+    expect(aim(front,0,low+.62,1.27)?.label).toBe('open RX-7 hood')
+    state.softLights = true
+    bonnet.run()
+    step(.02)
+    fit.run()
+    step(.02)
+    expect(leads.visible).toBeTrue()
+    expect(quest.progress).toBe('start')
+    expect(home.nearby(front)).not.toContain(fit)
+    // Sample the lower front corner, the door card, mirror and rear edge.
+    for (const z of [-.68,-.36,0,.24,.49]) {
+        for (const y of [.29,.46,.66,.82]) {
+            expect(aim(side,.833,low+y,z)?.label).toBe(door.label)
+        }
+    }
+    aim(side,.836,low+.553,.25)!.run()
+    step(.02)
+    expect(state.vehicle?.kind).toBe('cabin')
+    expect(quest.progress).toBe('done')
+    expect(home.hoodOpen()).toBeFalse()
+    expect(engine.visible).toBeFalse()
+})
 
 test('all five cameras can be picked up from the sofa aisle, turned and put back with their labels', async () => {
     const { scene, state, home } = await mountedWarehouse()
@@ -345,7 +433,7 @@ test('the lift controls are accessible from the aisle and both prints block lift
     expect(walkable(spot.x,spot.y)).toBeTrue()
     const eye = new Vector3(spot.x,-14,spot.y)
     expect(home.nearby(eye).map(a => a.label)).toEqual([
-        'cycle RX-7 pop-up headlights', 'raise or lower the lift', 'look inside the RX-7',
+        'cycle RX-7 pop-up headlights', 'raise or lower the lift', 'look inside the RX-7', 'open RX-7 hood',
     ])
     const face = post(.0444)
     const aim = (y: number) => new Vector3(face.x, entrance.floor+y*entrance.units, face.y)
@@ -369,7 +457,7 @@ test('the lift controls are accessible from the aisle and both prints block lift
 })
 
 test('the tyre rack aisle leads to both supermotos and all the way around the lift', () => {
-    const state = {} as AppState
+    const state = { quest: new SparkQuest() } as AppState
     const home = mechanisms(state,{} as AudioListener)
     const p = at(0,-1.7)
     const aisle = at(5.2,-1.7)
@@ -459,7 +547,7 @@ test('the two warehouse jackets select their own records independently of the tu
 })
 
 test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
-    const home = mechanisms({ softLights:false } as AppState,
+    const home = mechanisms({ softLights:false, quest: new SparkQuest() } as AppState,
         { context:{ currentTime:0, state:'suspended' } } as AudioListener)
     const scene = new Group()
     const lamps = ['LeftEye_Solid','RightEye_Solid'].map(name => {
@@ -489,7 +577,7 @@ test('both RX-7 pop-ups use one hinge, even with a reversal mid-stroke', () => {
 })
 
 test('looking around the RX-7 keeps the lens fixed to the seat as the lift travels', () => {
-    const state = { softLights: false } as AppState
+    const state = { softLights: false, quest: new SparkQuest() } as AppState
     const home = mechanisms(state,{ context: { currentTime: 0, state: 'suspended' } } as AudioListener)
     home.mount(new Group())
     const p = at(0,-3)

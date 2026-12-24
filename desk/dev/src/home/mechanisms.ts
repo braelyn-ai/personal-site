@@ -1,4 +1,5 @@
 import { interact } from '../easterEggs'
+import { did } from '../club/analytics'
 import * as T from 'three'
 import type { AppState } from '../types'
 import { seatedPitch } from '../club/path'
@@ -91,9 +92,23 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     const carriage = new T.Group()
     carriage.position.y = .91
     // Both pop-ups share one transverse hinge, even when reversing mid-lift.
-    const hinge = new T.Group()
-    hinge.position.set(bay.x+1.683*Math.sin(bay.yaw),.698,bay.z+1.683*Math.cos(bay.yaw))
-    hinge.rotation.set(0,bay.yaw,0,'YXZ')
+    function pivot(y: number, z: number, angle = 0) {
+        const group = new T.Group()
+        group.position.set(bay.x+z*Math.sin(bay.yaw),y,bay.z+z*Math.cos(bay.yaw))
+        group.rotation.set(angle,bay.yaw,0,'YXZ')
+        return group
+    }
+    const hinge = pivot(.698,1.683)
+    const hood = pivot(.837,.617), dashboard = pivot(0,0)
+    const motor = new T.Group(), leads = new T.Group()
+    // Both gas springs share this axis. The socket at the top follows
+    // the bracket on the rotating lid (see enginebay.strut).
+    const springs = pivot(.666,1.397,Math.atan2(-.459,.125))
+    const pistons = new T.Group(), retracted = Math.hypot(.125,.459)
+    springs.add(pistons)
+    motor.add(leads,springs)
+    motor.visible = false
+    let popped = false, stroke = 0
     const lever = new T.Group()
     lever.position.set(-7.872,4.631,-12.673)
     const platter = new T.Group()
@@ -112,7 +127,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     let lastTurn = 0
 
     let lift = carriage.position.y, raised = true, lock = 0, opened = false, swing = 0
-    const targets: T.Mesh[] = []
+    const targets: T.Mesh[] = [], underHood: T.Mesh[] = []
     const printArea = new T.Box3()
     const actions = new Map<T.Object3D,Action>()
     let guest: ReturnType<typeof seatEllie> | undefined
@@ -152,7 +167,34 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }
     const cabin = {
         label: 'look inside the RX-7',
-        run() { state.vehicle = cabinView(carriage.position.y); interact('cabin') },
+        run() {
+            popped = false
+            state.vehicle = cabinView(carriage.position.y)
+            // Count a visit to the seat even when there's no ignition.
+            if (!state.quest.installed) return did('cabin')
+            state.quest.enterCar()
+            did('start_rx7')
+            interact('cabin')
+        },
+    }
+    const bonnet = {
+        get label() { return popped ? 'close RX-7 hood' : 'open RX-7 hood' },
+        run() {
+            popped = !popped
+            if (popped) {
+                lift = .052
+                did('hood')
+            }
+        },
+    }
+    const fitPlugs = {
+        label: 'install spark plugs',
+        run() {
+            if (popped && stroke >= .85 && state.quest.progress === 'install') {
+                state.quest.install()
+                did('install')
+            }
+        },
     }
     const bedroom = {
         label: 'try bedroom door · locked',
@@ -234,7 +276,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
     }))
     const items = [...helmets,...collection]
     const shelf = collection.map(item => item.action)
-    const bayActions = [headlights,raise,cabin]
+    const bayActions = [headlights,raise,cabin,bonnet]
     const engine = {
         label: 'inspect '+labels.rebuild,
         run() {
@@ -269,6 +311,11 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             const name = child.name.split('_')[0]
             if (name === 'LiftArms' || name === 'FC') carriage.add(child)
             if (name === 'LeftEye' || name === 'RightEye') hinge.attach(child)
+            if (name === 'Hood') hood.attach(child)
+            if (name === 'Struts') springs.attach(child)
+            if (name === 'Pistons') pistons.attach(child)
+            if (name === 'Engine') motor.add(child)
+            if (name === 'Leads') leads.add(child)
             if (name === 'LockLever') lever.attach(child)
             if (name === 'Platter') platter.attach(child)
             if (name === 'FridgeDoor') door.attach(child)
@@ -279,6 +326,7 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             const action = name.startsWith('Ellie') ? website :
                 ['Rebuild','Rotor13B','Shaft13B'].includes(name) ? engine :
                 ['LiftPanel','Posts','LiftArms'].includes(name) ? raise :
+                name === 'Hood' ? bonnet : name === 'Engine' ? fitPlugs :
                 child.name === 'FC_Glass' || child.name === 'FC_Detail' ? cabin :
                 ['LeftEye','RightEye','FC'].includes(name) ? headlights :
                 ['BedroomDoor','LockLever','LockLight'].includes(name) ? bedroom :
@@ -289,17 +337,18 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             if (action) actions.set(child,action)
             const print = name === 'DriverPrint' || name === 'HoodPrint'
             if (print) printArea.expandByObject(child)
-            if (action || child.name === 'Lounge_Solid' || name === 'CameraShelf' || print) targets.push(child)
+            if (name === 'Engine') underHood.push(child)
+            else if (action || child.name === 'Lounge_Solid' || name === 'CameraShelf' || print) targets.push(child)
         }
         // Include the few millimetres between the prints and their mounting face.
         printArea.expandByScalar(.012)
         hinge.rotation.x = -.637
-        carriage.add(hinge)
+        carriage.add(hinge,hood,motor,dashboard)
         scene.add(carriage,lever,platter,door)
         if (scene.getObjectByName('Ellie_Solid')) guest = seatEllie(scene,relaxHair)
     }
 
-    function nearby(position: T.Vector3): Action[] {
+    function inReach(position: T.Vector3): Action[] {
         if (state.heldItem || state.vehicle) return []
         const x = across(position.z), z = depth(position.x)
         if (z < -13.46 && x > -5.25 && position.y < entrance.floor + 3*entrance.units) return [fridge]
@@ -319,24 +368,50 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
         if (nearBay) return bayActions
         return []
     }
+    function nearby(position: T.Vector3) {
+        const options = inReach(position)
+        return popped && stroke >= .85 && state.quest.progress === 'install' && options.includes(bonnet) ?
+            [...options,fitPlugs] : options
+    }
+    // The driver's window is rolled down. A ray through the opening can
+    // otherwise hit the passenger door, or miss the car altogether.
+    const windowPlane = new T.Plane(new T.Vector3(1,0,0),-.819)
+    const localRay = new T.Ray(), inverse = new T.Matrix4(), windowHit = new T.Vector3()
+    function throughWindow(ray: T.Ray, limit: number) {
+        localRay.copy(ray).applyMatrix4(inverse.copy(dashboard.matrixWorld).invert())
+        if (localRay.direction.x >= 0 || !localRay.intersectPlane(windowPlane,windowHit)) return false
+        const {y,z} = windowHit
+        return y>.68 && y<1.09 && z>-.74 && z<.54-(y-.68)*.85 &&
+            localRay.origin.distanceTo(windowHit)*entrance.units <= limit
+    }
     function hit(ray: T.Raycaster) {
         const available = nearby(ray.ray.origin)
         if (!available.length) return
-        const match = ray.intersectObjects(targets,false)[0]
+        // Raycaster visits hidden children too. The whole engine is culled
+        // until the panel lifts, including when aiming through the grille.
+        const hits = ray.intersectObjects(targets,false)
+        if (motor.visible && available.includes(bonnet)) ray.intersectObjects(underHood,false,hits)
+        const match = hits[0]
+        if (available.includes(cabin) && throughWindow(ray.ray,Math.min(4.8*entrance.units,match?.distance ?? Infinity))) return cabin
         if (!match || match.distance>4.8*entrance.units) return
         const action = actions.get(match.object)
         // Keep the narrow gap between the photos inert too. Aiming at
         // both together should never offer the lift or move the car.
         if (match.object.name.startsWith('Posts_') && match.object.parent &&
             printArea.containsPoint(match.object.parent.worldToLocal(match.point))) return
-        // The side glass is wound down. A hit on the wheel, door card
-        // or seat through that opening also reaches the cockpit.
-        if (action === headlights && match.object.name === 'FC_Solid' && available.includes(cabin)) {
-            const pt = carriage.worldToLocal(match.point.clone())
-            const dx = pt.x-bay.x, dz = pt.z-bay.z
-            const u = dx*Math.cos(bay.yaw)-dz*Math.sin(bay.yaw)
-            const v = dx*Math.sin(bay.yaw)+dz*Math.cos(bay.yaw)
+        if (action === headlights && match.object.name.startsWith('FC_') && available.includes(cabin)) {
+            const pt = dashboard.worldToLocal(match.point.clone())
+            const u = pt.x, v = pt.z
+            // From the aisle the mirror occludes the forward edge of
+            // the door, particularly after the car has been lowered.
+            if (u>.701 && v>-.795 && v<.58 && pt.y>=.199 && pt.y<1.005) return cabin
             if (Math.abs(u)<.754 && v>-.852 && v<.524 && pt.y>.34 && pt.y<1.17) return cabin
+            // From below the lift, only the rolled-over lip or the
+            // narrow shoulder of a wing may be visible at eye level.
+            if (!popped && (Math.abs(u)<.423 && v>1.91 && pt.y>.504 ||
+                Math.abs(u)<.825 && v>.76 && v<1.7 && pt.y>.649)) return bonnet
+            if (available.includes(fitPlugs) && Math.abs(u)<.686 &&
+                v>.774 && v<1.64 && pt.y>.36) return fitPlugs
         }
         if (action && available.includes(action)) return action
     }
@@ -356,6 +431,21 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             return value + Math.sign(target-value)*dt*speed
         }
         carriage.position.y = ease(carriage.position.y,lift,.478)
+        const next = ease(stroke,popped ? 1 : 0,1.22)
+        if (next !== stroke) {
+            stroke = next
+            hood.rotation.x = -1.083*T.MathUtils.smoothstep(stroke,0,1)
+            motor.visible = stroke>0
+            const c = Math.cos(hood.rotation.x), s = Math.sin(hood.rotation.x)
+            const dy = .837-.666-.046*c-.321*s
+            const dz = .617-1.397-.046*s+.321*c
+            springs.rotation.x = Math.atan2(dz,dy)
+            pistons.position.y = Math.hypot(dy,dz)-retracted
+        }
+        if (leads.visible !== state.quest.installed) {
+            leads.visible = state.quest.installed
+            moving = true
+        }
         if (state.vehicle?.kind === 'cabin') state.vehicle.follow(carriage.position.y)
         swing = ease(swing,opened ? 1 : 0,1.52)
         door.rotation.y = 1.5 * T.MathUtils.smoothstep(swing,0,1)
@@ -386,5 +476,5 @@ export function mechanisms(state: AppState, listener: T.AudioListener) {
             headlights: T.MathUtils.smoothstep(-hinge.rotation.x,.441,.625),
             fridgeLight: T.MathUtils.smoothstep(swing,.04,.32) }
     }
-    return { mount, nearby, hit, step, relaxHair, shelfGap }
+    return { mount, nearby, hit, step, relaxHair, shelfGap, dashboard, hoodOpen: () => popped }
 }

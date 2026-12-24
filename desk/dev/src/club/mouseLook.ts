@@ -25,7 +25,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
     let lastPick = -Infinity
     let panelOpen = false
     const aiming = () => looking() && !paused
-    const canPick = () => aiming() && !inCar() && !walk.touring && !walk.changingSeat && !state.pixelationAnimationStartTime
+    const canPick = () => aiming() && !walk.touring && !walk.changingSeat && !state.pixelationAnimationStartTime
 
     function capture() {
         if (!aiming() || locked() || pending || !canvas.requestPointerLock) return
@@ -76,7 +76,11 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
         if (!looking() || e.button !== 0 || !e.detail) return
         if (paused) {
             paused = false
-        } else if (inCar() || state.pixelationAnimationStartTime) {
+        } else if (inCar()) {
+            const action = target()
+            if (action) action()
+            else close()
+        } else if (state.pixelationAnimationStartTime) {
             close()
         } else if (canPick()) {
             const action = target()
@@ -125,7 +129,7 @@ export function mouseLook(canvas: HTMLCanvasElement, walk: Walk, state: AppState
             if (!active) document.body.style.cursor = ''
             lastPick = -Infinity
         }
-        const show = active && !inCar() && !state.pixelationAnimationStartTime
+        const show = active && (!inCar() || !state.quest.installed) && !state.pixelationAnimationStartTime
         if (dot.hidden === show) dot.hidden = !show
         if (!show) return
         // Moving through the scene changes the hit even with a still mouse.

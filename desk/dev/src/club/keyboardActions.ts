@@ -4,13 +4,15 @@ import type { AppState } from '../types'
 import type { Notepad } from '../meshes/Notepad'
 import { inspecting, type Walk } from './walk'
 import type { Warehouse } from '../home/room'
+import { todo } from './sparkQuest'
 
 interface Actions {
     home: Warehouse
     enter: () => void
     openDoorLink: (link: Object3D) => void
     openPost: (row: number) => void
-    activate: (object: 'screen' | 'paper' | 'ipod' | 'powder' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat') => void
+    collect: () => void
+    activate: (object: 'screen' | 'paper' | 'ipod' | 'powder' | 'car' | 'bike' | 'scope' | 'bagel' | 'octocat' | 'todo') => void
 }
 
 // Canvas text has no native tab stops. Expose the same actions to a keyboard
@@ -34,19 +36,23 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         const mode = state.pixelationAnimationStartTime || !state.isCameraLocked || state.isEmergencyStopped ? 'off' :
             state.isIntro ? (state.doorUI && !state.introGlitchStartTime ? 'door' : 'off') :
             state.isFocusingOnNotepad ? 'posts' :
+            state.vehicle?.kind === 'cabin' && !state.quest.installed ? 'dashboard' :
             inspecting(state) ? 'off' :
             walk.atDesk ? 'desk' : walk.touring ? 'off' :
-            walk.inPassage ? (nearby.length ? nearby[0].label+' / '+nearby.length : 'off') :
+            walk.inPassage ? (nearby.length ? nearby.map(a=>a.label).join('/') : 'off') :
             walk.onPodium ? 'dance' : walk.handsSpot ? 'front' :
             !walk.downstairs && Math.abs(walk.direction.x) > .67 ? 'stairs' :
             walk.onFloor && walk.direction.z < -.5 && walk.position.y < 76 ? 'platform' :
             walk.onFloor && walk.position.y >= 58 && Math.abs(walk.position.x) < 20 && walk.direction.z > .5 ? 'floor' : 'off'
-        if (mode === previous && (mode !== 'posts' || posts === paper.blogPosts)) return
+        const page = mode + state.quest.progress
+        if (page === previous && (mode !== 'posts' || posts === paper.blogPosts)) return
         posts = paper.blogPosts
-        previous = mode
+        previous = page
         group.replaceChildren()
         group.hidden = mode === 'off'
-        if (walk.inPassage && mode !== 'off') {
+        if (mode === 'dashboard') {
+            add(todo, () => actions.activate('todo'))
+        } else if (walk.inPassage && mode !== 'off') {
             for (const action of nearby) add(action.label,action.run)
         } else if (mode === 'door') {
             add('enter', actions.enter)
@@ -56,6 +62,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         } else if (mode === 'desk') {
             if (state.computerPivot) add('terminal', () => actions.activate('screen'))
             if (state.notepadPivot) add('notebook', () => actions.activate('paper'))
+            if (!state.quest.installed) add(todo, () => actions.activate('todo'))
             if (state.ipodPivot) add('iPod', () => actions.activate('ipod'))
             if (state.scopePivot) add('oscilloscope · next light show', () => actions.activate('scope'))
             if (state.bikePivot) add('Yamaha R1', () => actions.activate('bike'))
@@ -71,6 +78,7 @@ export function keyboardActions(state: AppState, walk: Walk, paper: Notepad, act
         } else if (mode === 'platform') {
             add('rear steps', () => walk.toPodium())
         } else if (mode === 'dance' || mode === 'front' || mode === 'floor') {
+            if (mode === 'dance' && state.quest.available) add('pick up spark plugs',actions.collect)
             if (mode !== 'floor' && !walk.motion.matches) add('raise hands', () => walk.raiseHands())
             if (mode !== 'dance') add('DJ booth', () => { state.isFocusingOnBooth = true; interact('booth') })
         }

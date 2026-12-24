@@ -417,3 +417,54 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
   box-shadow: none;
   filter: brightness(1.7) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 2px #10031c);
 }
+
+/* Leave the mouse, view controls and the thumbstick available during the quest. */
+.quest-objective, .quest-toast {
+  position: fixed;
+  pointer-events: none;
+  user-select: none;
+  z-index: 20;
+  color: #fff7dd;
+  font: 13px/1.35 ui-monospace, monospace;
+  text-shadow: 0 1px 5px #000b;
+}
+.quest-objective {
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 53px);
+  right: max(20px, env(safe-area-inset-right));
+  text-align: right;
+  padding: 6px 11px 6px 25px;
+  background: linear-gradient(90deg, transparent, #110d1696 23%, #110d16b8);
+  border-right: 2px solid #ffdc72;
+}
+.quest-objective strong { display: block; font-weight: 600; }
+.quest-objective span { color: #eeddaf; font-size: .86em; }
+.quest-toast {
+  left: 50%;
+  top: max(12vh, env(safe-area-inset-top));
+  transform: translateX(-50%);
+  text-align: center;
+  font-weight: bold;
+  width: max-content;
+  max-width: 90vw;
+  box-sizing: border-box;
+  padding: 12px 17px;
+  background: #100e18ed;
+  border: 1px solid #f6db8c55;
+  border-radius: 5px;
+  box-shadow: 0 4px 19px #0004;
+}
+.quest-toast::before { content: '✦'; color: #ffdc72; margin-right: .75em; }
+.quest-active .easter-egg-notification {
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 112px);
+}
+@media (max-width: 580px), (max-height: 500px) {
+  .quest-objective { right: max(12px, env(safe-area-inset-right)); font-size: 11px; }
+  .quest-active .easter-egg-notification { bottom: auto; top: max(14px, env(safe-area-inset-top)); }
+  .quest-toast { font-size: 12px; top: max(64px, 12vh); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .quest-toast { animation: quest-in .24s ease-out both; }
+  @keyframes quest-in {
+    from { opacity: 0; transform: translate(-50%, -10px); }
+  }
+}

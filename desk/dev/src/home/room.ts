@@ -171,7 +171,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         reflect?.(camera)
     }
     return {
-        building, update, load,
+        building, update, load, dashboard: interactive.dashboard, hoodOpen: interactive.hoodOpen,
         hit: (ray: T.Raycaster) => building.visible ? interactive.hit(ray) : undefined,
         nearby: () => building.visible ? interactive.nearby(camera.position) : [],
     }

@@ -35,7 +35,8 @@ A checkout with Git LFS files uses the originals in `public/`. When only pointer
 - The stereo mix stays clear across the dance floor. Walk from the speakers to the rear platform to hear the room reflections change slightly. The stairwells, WC and warehouse each sound different.
 - Watch the dancers behind the people leaning on the balcony rails. Look through the factory windows at either landing. To find the unisex WC, follow a side aisle past the sound system, then go around the end of the tiled screen.
 - Face the DJ and turn right. Walk through the amber **Warehouse** doorway. Both sliding doors open as you approach. Walk back through **Club** to return.
-- Tap the RX-7 body to open or close both headlights. Select the windshield or an open side window to sit behind the wheel. The starter catches once, then the tachometer follows the rotary idle. Move the mouse or swipe on a touchscreen to look around. Click, tap or press Escape to get out. Tap the controls or a bare section of either post to raise or lower the lift.
+- Read the yellow note on the desk or the dashboard. Both start the same quest. Take the four spark plugs from the podium, open the RX-7’s hood and select the 13B to fit them. Select the driver’s door to get in and start the car. Until the plugs are in, the engine stays silent and the tach stays at zero. Finding the plugs first also counts.
+- Opening the hood lowers the lift. The windshield and open side windows also let you into the car. Move the mouse or swipe to look around. Select the dashboard note to read it, tap elsewhere or press Escape to get out. Tap a headlight to raise or lower both lights together. Tap the controls or a bare section of either post to move the lift.
 - On the post opposite the controls, the photos face the nose of the car. Walk up and keep both prints in view for a moment to find **Contact Sheet**. Tapping the prints has no effect.
 - The odometer reads 227,802 miles, the reading when the engine came out for its rebuild. Find the open 13B on the red stand beside the workbench. Select it, drag sideways to turn the eccentric shaft and tap again to step back.
 - Find the KTM 500 EXC-F and Husqvarna FE 501s on 17-inch supermoto wheels beside the tyre rack. The Snap-on cabinet and floor jack sit on opposite sides of the RX-7, behind the lift posts. Follow the open aisle around the lift to the spare apex seals under the rotors. The Yamaha MT-10 SP, KTM 1290 Super Duke and helmets are under the far windows. Select a bike or helmet, drag to turn and click or tap again to step back.
@@ -55,7 +56,7 @@ Open [the Club tab](https://braelyn.ai/admin#club) with the existing admin token
 
 Each loaded page starts a visit. Visible time pauses on a hidden tab. Active time also pauses after a minute without input or movement. The map follows the visitor’s feet, so leaning in to see the decks does not leave a trail over the mixer. The visit report contains cell totals, area transitions, named actions and discoveries. The club skips analytics when Global Privacy Control or Do Not Track is active. See [the API notes](../../api/README.md#club-analytics) for storage and testing.
 
-The original twelve eggs are shared with the homepage. Seven more belong to the club. The new discoveries include getting in the car, visiting Ellie, dancing a full bar on the podium, opening the fridge, inspecting all four bikes, spotting the two lift photos together and visiting both the DJ booth and home turntable. Combinations can be completed in either order during one visit. Discoveries stay in local storage when available and work with analytics turned off.
+The original twelve eggs are shared with the homepage. Seven more belong to the club. The new discoveries include starting the RX-7, visiting Ellie, dancing a full bar on the podium, opening the fridge, inspecting all four bikes, spotting the two lift photos together and visiting both the DJ booth and home turntable. Combinations can be completed in either order during one visit. Discoveries and quest progress stay in local storage when available and work with analytics turned off. To replay the quest, remove only `club_rx7_plugs` from local storage and reload.
 
 ## Edit the room
 
@@ -81,6 +82,8 @@ The original twelve eggs are shared with the homepage. Seven more belong to the 
 | `scripts/club/home/exhaust.py` | The Yamaha’s Austin Racing GP2 and the KTM’s Akrapovič Evolution |
 | `scripts/club/rotary.py`, `dev/src/home/rotary.ts`, `details.ts` | Two-rotor exhaust synthesis, cabin playback and the orange-lit gauge cluster |
 | `scripts/club/home/rebuild.py`, `dev/src/home/mechanisms.ts` | Open 13B housing, rotor profile and hand-turned eccentric shaft |
+| `scripts/club/home/enginebay.py`, `fc.py` | RX-7 engine, removable leads, hood pressing and telescoping supports |
+| `dev/src/club/sparkQuest.ts`, `questDisplay.ts`, `dev/src/meshes/StickyNote.ts`, `SparkPlugs.ts` | Quest progress, objectives, handwritten notes and rotary plugs |
 | `dev/src/home/room.ts`, `daylight.frag`, `graphics.ts` | On-demand loading, sun shadows, surface finishes, decals and the print by the stairs |
 | `dev/src/home/plan.ts`, `mechanisms.ts`, `mirror.ts` | Routes, sliding doors, record player, lift, headlights, vehicle views, fridge, bedroom lock and vanity reflection |
 | `scripts/club/home/ellie.py`, `dev/src/home/ellie.ts`, `ellieArt.ts`, `ellieInk.ts` | Ellie’s model, gaze, typing, MacBook and wrapped tattoo artwork |

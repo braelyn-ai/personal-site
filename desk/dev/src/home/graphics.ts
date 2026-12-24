@@ -379,6 +379,28 @@ export async function graphics() {
         type('250 g',53,186,38,10,ink)
         c.restore()
     })
+    // Narrow band below the coffee bags. Both the installed 13B and
+    // the rest of the car share the warehouse's existing print atlas.
+    type('13B  MAZDA',1118,2019,182,32,'#383739','bold 100px Arial',.09)
+    type('KOYORAD',1315,2020,205,27,'#878684',undefined,.09)
+    circle(1569,2039,28,'#b21e1f')
+    circle(1569,2039,25,paper)
+    circle(1569,2039,23,'#b21e1f')
+    type('KOYO',1552,2032,34,10,paper)
+    fill(1556,2045,26,2,paper)
+    fill(1610,2013,183,54,'#ecba3a')
+    type('▲  CAUTION',1616,2022,56,11,ink)
+    for (let j=0;j<5;j++) fill(1683,2021+j*8,97-8*(j%3),3,ink)
+    type('FAN',1616,2039,53,18,ink)
+    fill(1802,2010,228,58,'#292d34')
+    type('ACDelco',1807,2021,63,14,paper,undefined,.12)
+    fill(1809,2038,56,3,'#ec4d37')
+    type('GOLD',1810,2046,30,9,gold)
+    fill(1877,2016,144,46,'#e4dbcd')
+    fill(1877,2016,144,9,'#dca13a')
+    for (let i=0;i<5;i++) fill(1882,2028+i*7,79-i*4,2,ink)
+    for (let i=0;i<17;i++) fill(1966+3*i,2030,1+i%2,22,ink)
+
     // Enduro shroud transfers. The EXC lettering steps out of the
     // orange plastics and the FE crown sits low on the navy panel.
     c.save()

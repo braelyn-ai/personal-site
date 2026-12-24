@@ -268,10 +268,11 @@ def finish_scene(bake, destination):
     # The moving meshes export at ground level, but spend most of their
     # time raised. Avoid baking four black tyre marks into the floor.
     def offset(name):
-        return V((0,0,.91)) if name in ('FC','LiftArms','LeftEye','RightEye') else origin
+        moving = ('FC','LiftArms','LeftEye','RightEye','Hood','Engine','Leads','Struts','Pistons')
+        return V((0,0,.91)) if name in moving else origin
     points, faces = [], []
     for (name, material), (verts, polys, props) in batch.items():
-        if (material != 'Solid' and name != 'EllieInk') or name.startswith(('Outside', 'PalmCanopy', 'FridgeDoor')):
+        if (material != 'Solid' and name != 'EllieInk') or name == 'Hood' or name.startswith(('Outside', 'PalmCanopy', 'FridgeDoor')):
             continue
         base = len(points)
         faces.extend(tuple(base+v for v in face) for face in polys)

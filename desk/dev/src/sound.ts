@@ -110,7 +110,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
         const height = camera.position.y
         const { hall,house } = crossfade(x)
         const driving = state.vehicle?.kind === 'cabin'
-        state.engineRpm = engine.update(driving,house>0)
+        state.engineRpm = engine.update(driving && state.quest.installed,house>0)
         vinyl.update(x,z,house,driving)
         if (last !== hall) {
             bus.gain.setTargetAtTime(hall,listener.context.currentTime,.045)

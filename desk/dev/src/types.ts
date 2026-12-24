@@ -3,6 +3,7 @@ import type { AppState as DeskState } from '../../src/types'
 import type { exposure } from './animations/exposure'
 import type { record } from './home/record'
 import type { bikeView, cabinView } from './home/mechanisms'
+import type { SparkQuest } from './club/sparkQuest'
 
 export interface AppState extends DeskState {
     isFocusingOnBooth: boolean
@@ -26,6 +27,7 @@ export interface AppState extends DeskState {
     tripPeriod?: number
     updateMusic?: (feet?: THREE.Vector2) => void
     engineRpm?: number
+    quest: SparkQuest
     dance: number
     track?: HTMLAudioElement
     afterimageMix?: (amount: number) => void

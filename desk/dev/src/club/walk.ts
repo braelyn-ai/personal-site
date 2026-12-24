@@ -1,5 +1,6 @@
 import { interact } from '../easterEggs'
 import { periodOf } from './rhythm'
+import { plugSpot } from './sparkQuest'
 import * as THREE from 'three'
 import type { AppState } from '../types'
 import { soundLock } from '../home/plan'
@@ -22,6 +23,11 @@ const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'A
 const walkSpeed = 16, runSpeed = 26
 const clamp = THREE.MathUtils.clamp
 const stage = new THREE.Vector2(0, 100)
+const podium = new THREE.Vector2(0, 31)
+const leanDistance = 1.24
+const plugYaw = Math.atan2(plugSpot.x-podium.x,podium.y-plugSpot.z)
+const plugPitch = Math.atan2(plugSpot.y+.5-eyeHeight(podium.x,podium.y),
+    Math.hypot(plugSpot.x-podium.x,plugSpot.z-podium.y)-leanDistance)
 const shortest = (angle: number) => Math.atan2(Math.sin(angle),Math.cos(angle))
 
 // The walk pose lives separately from the animated inspection camera. Closing
@@ -54,7 +60,7 @@ export class Walk {
     private path: THREE.Vector2[] = []
     private lookAhead = new THREE.Vector2()
     private reveal = 0
-    private pan?: { start: number, pitch: number, angle: number, duration: number, time: number, step?: THREE.Vector2 }
+    private pan?: { start: number, pitch: number, endPitch: number, angle: number, duration: number, time: number, step?: THREE.Vector2 }
     private accent = -Infinity
     armLift = 0
     private startYaw = 0
@@ -260,9 +266,10 @@ export class Walk {
         this.reveal = 0
         this.atDesk = false
         if (this.motion.matches) {
-            this.position.set(0, 31)
-            this.yaw = Math.PI
-            this.pitch = -.12
+            this.position.copy(podium)
+            const hunting = this.state.quest.progress === 'find'
+            this.yaw = hunting ? plugYaw : Math.PI
+            this.pitch = hunting ? plugPitch : -.12
             this.cut = true
             this.touring = false
             return
@@ -281,10 +288,11 @@ export class Walk {
     // Both ends of the trip can require a full half-turn. Ease the look
     // direction independently of the speed through the crowd, including
     // when the visitor starts almost on top of the last step.
-    private turnTo(heading: number, step?: THREE.Vector2) {
+    private turnTo(heading: number, step?: THREE.Vector2, endPitch = -.12) {
         const angle = shortest(heading-this.yaw)
-        const duration = Math.max(.54,Math.abs(angle)*.44,step ? step.distanceTo(this.path[0])/12 : 0)
-        this.pan = { start:this.yaw, pitch:this.pitch, angle, duration, time:0, step }
+        const duration = Math.max(.54,Math.abs(angle)*.44,Math.abs(endPitch-this.pitch)*.57,
+            step ? step.distanceTo(this.path[0])/12 : 0)
+        this.pan = { start:this.yaw, pitch:this.pitch, endPitch, angle, duration, time:0, step }
     }
 
     // Measure displacement after collisions, including guided walks. Holding
@@ -352,7 +360,9 @@ export class Walk {
         const podium = this.destination === 'podium'
         if (this.touring && podium && !this.pan && this.path.length===1 &&
             this.path[0].distanceTo(this.position)<=15) {
-            this.turnTo(Math.PI,this.position.clone())
+            // Only the guided climb during the search looks down at the plugs.
+            const hunting = this.state.quest.progress === 'find'
+            this.turnTo(hunting ? plugYaw : Math.PI,this.position.clone(),hunting ? plugPitch : -.12)
         }
         const changingSeat = !!this.transfer
         if (this.transfer) {
@@ -365,7 +375,7 @@ export class Walk {
             pan.time += dt
             const progress = THREE.MathUtils.smootherstep(pan.time,0,pan.duration)
             this.yaw = pan.start + pan.angle*progress
-            this.pitch = THREE.MathUtils.lerp(pan.pitch,-.12,progress)
+            this.pitch = THREE.MathUtils.lerp(pan.pitch,pan.endPitch,progress)
             if (pan.step) this.position.lerpVectors(pan.step,this.path[0],THREE.MathUtils.smoothstep(pan.time,0,pan.duration))
             if (progress === 1) {
                 this.pan = undefined
@@ -472,7 +482,7 @@ export class Walk {
         }
         // Turning in the chair is pure rotation. Blend in the standing
         // lean and walking lens only as the visitor actually rises.
-        const lean = (1-this.seat) * 1.24 * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
+        const lean = (1-this.seat) * leanDistance * THREE.MathUtils.smoothstep(-this.pitch,.51,1.39)
         this.eye.x += lean * Math.sin(this.yaw)
         this.eye.z -= lean * Math.cos(this.yaw)
         this.target.copy(this.eye).addScaledVector(this.direction, 9)
