@@ -1,4 +1,5 @@
 import type { AppState } from '../types'
+import { inspecting } from './walk'
 import { objectives } from './sparkQuest'
 import rotor from './rotor.svg?raw'
 import record from './disc.svg?raw'
@@ -62,9 +63,11 @@ export function questDisplay(state: AppState, hoodOpen: () => boolean) {
         const current = hidden ? 'idle' : quest.progress
         const side = hidden ? 'shelf' : temple.loading && temple.performing ? 'loading' : temple.progress
         const atEngine = current === 'install' && hoodOpen()
-        const key = (atEngine ? 'engine' : current) + side
+        const closeUp = inspecting(state)
+        const key = (atEngine ? 'engine' : current) + side + closeUp
         if (previous === key) return
         previous = key
+        objective.classList.toggle('compact',closeUp)
         if (current === 'idle' || current === 'done') car()
         else car(current,objectives[current],atEngine ? 'RX-7 · select the engine' : undefined)
         if (side === 'shelf' || side === 'done') booth()

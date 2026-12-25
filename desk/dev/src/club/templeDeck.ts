@@ -1,5 +1,7 @@
 import * as THREE from 'three'
-import { armPivot, radius, type Handoff } from './handoff'
+import { armPivot, mm, radius, separation, spindle, type Handoff } from './handoff'
+import { turntablePrint } from './decks'
+import { Transport } from './transport'
 import fragmentShader from './vinyl.frag?raw'
 import type { TempleQuest } from './templeQuest'
 
@@ -34,48 +36,73 @@ function pressing() {
     return texture
 }
 
-export function templeDeck(scene: THREE.Group, quest: TempleQuest, action: Handoff, palms: THREE.IUniform) {
-    const stylus = scene.getObjectByName('Booth_stylus_Iron')!
-    const platter = scene.getObjectByName('Booth_side_Iron')!
+export function templeDeck(scene: THREE.Group, quest: TempleQuest, action: Handoff,
+    palms: THREE.IUniform, angles: THREE.Vector2) {
+    const transport = new Transport()
     const fader = scene.getObjectByName('Booth_fader_Iron')!
     const home = fader.position.x
-    const arm = new THREE.Group()
-    arm.position.copy(armPivot)
-    scene.add(arm)
-    arm.attach(stylus)
+    fader.userData.moving = true
+    const resident = turntablePrint(), guest = pressing()
     // The label and rim are slightly proud of the playing surface.
     const profile = [
         [.058,.029],[.76,.029],[.77,.016],[2.28,.016],[2.31,.019],[radius,.009],
         [radius,-.009],[2.31,-.018],[.058,-.018],[.058,.029],
     ].map(([r,y]) => new THREE.Vector2(r,y))
-    const cartridge = new THREE.Vector3()
-    const record = new THREE.Mesh(new THREE.LatheGeometry(profile.reverse(),96), new THREE.ShaderMaterial({
-        uniforms: { label: { value: pressing() }, cartridge: { value: cartridge }, palms },
-        vertexShader: `
-            varying vec3 local, world, radial, up;
-            void main() {
-                local = position;
-                world = (modelMatrix*vec4(position,1.)).xyz;
-                radial = mat3(modelMatrix)*vec3(position.x,0.,position.z);
-                up = mat3(modelMatrix)[1];
-                gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
-            }`,
-        fragmentShader,
-    }))
-    record.name = 'Booth Temple'
-    // The static architecture pass uses immutable world bounds. Each of
-    // these parts moves or is hidden independently of the booth.
-    for (const mesh of [platter,stylus,fader,record]) mesh.userData.moving = true
-    record.visible = false
-    scene.add(record)
-    return () => {
-        platter.visible = quest.available
-        fader.position.x = home+action.fader
-        arm.rotation.set(-action.armLift,action.armYaw,0,'YXZ')
-        record.visible = action.showing
-        if (!record.visible) return
-        cartridge.set(-1.99,-.191,2.77).applyQuaternion(arm.quaternion).add(armPivot)
-        record.position.copy(action.center)
-        record.rotation.set(action.tilt,Math.PI-action.spin,0)
+    const record = new THREE.LatheGeometry(profile.reverse(),96)
+    const drives = transport.decks.map(deck => {
+        const offset = deck.side < 0 ? separation : 0
+        const pin = spindle.clone()
+        pin.x -= offset
+        const stylus = scene.getObjectByName('Booth_stylus'+(deck.side < 0 ? 'L' : 'R')+'_Iron')!
+        const arm = new THREE.Group()
+        arm.position.copy(armPivot)
+        arm.position.x -= offset
+        scene.add(arm)
+        arm.attach(stylus)
+
+        const cartridge = new THREE.Vector3()
+        const labelUV = new THREE.Vector4()
+        const label = { value: resident }
+        const disc = new THREE.Mesh(record, new THREE.ShaderMaterial({
+            uniforms: { label, labelUV: { value: labelUV }, cartridge: { value: cartridge }, palms },
+            vertexShader: `
+                varying vec3 local, world, radial, up;
+                void main() {
+                    local = position;
+                    world = (modelMatrix*vec4(position,1.)).xyz;
+                    radial = mat3(modelMatrix)*vec3(position.x,0.,position.z);
+                    up = mat3(modelMatrix)[1];
+                    gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+                }`,
+            fragmentShader,
+        }))
+        disc.name = 'Booth record '+(deck.side < 0 ? 'L' : 'R')
+        // The architecture pass only knows the booth's immutable bounds.
+        disc.userData.moving = stylus.userData.moving = true
+        scene.add(disc)
+        return () => {
+            arm.rotation.set(-deck.lift,deck.yaw,0,'YXZ')
+            disc.visible = !!deck.title
+            if (!disc.visible) return
+            cartridge.set(-1.99,-.191,2.77).applyQuaternion(arm.quaternion).add(arm.position)
+            if (deck.title === 'temple') {
+                label.value = guest
+                labelUV.set(.5,.5,.65,-.65)
+                disc.position.copy(action.center)
+                disc.rotation.set(action.tilt,Math.PI-deck.angle,0)
+            } else {
+                label.value = resident
+                labelUV.set((deck.title === 'sphinx' ? 237 : 123)/452,176/352,1/(452*mm),1/(352*mm))
+                disc.position.copy(pin)
+                disc.rotation.set(0,-deck.angle,0)
+            }
+        }
+    })
+    return (track: HTMLAudioElement | undefined, dt: number, still: boolean) => {
+        transport.update(track,quest,action,dt,still)
+        angles.set(transport.decks[0].angle,transport.decks[1].angle)
+        fader.position.x = home+transport.fader
+        for (const move of drives) move()
+        return transport.fader/.46
     }
 }

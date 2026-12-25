@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test'
-import { Box3, Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
+import { Box3, BufferAttribute, BufferGeometry, Mesh, Group, Line3, Matrix4, Object3D, Quaternion, Ray, Texture, Vector2, Vector3 } from 'three'
+import { seatSwivel } from '../dev/src/objects/seatSwivel'
 import { clubRig, stillBeat } from '../dev/src/club/rig'
 import { choreographer, crowdLayout, joints, wardrobeSize } from '../dev/src/club/choreography'
 import { blogRow, fitSheet, page } from '../dev/src/meshes/pageLayout'
@@ -110,7 +111,7 @@ test('the Blender exports keep the scope screen and interactive deck surfaces', 
     const hall = await glb('hall')
     expect(hall.nodes.some(n => n.name === 'Booth Xone96 Console')).toBeTrue()
     expect(hall.nodes.some(n => n.name === 'Booth Xone96 Signal')).toBeTrue()
-    for (const part of ['stylus','side','fader']) {
+    for (const part of ['stylusL','stylusR','fader']) {
         expect(hall.nodes.some(n => n.name === 'Booth '+part+' Iron')).toBeTrue()
     }
     expect(hall.nodes.some(n => n.name.startsWith('Podium'))).toBeTrue()
@@ -209,6 +210,49 @@ async function meshReader() {
     return new NodeIO().registerExtensions(ALL_EXTENSIONS)
         .registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
 }
+
+test('the swivel carries the cushion and backrest but leaves the column and casters on the floor', async () => {
+    const io = await meshReader()
+    const file = new URL('../dev/src/club/assets/mobile/Wooden Desk Chair 3D Model.glb', import.meta.url)
+    const glb = await io.readBinary(new Uint8Array(await Bun.file(file).arrayBuffer()))
+    const model = glb.getRoot().listMeshes()[0].listPrimitives()[0]
+    const positions = model.getAttribute('POSITION')!
+    const index = model.getIndices()!
+    const shape = new BufferGeometry()
+    const p = new BufferAttribute(new Float32Array(positions.getCount()*3),3)
+    for (let i=0;i<p.count;i++) {
+        const [x,y,z] = positions.getElement(i,[])
+        p.setXYZ(i,x,y,z)
+    }
+    shape.setAttribute('position',p)
+    shape.setIndex(Array.from({length:index.getCount()},(_,i)=>index.getScalar(i)))
+    const base = new Mesh(shape)
+    const chair = new Group().add(base)
+    chair.position.set(.5,-5,6)
+    chair.scale.setScalar(4)
+    const seat = seatSwivel(chair)
+    const cushion = seat.children[0] as Mesh
+    expect(cushion.geometry.attributes.position).toBe(p)
+    expect(cushion.geometry.index!.count+base.geometry.index!.count).toBe(index.getCount())
+    const range = (mesh: Mesh) => {
+        const box = new Box3(), point = new Vector3()
+        const indices = mesh.geometry.index!
+        for (let i=0;i<indices.count;i++) {
+            box.expandByPoint(point.fromBufferAttribute(p,indices.getX(i)).applyMatrix4(mesh.matrixWorld))
+        }
+        return box
+    }
+    chair.updateMatrixWorld()
+    const legs = range(base)
+    expect(legs.min.y).toBeCloseTo(-9)
+    expect(legs.max.y).toBeCloseTo(-4.71)
+    expect(range(cushion).min.y).toBeCloseTo(-4.715)
+    expect(range(cushion).max.z).toBeGreaterThan(9.6)
+    seat.rotation.y = Math.PI
+    chair.updateMatrixWorld()
+    expect(range(base).equals(legs)).toBeTrue()
+    expect(range(cushion).min.z).toBeLessThan(2.3)
+})
 
 test('RedSuns lettering clears the paint on both sides of the compressed desk RX-7', async () => {
     const io = await meshReader()

@@ -1,5 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
-import { deckX, type Handoff } from './handoff'
+import type { Handoff } from './handoff'
 import { steps } from './steps'
 import type { Sidestep } from './sidestep'
 import type { Walk } from './walk'
@@ -476,9 +476,10 @@ export function choreographer(count: number, handoff?: Handoff) {
             if (dj && handoff?.slide) {
                 // Step the leading foot first and gather the other one
                 // under the moving hips. Reverse the order on the way back.
-                const t = handoff.slide/deckX
-                const foot = smoothstep(t,side ? .25 : 0,side ? 1 : .75)
-                goal.x += handoff.slide-deckX*foot
+                const t = handoff.slide/handoff.target
+                const leading = s*handoff.target < 0
+                const foot = smoothstep(t,leading ? 0 : .25,leading ? .75 : 1)
+                goal.x += handoff.slide-handoff.target*foot
                 goal.y += 1.04*foot*(1-foot)
             }
             let rock = 0

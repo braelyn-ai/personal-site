@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { AppState } from './types'
 import { periodOf, secondsPerBeat } from './club/rhythm'
+import { boothMeters } from './club/meters'
 import { guestMix } from './club/guestMix'
 import { interact } from './easterEggs'
 import { records } from './club/records'
@@ -105,6 +106,7 @@ export function setupAudio(camera: THREE.Camera, scene: THREE.Scene, state: AppS
     const engine = rotary(listener.context, listener.getInput())
     state.throttle = engine.throttle
     state.analyser = new THREE.AudioAnalyser(sound,256)
+    state.readMeters = boothMeters(bus)
     let period = secondsPerBeat
     let last = 1
     state.updateMusic = feet => {

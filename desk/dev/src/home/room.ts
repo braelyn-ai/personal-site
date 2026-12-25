@@ -10,6 +10,7 @@ import { mechanisms, shelfCameras } from './mechanisms'
 import { contactSheet } from './photos'
 import { markFound } from '../easterEggs'
 import { graphics } from './graphics'
+import { updateInstruments } from './instruments'
 import { details } from './details'
 import { vanityMirror } from './mirror'
 import warehouseUrl from '../club/assets/warehouse.glb?url'
@@ -36,6 +37,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         gate: { value: null as T.Texture | null },
         deck: { value: turntablePrint() },
         relaxHair: { value: interactive.relaxHair }, shelfGap: { value: interactive.shelfGap },
+        gauges: { value: new T.Vector2() },
         lightSize: { value: 1.21 / resolution }, time: { value: 0 }, rpm: { value: 0 },
         spin: { value: 0 }, lock: { value: 0 }, height: { value: .91 }, fridgeLight: { value: 0 }, headlights: { value: 1 },
     }
@@ -152,6 +154,7 @@ export function warehouse(state: AppState, renderer: T.WebGLRenderer, camera: T.
         uniforms.time.value = state.softLights ? 0 : time % 3600
         uniforms.rpm.value = state.engineRpm ?? 0
         const dt = T.MathUtils.clamp(time-frame,0,.12)
+        updateInstruments(uniforms.gauges.value,uniforms.rpm.value,dt)
         if (prints && !state.vehicle && !state.heldItem && prints(camera, dt)) {
             prints = undefined
             markFound('contact_sheet')

@@ -581,14 +581,13 @@ def at_deck(x, side):
         box(*point((u,y,z)),w*unit,h*unit,d*unit,color,'Deck' if plate else 'Signal' if led else 'Iron')
     def part(a,b,r,color,n,r2=None,led=False):
         tube(point(a),point(b),unit*r,color,n,'Signal' if led else 'Iron',unit*r2 if r2 else None)
-    player(case,part,slider=4.5*side,fixed_arm=side<0)
-    record(part,0xc5653c if side<0 else None)
-    if side>0:
-        zone = 'Booth stylus'
-        tonearm(part)
-        zone = 'Booth side'
-        vinyl(part,0x449fa1)
-        zone = 'Booth'
+    # Both arms have to reach the run-out separately. The three
+    # interchangeable pressings share one lathe profile in templeDeck.ts.
+    player(case,part,fixed_arm=False)
+    record(part,None)
+    zone = 'Booth stylus' + ('L' if side<0 else 'R')
+    tonearm(part)
+    zone = 'Booth'
 
 for sign in (-1, 1):
     at_deck(sign*6.28,sign)

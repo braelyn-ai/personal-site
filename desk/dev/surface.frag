@@ -23,14 +23,25 @@ vec3 reflectedRoom(vec3 p,vec3 n,vec3 v,vec3 c,float rough,float metal){
   }
   vec3 f0=mix(vec3(.045),c,metal);
   float r=clamp(rough*.65+.16,.32,.72);
-  if(p.z<6. && p.z> -6.){
+  if(p.z<10. && p.z> -6.){
+    // Fade past the whole chair. A plane through the centre of the
+    // spindle would cut a hard stripe across the rotating backrest.
+    float pool = 1.-smoothstep(6.,10.,p.z);
     vec3 up=normalize(vec3(-.25,.78,-.89));
-    light+=stripReflection(n,v,up,f0,r)*vec3(.17,.27,.68);
-    light+=stripReflection(n,v,normalize(vec3(.1,.34,-1.)),f0,r)*spill*.76;
-    light+=c*max(dot(n,up),0.)*vec3(.018,.029,.08);
+    light+=pool*stripReflection(n,v,up,f0,r)*vec3(.17,.27,.68);
+    light+=pool*stripReflection(n,v,normalize(vec3(.1,.34,-1.)),f0,r)*spill*.76;
+    light+=pool*c*max(dot(n,up),0.)*vec3(.018,.029,.08);
     // Warm pool under the existing task light.
     vec3 toKey=vec3(3.,4.,1.45)-p;
     light+=c*max(dot(n,normalize(toKey)),0.)*vec3(.096,.065,.028)*exp(-.30*dot(toKey.xz,toKey.xz));
+  }
+  if(p.y<0. && p.z>1.8 && p.z<10.1 && abs(p.x)<5.){
+    // Reflected window light catches the varnish and fabric as the
+    // seat turns. Keep the centre column and floor in shadow.
+    float seat=smoothstep(-6.3,-4.25,p.y)*smoothstep(1.8,4.2,p.z)*(1.-smoothstep(-1.,0.,p.y));
+    vec3 fill=normalize(vec3(-.72,.87,.52));
+    light+=seat*(c*(.062+.15*max(dot(n,fill),0.))*vec3(.86,.81,.97)
+        +stripReflection(n,v,fill,f0,r)*vec3(.35,.47,.71));
   }
   if(p.x>2.&&p.y>1.&&abs(p.z)<4.){
     // Cool grazing light separates the arm from a dark or red wall.

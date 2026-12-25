@@ -57,6 +57,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     radiance: hall.radiance,
     blockers: hall.blockers,
     unproject: { value: new T.Matrix4() },
+    viewProjection: { value: new T.Matrix4() },
   }
   // A failed probe download leaves the physically lit originals usable.
   fetch(giUrl)
@@ -119,7 +120,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
     const daylight = T.MathUtils.smoothstep(-camera.position.x, 57, 78)
     // The figures and keys lie close to the vignette in the chair.
     // Ease the shading and scan lines back while the visitor is seated.
-    const seated = state.isIntro || state.isEmergencyStopped ? 0 : walk.seat
+    const seated = state.isIntro ? (walk.arrival?.sit ?? 0) : state.isEmergencyStopped ? 0 : walk.seat
     // Let the CRT give way to a full frame as we rise out of the chair.
     // Apply the same lens distortion to hits on the active canvas.
     const club = uniforms.showClub.value * (1 - daylight) * (1 - (state.trip?.onset ?? 0))
@@ -184,6 +185,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
         new T.ShaderMaterial({
           vertexShader,
           fragmentShader: resolve,
+          defines: { FLOOR_STEPS: mobile ? 5 : 8 },
           uniforms: { ...shared, haze: { value: this.haze.texture } },
           depthTest: false,
           depthWrite: false,
@@ -218,6 +220,7 @@ export function lighting(scene, camera, state, mobile, hall, type, walk) {
         camera.matrixWorld,
         camera.projectionMatrixInverse,
       )
+      uniforms.viewProjection.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       renderer.setRenderTarget(this.haze)
       this.scatter.render(renderer)
       renderer.setRenderTarget(write)

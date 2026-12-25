@@ -98,12 +98,16 @@ export const doorZ = 20.25
 
 export function entryProgress(elapsed: number) {
     // The leaf has cleared the opening before we cross the sill.
-    return MathUtils.smootherstep(elapsed, 990, 3770)
+    return MathUtils.smootherstep(elapsed, 1040, 3150)
 }
 
 // The wooden chair sits at (.5, -5, 6), with the cushion at y = -4.
 // Include approaches from the sides but leave the path along the rail open.
-export const chair = { x: .5, z: 6, arc: MathUtils.degToRad(80) }
+export const chair = {
+    x: .5, z: 6, arc: MathUtils.degToRad(80),
+    // The column sits just forward of the model's bounding-box centre.
+    swivelZ: -.03554, hipOffset: 1.14,
+}
 
 // Keep the bottom edge of the lens in front of the neck as the head
 // turns. Distances are measured from the eyes to the posed collar in

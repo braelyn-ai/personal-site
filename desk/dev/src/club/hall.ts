@@ -54,13 +54,15 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     const shadows = crowdShadows(rig.heads)
     let last = 0
     const handoff = new Handoff()
-    let deck: (() => void) | undefined
+    let deck: ReturnType<typeof templeDeck> | undefined
     let crowd: (() => void) | undefined
     const uniforms = {
         grain: { value: noise() },
         panel: { value: mixerPrint() },
         deck: { value: turntablePrint() },
-        platterAngle: { value: -1 },
+        platterAngle: { value: new THREE.Vector2() },
+        levels: { value: new THREE.Vector4(0,0,0,0) },
+        crossfade: { value: -1 },
         palms: { value: [new THREE.Vector3(),new THREE.Vector3()] },
         signature: { value: signature() },
         blockers: { value: shadows.texture },
@@ -133,7 +135,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
                 leaves.push(mesh)
             }
         }
-        deck = templeDeck(scene,state.temple,handoff,uniforms.palms)
+        deck = templeDeck(scene,state.temple,handoff,uniforms.palms,uniforms.platterAngle.value)
         rig.mount(scene)
         room.add(scene)
         addPosters(room, state)
@@ -144,7 +146,7 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
     function update(time: number) {
         const allowed = !state.isIntro && !state.isEmergencyStopped && state.clubReady
         const x = camera.position.x
-        corridor.visible = allowed
+        corridor.visible = allowed || !!walk.arrival
         room.visible = allowed && x > -61.5
         if (allowed) {
             const door = passage(x, state.warehouseReady)
@@ -154,8 +156,13 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
                 mesh.position.z = mesh.userData.rest + (mesh.name[7] === 'A' ? -5 : 5) * gap
             }
         }
+        // The visitor's wrists catch the club's edge light before we
+        // draw the main hall. Keep that colour through the end of the sit.
+        if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
+        else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)
+        else uniforms.cue.value.set(.42, .036, .01)
         if (!room.visible) {
-            if (allowed) crowd?.()
+            if (corridor.visible) crowd?.()
             return
         }
         camera.updateWorldMatrix(true,false)
@@ -176,14 +183,12 @@ export function createHall(state: AppState, camera: THREE.Camera, walk: Walk) {
         const elapsed = last && time > last ? Math.min(.13, time - last) : 0
         last = time
         handoff.update(state.temple,elapsed,fixed)
-        uniforms.platterAngle.value = state.temple.available ? -1 : handoff.spin
-        deck?.()
+        uniforms.crossfade.value = deck?.(state.track,elapsed,fixed) ?? -1
+        if (fixed) uniforms.levels.value.set(.57,.53,.74,.7)
+        else if (camera.position.z > 42) state.readMeters?.(uniforms.levels.value,elapsed)
         rig.update(uniforms.time.value, uniforms.kick.value, state.currentLightShow, fixed ? 0 : elapsed, fixed ? stillBeat : state.beat)
         for (const palm of uniforms.palms.value) palm.set(0,0,0)
         crowd?.()
-        if (state.currentLightShow === 'lightShow3') uniforms.cue.value.set(.085, .135, .37)
-        else if (state.currentLightShow === 'lightShow1') uniforms.cue.value.set(.22, .21, .29)
-        else uniforms.cue.value.set(.42, .036, .01)
         if (!state.pixelationAnimationStartTime && state.musicFilter) {
             const distance = state.technoMusic?.position.distanceTo(camera.position) ?? 100
             const cutoff = 2500 + 11100 * (1 - THREE.MathUtils.smoothstep(distance, 8, 92))

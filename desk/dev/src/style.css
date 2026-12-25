@@ -515,6 +515,28 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
 .quest-row[data-stage="install"] i::before { width: 66.67%; }
 .quest-row[data-stage="mix"] i::before,
 .quest-row[data-stage="start"] i::before { width: 100%; }
+/* Leave room to see the record, the dashboard and the thing in hand.
+   Keep the location hints in the live region during close-ups. */
+.quest-objective.compact {
+  bottom: max(16px, env(safe-area-inset-bottom));
+  font-size: clamp(11px, 1.4vw, 12px);
+}
+.quest-objective.compact .quest-row { gap: .4em; padding: .18em .55em .3em .32em; }
+.quest-objective.compact svg { width: 2.45em; height: 2.35em; }
+.quest-objective.compact strong { font-size: 1em; }
+.quest-objective.compact i { left: 2.85em; height: .33em; }
+.quest-objective.compact span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (max-width: 790px) {
+  body:has(.walk :is(.rotate-hint, .shell-keys):not([hidden])) .quest-objective.compact {
+    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 48px);
+  }
+}
 .quest-toast {
   left: 50%;
   top: max(11vh, env(safe-area-inset-top));
@@ -541,6 +563,7 @@ html:not(.is-mobile) .walk .instructions { left: calc(var(--edge) + 8px); }
 }
 @media (prefers-reduced-motion: no-preference) {
   .quest-toast div { animation: quest-message 2.7s ease both; }
+  .quest-objective { transition: bottom .32s ease; }
   .quest-row { animation: quest-enter .46s ease-out both; }
   .quest-row i { transform-origin: bottom right; animation: quest-meter .46s ease-out both; }
   .quest-row .pressing { animation: vinyl-spin 1.8s linear; }

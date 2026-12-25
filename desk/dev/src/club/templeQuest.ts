@@ -23,6 +23,9 @@ export class TempleQuest {
     // the incoming record until the decoder reaches its actual end.
     groove = 0
     platterRate = 1
+    // From behind the mixer. Sphinx opens on the left, the club cut
+    // on the right. Latch the free deck for the whole handoff.
+    side: -1 | 1 = 1
     notify?: (message: string) => void
     prepare?: () => void
     cue?: () => void
@@ -51,8 +54,9 @@ export class TempleQuest {
         return true
     }
 
-    give() {
+    give(playing?: string) {
         if (!this.carrying) return false
+        this.side = playing === 'club' ? -1 : 1
         this.stage = 'cue'
         this.elapsed = 0
         this.cue?.()

@@ -120,6 +120,18 @@ def tonearm(tube):
     tube((272.5,37,259.6),(251.6,35,275.4),5.6,0x293853,8)
     tube((259.9,34,270.1),(251.4,33,276.4),4.45,0x497cbe,8)
     tube((255,31,274.1),(252.4,27.8,276.6),.67,bright,8)
+    # Four short cartridge leads loop back into the headshell.
+    for i,colour in enumerate((0xc94730,0x346abe,0xe3e0cb,0x228a65)):
+        h=i-1.5
+        a=(269+h,36,260+1.5*h)
+        b=(273+h,34,256+1.5*h)
+        c=(277+h,37,254+1.5*h)
+        tube(a,b,.65,colour,6)
+        tube(b,c,.65,colour,6)
+    # Knurled index and a white sight mark on the counterweight collar.
+    for s in (33,36,39,42,45):
+        tube(rear(s),rear(s+1),16.38,black,20)
+    tube((404,69,69),(409,69,62),.82,bright,6)
 
 
 def record(tube, label):
@@ -133,7 +145,7 @@ def record(tube, label):
     layer(22.7,3,153,rubber)
     if label is not None:
         vinyl(tube,label)
-    layer(29,8,3.62,bright,3.47,12)
+    layer(25.6,11.4,3.62,bright,3.47,12)
     layer(37,1,3.47,bright,2.46,12)
 
 

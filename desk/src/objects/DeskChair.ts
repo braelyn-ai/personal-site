@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { assetUrl } from '../utils/assetUrl'
 
-export function loadDeskChair(loader: GLTFLoader, scene: THREE.Scene): Promise<void> {
+export function loadDeskChair(loader: GLTFLoader, scene: THREE.Scene, ready?: (pivot: THREE.Group) => void): Promise<void> {
     return new Promise((resolve, reject) => {
     loader.load(assetUrl('Wooden Desk Chair 3D Model.glb'), (gltf) => {
         const model = gltf.scene
@@ -31,6 +31,7 @@ export function loadDeskChair(loader: GLTFLoader, scene: THREE.Scene): Promise<v
                 child.receiveShadow = true
             }
         })
+        ready?.(pivot)
         resolve()
     }, undefined, (error) => {
         console.error('Failed to load Wooden Desk Chair 3D Model.glb:', error)

@@ -6,9 +6,10 @@ const { smoothstep, lerp } = MathUtils
 // The same millimetre-to-stage transform as at_deck() in hall.py.
 // Work in stage space up to the last step so neither the arms nor the
 // record need a camera-specific path.
-const mm = .0155
+export const mm = .0155
+export const separation = 2*6.28
 export const deckX = 6.28-46*mm
-const spindle = new Vector3(deckX,-15.485+26.85*mm,100.3)
+export const spindle = new Vector3(deckX,-15.485+26.85*mm,100.3)
 export const armPivot = new Vector3(6.28+159*mm,-15.485+53*mm,100.3-82*mm)
 const button = new Vector3(6.28-197*mm,-15.485+6*mm,100.3+148*mm)
 const lift = new Vector3(-94*mm,3*mm,184*mm)
@@ -16,10 +17,10 @@ const contact = new Vector3()
 const acrossDisc = new Vector3(1,0,0)
 const up = new Vector3(0,1,0)
 const heldY = -13.1
-const park = .626
+export const park = .626
 // The tip lands 144 mm from the spindle. The locked groove in
 // vinyl.frag is 66 mm out, clear of the raised paper label.
-const leadIn = .095, locked = -.266
+export const leadIn = .095, locked = -.266
 export const radius = 150*mm
 
 export class Handoff {
@@ -34,6 +35,7 @@ export class Handoff {
     armLift = 0
     fader = 0
     slide = 0
+    target = deckX
     weight = 0
     lean = 0
     glance = 0
@@ -45,12 +47,14 @@ export class Handoff {
     update(quest: TempleQuest, seconds: number, reduced: boolean) {
         const { elapsed: t, blend } = quest
         this.t = t
+        const side = quest.side
+        this.target = deckX - (side < 0 ? separation : 0)
         this.showing = t >= .22
         // Brake in place once the other channel takes over. Integrate
         // the pitch changes instead of multiplying an absolute angle.
         this.brake = quest.platterRate ? 0 : Math.min(.72,this.brake+seconds)
         const drive = 1-smoothstep(this.brake,0,.72)
-        this.fader = quest.available ? 0 : .46*(2*blend*drive-1)
+        this.fader = quest.available ? 0 : side*.46*(2*blend*drive-1)
         const groove = lerp(leadIn,locked,quest.groove)
         this.armYaw = quest.available ? 0 : lerp(park,groove,smoothstep(t,4.92,5.9))
         this.armLift = .064*(smoothstep(t,4.69,4.94)-smoothstep(t,5.82,needleDown))
@@ -67,7 +71,7 @@ export class Handoff {
         const carry = smoothstep(t,1.77,3.28)
         const lower = smoothstep(t,3.31,3.94)
         const across = smoothstep(t,5.95,7.53)
-        this.center.set(lerp(2.12,spindle.x,carry),
+        this.center.set(lerp(side*2.12,this.target,carry),
             lerp(-17.3,heldY,smoothstep(t,.22,1.07))+.33*Math.sin(carry*Math.PI)+(spindle.y-heldY)*lower,
             94.2+6.53*smoothstep(t,.51,1.53)-.43*carry)
         this.tilt = -.54*(1-smoothstep(t,1.86,3.23))
@@ -81,7 +85,7 @@ export class Handoff {
         this.controls = smoothstep(t,4.01,4.54)
         this.roll = lerp(lerp(.69,.38,this.release),-1.79,this.controls)
         this.grip = this.weight*smoothstep(t,.84,1.28)
-        this.slide = 2.12*receive+(spindle.x-2.12)*carry-spindle.x*across
+        this.slide = side*2.12*(receive-carry)+this.target*(carry-across)
         this.lean = .31+.23*carry+.09*lower-.27*this.controls-.08*across
         this.glance = -.36*smoothstep(t,3.69,4.73)+.65*smoothstep(t,5.42,6.6)-.29*across
     }
@@ -123,6 +127,9 @@ export class Handoff {
             contact.copy(button)
             contact.y += .43*smoothstep(t,4.56,5.08)
         }
+        // Both machines are right-handed. Translate the controls to
+        // the other plinth without mirroring the arm or the cartridge.
+        contact.x += this.target-deckX
         // Reach to the index pad, keeping the wrist behind the knuckles.
         contact.x -= .618*s
         contact.y += .994

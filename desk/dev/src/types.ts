@@ -36,6 +36,8 @@ export interface AppState extends DeskState {
     track?: HTMLAudioElement
     afterimageMix?: (amount: number) => void
     analyser?: THREE.AudioAnalyser
+    readMeters?: (out: THREE.Vector4, dt: number) => void
+    deskChair?: THREE.Group
     scopePivot?: THREE.Group
     clubLinks: THREE.Object3D[]
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { Box3, Frustum, Matrix4, PerspectiveCamera, Vector2, Vector3 } from 'three'
 import { deskView, doorZ, entryProgress, eyeHeight, move, podiumHeight, routeToFloor, routeToPodium, walkable } from '../dev/src/club/path'
+import { arrival, doorOpenDuration, entranceEnd } from '../dev/src/club/arrival'
 import { terminalBand, visibleArea } from '../dev/src/mobile'
 import { roomMix } from '../dev/src/club/acoustics'
 import { sightlines } from '../dev/src/club/sightlines'
@@ -60,6 +61,51 @@ test('entry crosses the threshold after the swing and stops at the desk at every
         expect(entry(1650)).toBeGreaterThan(doorZ+1)
         expect(entry(3800)).toBeCloseTo(z)
         if (aspect < .5) expect(fov).toBeGreaterThan(100)
+    }
+})
+
+test('the empty seat turns toward the door before the visitor slides in and settles exactly at the desk', () => {
+    for (const aspect of [.39,.46,.74,1,1.4,16/9,2.4]) {
+        const d = deskView(aspect)
+        const start = new Vector3(d.x,d.y,d.z)
+        const aim = new Vector3(Math.sin(d.yaw)*Math.cos(d.pitch),Math.sin(d.pitch),-Math.cos(d.yaw)*Math.cos(d.pitch))
+        const desk = start.clone().addScaledVector(aim,9)
+        const pose = (ms: number, reduced = false) => {
+            const eye = start.clone(), target = desk.clone()
+            return { eye, target, ...arrival(ms,aspect,eye,target,d.fov,reduced) }
+        }
+        expect(pose(0).swivel).toBeCloseTo(0)
+        expect(pose(1650).eye.z).toBeGreaterThan(doorZ+1)
+        const empty = pose(2170)
+        expect(Math.cos(empty.swivel)).toBeLessThan(-.98)
+        expect(empty.boarding).toBeFalse()
+        // The rig starts outside the lens even on the tallest screen.
+        const first = pose(2210)
+        expect(first.boarding).toBeTrue()
+        expect(first.hipZ).toBeGreaterThan(first.eye.z+5)
+        let previous = first
+        for (let ms=2220;ms<=entranceEnd;ms+=10) {
+            const next = pose(ms)
+            expect(next.sit).toBeGreaterThanOrEqual(previous.sit)
+            expect(next.swivel).toBeGreaterThanOrEqual(previous.swivel)
+            expect(next.eye.distanceTo(previous.eye)).toBeLessThan(.215)
+            expect(next.target.distanceTo(previous.target)).toBeLessThan(.39)
+            expect(Math.abs(next.fov-previous.fov)).toBeLessThan(1.63)
+            previous = next
+        }
+        const end = pose(entranceEnd)
+        expect(end.sit).toBe(1)
+        expect(end.boarding).toBeFalse()
+        expect(end.done).toBeTrue()
+        expect(pose(doorOpenDuration-1,true)).toEqual(pose(0))
+        expect(pose(doorOpenDuration,true)).toEqual(end)
+        expect(end.swivel).toBeCloseTo(0)
+        expect(end.hipX).toBeCloseTo(d.x,7)
+        expect(end.hipZ).toBeCloseTo(d.z+1.14,7)
+        expect(end.eye.distanceTo(start)).toBeLessThan(1e-7)
+        expect(end.target.distanceTo(desk)).toBeLessThan(1e-7)
+        expect(end.fov).toBeCloseTo(d.fov)
+        expect(pose(9999)).toEqual(end)
     }
 })
 

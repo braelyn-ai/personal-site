@@ -1,3 +1,4 @@
+import type { arrival } from './arrival'
 import { interact } from '../easterEggs'
 import { periodOf } from './rhythm'
 import * as THREE from 'three'
@@ -51,6 +52,7 @@ export class Walk {
     // Keep the seat independent of looking around and of the close-up camera.
     private transfer?: { start: THREE.Vector2, end: THREE.Vector2, yaw: number, pitch: number,
         from: number, time: number, duration: number }
+    arrival?: ReturnType<typeof arrival>
     seat = 1
     touring = false
     private destination: 'floor' | 'podium' = 'floor'

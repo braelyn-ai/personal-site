@@ -9,6 +9,7 @@ import { Oscilloscope } from '../../src/meshes/Oscilloscope'
 import { updateIpodScreen } from './objects/IpodClassic'
 import type { Walk } from './club/walk'
 import { inspecting } from './club/walk'
+import { doorOpenDuration } from './club/arrival'
 import { danceClock } from './club/rhythm'
 import { updateCamera } from './animations/cameraAnimation'
 import { updateRaveLights } from './animations/raveLights'
@@ -50,13 +51,14 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
         if (state.isIntro && !state.doorPivot && !state.introSceneReady) return
 
 
-        const time = Date.now() * 0.001
+        const frameTime = Date.now()
+        const time = frameTime * 0.001
 
         state.temple.update(time,state.softLights,document.hidden)
         state.beat = danceBeat(state.track,performance.now()*.001)
         state.trip = state.pixelationAnimationStartTime ?
             exposure(time - state.pixelationAnimationStartTime * .001, state.softLights, state.untilKick, state.tripPeriod) : undefined
-        updateCamera(camera, controls, state, deps.walk)
+        updateCamera(camera, controls, state, deps.walk, frameTime)
         // A dancing head can sway past the edge of the podium. Choose
         // the room mix at our feet, or follow the camera during a cut.
         state.updateMusic?.(deps.walk.enabled ? deps.walk.position : undefined)
@@ -74,7 +76,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
 
         // Handle intro glitch effect
         if (state.isIntro && state.introGlitchStartTime && state.doorUI) {
-            const glitchElapsed = Date.now() - state.introGlitchStartTime
+            const glitchElapsed = frameTime - state.introGlitchStartTime
             const glitchDuration = 800 // 0.8 seconds of glitching
             const postGlitchDelay = 1500
 
@@ -98,7 +100,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
                 // Wait additional delay after glitch, then start door opening if scene is ready
                 if (glitchElapsed >= glitchDuration + postGlitchDelay &&
                     state.introSceneReady && state.introMusicReady && !state.introDoorOpenStartTime) {
-                    state.introDoorOpenStartTime = Date.now()
+                    state.introDoorOpenStartTime = frameTime
 
                     // Play door open sound
                     if (state.doorOpenSound && !state.doorOpenSound.isPlaying) {
@@ -110,8 +112,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
 
         // Handle door opening animation
         if (state.isIntro && state.introDoorOpenStartTime) {
-            const doorElapsed = Date.now() - state.introDoorOpenStartTime
-            const doorOpenDuration = 2500 // 2.5 seconds to open door
+            const doorElapsed = frameTime - state.introDoorOpenStartTime
             const targetAngle = (130 * Math.PI) / 180 // 130 degrees (opens to the right)
 
             // Animate the low-pass filter frequency as door opens (400 -> 2500 Hz)

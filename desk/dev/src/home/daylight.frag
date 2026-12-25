@@ -8,7 +8,7 @@ uniform sampler2D gate;
 uniform mat4 toSun;
 uniform float time, spin, lightSize, lock, height, fridgeLight, headlights, rpm;
 uniform vec3 sunDirection;
-uniform vec2 shelfGap;
+uniform vec2 shelfGap, gauges;
 const vec3 warmth=vec3(1.,.51,.19);
 const vec3 skylight=vec3(.69,.85,1.04);
 float noise2(vec2 uv){return texture2D(grain,uv/256.).r;}
@@ -296,23 +296,38 @@ void main(){
             return;
         }
         if(surface.y>.6045 && surface.y<.75 && surface.x>.52) {
-            // Same centre and arc as the 0–9k dial in details.ts. Draw
-            // just the needle here so the large atlas stays immutable.
-            vec2 dial=surface*2048.-vec2(1418.,1375.);
-            if(dot(dial,dial)<10609.) {
-                float a=-2.29+4.58*rpm/9000.;
-                vec2 dir=vec2(sin(a),-cos(a));
-                float along=dot(dial,dir);
-                float d=abs(dot(dial,vec2(dir.y,-dir.x)))-3.4+.023*along;
-                float aa=max(.81,.57*fwidth(surface.y*2048.));
-                float blade=1.-smoothstep(-aa,aa,max(d,max(-4.-along,along-96.)));
+            // Match the dial centres and ticks in details.ts. All three
+            // needles move over the same immutable texture.
+            vec2 cluster=surface*2048.-vec2(1068.,1244.);
+            float aa=clamp(.42*length(fwidth(cluster)),.81,3.8);
+            vec2 dial=cluster-vec2(350.,131.);
+            bool tach=dot(dial,dial)<10609.;
+            bool oil=cluster.y<133.;
+            vec2 smallDial=cluster-vec2(70.,oil?80.:186.);
+            if(tach || dot(smallDial,smallDial)<2401.) {
+                // Both small dials pivot to the right of centre, pointing
+                // towards ticks arranged along the opposite edge.
+                float a=tach?-2.29+4.58*rpm/9000.:2.*(oil?gauges.x:gauges.y)-1.;
+                vec2 pivot=vec2(24.,2.);
+                vec2 hand=tach?dial:smallDial-pivot;
+                vec2 reach=tach?vec2(sin(a),-cos(a))*96.:-44.*vec2(cos(a),sin(a))-pivot;
+                float span=length(reach);
+                vec2 dir=reach/span;
+                float along=dot(hand,dir);
+                float across=dot(hand,vec2(dir.y,-dir.x));
+                float edge=abs(across)-3.4+2.35*along/span;
+                float blade=1.-smoothstep(-aa,aa,max(edge,max(-4.-along,along-span)));
+                float shadow=max(abs(across+2.)-3.1+2.*along/span,max(-4.-along,along-span));
+                col*=.6+.4*smoothstep(-aa-1.,aa+1.,shadow);
                 // Light the last thousand on the dial with the piezo buzzer.
-                if (rpm>=8000.) {
+                if (tach && rpm>=8000.) {
                     float arc=smoothstep(61.,97.,length(dial)) * smoothstep(.65,.91,dial.x/103.);
                     col+=vec3(.44,.033,.005)*arc*(.43+.57*smoothstep(-3.,29.,dial.y));
                 }
-                col=mix(col,vec3(.26,.25,.24),1.-smoothstep(8.-aa,8.+aa,length(dial)));
-                col=mix(col,rpm>=8000.?vec3(1.48,.33,.09):vec3(1.,.79,.54),blade);
+                col=mix(col,tach && rpm>=8000.?vec3(1.48,.33,.09):vec3(1.,.79,.54),blade);
+                float r=length(hand);
+                col=mix(col,vec3(.025,.025,.03),1.-smoothstep(9.-aa,9.+aa,r));
+                col=mix(col,vec3(.28,.26,.24)*(.94-.063*hand.y),1.-smoothstep(6.6-aa,6.6+aa,r));
             }
             gl_FragColor=vec4(col*.76,1.);
             return;

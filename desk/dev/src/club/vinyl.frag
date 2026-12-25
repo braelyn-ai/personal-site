@@ -1,11 +1,12 @@
 uniform sampler2D label;
+uniform vec4 labelUV;
 uniform vec3 palms[2];
 uniform vec3 cartridge;
 varying vec3 local, world, radial, up;
 void main() {
     vec3 n=gl_FrontFacing ? up : -up;
     vec3 eye=normalize(cameraPosition-world);
-    vec3 light=normalize(vec3(10.14,-13.46,101.15)-world);
+    vec3 light=normalize(vec3(10.14*sign(world.x),-13.46,101.15)-world);
     float r=length(radial);
     float mm=r/.0155;
     // The lamp stays fixed as the label rotates. Fade unresolved grooves
@@ -22,7 +23,7 @@ void main() {
     c+=vec3(.092,.112,.14)*smoothstep(148.,150.,mm);
     if (r<.765) {
         float key=.64+.24*abs(dot(n,light));
-        c=texture2D(label,vec2(.5)+local.xz*vec2(.65,-.65)).rgb*key;
+        c=texture2D(label,labelUV.xy+local.xz*labelUV.zw).rgb*key;
         c*=1.-.11*exp(-abs(r-.55)*174.);
     }
     vec3 shadow=world-cartridge;

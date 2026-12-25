@@ -3,7 +3,7 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 import type { AppState } from '../types'
 import { inspecting, type Walk } from '../club/walk'
 import { terminalBand, viewport } from '../mobile'
-import { doorZ, entryProgress } from '../club/path'
+import { arrival } from '../club/arrival'
 import { releaseDoor } from '../objects/Door'
 
 const V = THREE.Vector3
@@ -20,18 +20,18 @@ const endOfBooth = station(new V(15, -.6, 96.3), new V(-.22, -15.08, 100.38), 11
 // Frame his hands, the open deck and the mixer during the handoff.
 const handoff = station(new V(6.7,-5.7,91.6),new V(3.61,-13.65,101.35),15.95,10.85)
 const verticalHandoff = station(new V(13.4,-5.9,95.3),new V(3.68,-13.13,101.44),10.75,16)
+const leftHandoff = station(new V(-7.7,-5.7,91.6),new V(-3.98,-13.65,101.35),16.7,10.85)
+const verticalLeft = station(new V(-14.1,-5.9,95.3),new V(-4.2,-13.13,101.44),11.35,16.9)
 const button = station(new V(3, 1.5, .5), new V(3, .5, -1.5), 1.6, 2.3)
 const ipod = station(new V(1.5, 1.2, 1.63), new V(1.5, .08, 1.55), .61, 1.04)
 const bike = station(new V(-6, 2.12, 1.5), new V(-5.4, 1.68, .6), 1.38, 1.15)
 const car = station(new V(-2.2, 2.16, .91), new V(-3, 1.6, -.22), 1.56, 1.18)
-const intro = new V(1, 4, doorZ + 8)
-const origin = new V(0, 0, doorZ - 12)
 const offset = new V()
 const rotation = new THREE.Quaternion()
 const look = new THREE.Matrix4()
 let lastFrame = 0
 
-export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, state: AppState, walk: Walk) {
+export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitControls, state: AppState, walk: Walk, frameTime: number) {
     const now = performance.now()
     const dt = Math.min(.12, (now - lastFrame) / 1000)
     lastFrame = now
@@ -46,19 +46,13 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
     let blend = walk.motion.matches || walk.cut ? 1 : 1 - Math.exp(-dt * (inspecting(state) ? 5.7 : 12))
     walk.cut = false
     if (state.isIntro) {
-        const elapsed = state.introDoorOpenStartTime ? Date.now() - state.introDoorOpenStartTime : 0
-        const t = walk.motion.matches ? Number(elapsed >= 2500) : entryProgress(elapsed)
-        // Center the lettering in portrait. Keep the desktop offset and hinge.
-        intro.x = THREE.MathUtils.smoothstep(camera.aspect, .54, 1.15)
-        const doorFov = camera.aspect < 1 ? Math.max(75, THREE.MathUtils.radToDeg(2 * Math.atan(.5 / camera.aspect))) : 75
-        fov = THREE.MathUtils.lerp(doorFov, fov, t)
-        // A single dolly through a stationary jamb. Rise under the lintel,
-        // then settle directly over the seat at the normal walking height.
-        eye.lerp(intro, 1 - t)
-        eye.y += 6.8 * t * (1 - t)
-        target.lerp(origin, 1 - t)
+        const elapsed = state.introDoorOpenStartTime ? frameTime - state.introDoorOpenStartTime : 0
+        const pose = arrival(elapsed,camera.aspect,eye,target,fov,walk.motion.matches)
+        if (state.deskChair) state.deskChair.rotation.y = pose.swivel
+        walk.arrival = pose.boarding ? pose : undefined
+        fov = pose.fov
         blend = 1
-        if (t >= 1) {
+        if (pose.done) {
             state.isIntro = false
             releaseDoor(state)
             if (state.doorLight) {
@@ -91,7 +85,10 @@ export function updateCamera(camera: THREE.PerspectiveCamera, controls: OrbitCon
         fov = state.vehicle.lens(camera.aspect)
     } else {
         const portrait = camera.aspect<.93
-        const station = state.temple.performing ? (portrait ? verticalHandoff : handoff) : (portrait ? endOfBooth : booth)
+        let station = portrait ? endOfBooth : booth
+        if (state.temple.performing) station = state.temple.side < 0
+            ? (portrait ? verticalLeft : leftHandoff)
+            : (portrait ? verticalHandoff : handoff)
         const focus = state.isFocusingOnBooth ? station :
             state.isFocusingOnScreen ? screen : state.isFocusingOnNotepad ? notebook :
             state.isFocusingOnButton ? button : state.isFocusingOnIpod ? ipod :

@@ -207,7 +207,7 @@ export function setupInteractions(
         interact('booth')
     }
     function handOver() {
-        if (!state.temple.give()) return
+        if (!state.temple.give(state.track?.dataset.record)) return
         interact('give_temple')
         state.isFocusingOnBooth = true
     }

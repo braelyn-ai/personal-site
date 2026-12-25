@@ -75,7 +75,6 @@ function start(renderer: THREE.WebGLRenderer) {
     budget.resize()
     const walk = new Walk(state)
     const hall = createHall(state, camera, walk)
-    scene.add(hall.corridor)
     const type = colorType(renderer)
     const studio = lighting(scene, camera, state, IS_MOBILE, hall.uniforms, type, walk)
     const home = warehouse(state, renderer, camera, studio.day, IS_MOBILE)
@@ -129,7 +128,9 @@ function start(renderer: THREE.WebGLRenderer) {
             link.click()
         }
         studio.shade(staging)
-        staging.add(hall.room)
+        // Warm the visitor shader and the hand tattoos before the chair
+        // turns. The first-person mesh lives outside the hall for culling.
+        staging.add(hall.room,hall.corridor)
         try {
             await prewarm(renderer, staging, camera, scene)
         } catch (err) {
@@ -137,11 +138,17 @@ function start(renderer: THREE.WebGLRenderer) {
         }
         // Move everything into the real scene in one go. World transforms are
         // unchanged because the staging scene sits at the origin.
+        scene.add(hall.corridor)
         budget.stage(staging, hall.room)
         try {
+            // Complete the hidden draw with the rig in the scene. The
+            // first visible frame of the slide then reuses its buffers.
+            hall.corridor.visible = true
             budget.warmRoom(camera)
         } catch (err) {
             console.warn('Offscreen desk draw failed', err)
+        } finally {
+            hall.corridor.visible = false
         }
         state.introSceneReady = true
     }

@@ -4,6 +4,7 @@ import type { AppState } from '../types'
 
 
 import { loadDesk } from '../../../src/objects/Desk'
+import { seatSwivel } from './seatSwivel'
 import { loadDeskChair } from '../../../src/objects/DeskChair'
 import { loadRoboticArm } from '../../../src/objects/RoboticArm'
 import { loadBarrier } from '../../../src/objects/Barrier'
@@ -30,7 +31,7 @@ export { loadDoor } from './Door'
 export function loadSimpleObjects(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<PromiseSettledResult<void>[]> {
     return Promise.allSettled([
         loadDesk(loader, scene),
-        loadDeskChair(loader, scene),
+        loadDeskChair(loader, scene, chair => { state.deskChair = seatSwivel(chair) }),
         loadRoboticArm(loader, scene, state),
         loadBarrier(loader, scene, state),
         loadWall(loader, scene, state),

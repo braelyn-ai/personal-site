@@ -254,7 +254,7 @@ export async function details() {
     type('LC8',742,1461,111,40,'#484749',undefined,.18)
     type('READY TO RACE',882,1469,150,22,paper,undefined,.21)
     // FC cluster. The four small gauges read from the left with their
-    // pivots on the right. Only the tach needle moves (see daylight.frag).
+    // pivots on the right. The three live needles are drawn in daylight.frag.
     c.save()
     c.translate(1068,1244)
     const plate = c.createLinearGradient(0,0,0,268)
@@ -281,7 +281,7 @@ export async function details() {
         shape('M-3 5 L-1 -100 H1 L3 5Z',silver)
         c.restore()
     }
-    function auxiliary(x: number,y: number,values: string[],label: string,angle: number) {
+    function auxiliary(x: number,y: number,values: string[],label: string,angle?: number) {
         face(x,y,48)
         for (const [j,value] of values.entries()) {
             const a = -1+2*j/(values.length-1)
@@ -292,12 +292,12 @@ export async function details() {
             type(value,-30*Math.cos(a)-value.length*3,-30*Math.sin(a)-4,value.length*6,8,orange)
         }
         type(label,12-label.length*3,25,label.length*6,7,orange)
-        pointer(24,2,angle,62)
+        if (angle !== undefined) pointer(24,2,angle,62)
         c.restore()
     }
-    auxiliary(70,80,['0','30','60','110'],'OIL',-1.33)
+    auxiliary(70,80,['0','30','60','110'],'OIL')
     auxiliary(175,80,['E','','F'],'FUEL',-1.61)
-    auxiliary(70,186,['8','12','16'],'VOLTS',-1.36)
+    auxiliary(70,186,['8','12','16'],'VOLTS')
     auxiliary(175,186,['C','','H'],'TEMP',-1.64)
     function gauge(x: number,y: number,tach: boolean) {
         face(x,y,105)

@@ -8,9 +8,36 @@ import { across, bay, depth, driver, enduros, entrance, fridgeHinge, motorcycles
 import { bikeView, cabinView, mechanisms } from '../dev/src/home/mechanisms'
 import { contactSheet } from '../dev/src/home/photos'
 import { crossfade } from '../dev/src/home/record'
+import { updateInstruments } from '../dev/src/home/instruments'
 import { playhead, RevCounter, tach } from '../dev/src/home/rotary'
 
 const at = (u: number,v: number) => new Vector2(entrance.x+entrance.units*v,entrance.z-entrance.units*u)
+
+test('the RX-7 builds pressure after cranking and charges at idle, with both needles parked when off', () => {
+    const dials = new Vector2()
+    const step = (rpm: number, seconds: number) => updateInstruments(dials, rpm, seconds)
+    step(0, .5)
+    expect(dials.length()).toBe(0)
+    step(250, .2)
+    expect(dials.y).toBeWithin(.2,.3)
+    expect(dials.x).toBeLessThan(.05)
+    step(1250, .2)
+    expect(dials.y).toBeGreaterThan(.6)
+    expect(dials.x).toBeLessThan(.26)
+    step(1250, 2)
+    expect(dials.x).toBeWithin(.43,.48)
+    expect(dials.y).toBeWithin(.74,.77)
+    const other = dials.clone()
+    step(8900, 1)
+    for (let i=0;i<60;i++) updateInstruments(other,8900,1/60)
+    expect(dials.distanceTo(other)).toBeLessThan(1e-6)
+    expect(dials.x).toBeWithin(.76,.84)
+    expect(dials.y).toBeWithin(.76,.81)
+    step(0, .45)
+    expect(dials.x).toBeGreaterThan(dials.y)
+    step(0, 4)
+    expect(dials.length()).toBeLessThan(.0001)
+})
 
 test('the starter fires once and the tach tracks the same idle across the audio seam', () => {
     expect(tach(0)).toEqual(0)

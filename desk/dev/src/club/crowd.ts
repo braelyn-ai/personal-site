@@ -8,7 +8,7 @@ import { choreographer, crowdLayout, joints, wardrobeSize } from './choreography
 import { crowdCue } from './steps'
 import { passingCrowd } from './sidestep'
 import { periodOf } from './rhythm'
-import { eyeHeight } from './path'
+import { chair, eyeHeight } from './path'
 import { bay, driver, entrance } from '../home/plan'
 import type { crowdShadows } from './shadows'
 import crowdUrl from './assets/crowd.glb?url'
@@ -188,7 +188,8 @@ export async function fillFloor(
     function firstPerson(beat: number) {
         const trip = state.trip
         const driving = state.vehicle?.kind === 'cabin'
-        visitor.visible = driving || walk.enabled && !(trip?.portal === 1 && !trip.shot)
+        const arrival = walk.arrival
+        visitor.visible = !!arrival || driving || walk.enabled && !(trip?.portal === 1 && !trip.shot)
         contact.visible = visitor.visible && !driving
         if (!visitor.visible) return
         const dance = state.softLights || driving ? 0 : state.dance
@@ -196,7 +197,7 @@ export async function fillFloor(
         const lift = trip?.shot ? THREE.MathUtils.smoothstep(count,.8,2.4)*
             (1-THREE.MathUtils.smoothstep(count,5.5,7.9))*(trip.shot===1 ? .35 : 1) : walk.handsUp
         const clearance = 1-THREE.MathUtils.smoothstep(innerHeight/innerWidth,1.08,1.94)
-        const seat = driving ? 1 : walk.seat
+        const seat = driving ? 1 : arrival?.sit ?? walk.seat
         palette.pose(self,people[self],beat,clearance,dance,lift,driving ? undefined : walk.gait,seat,driving,walk.armLift)
         texture.needsUpdate = true
         personal.uniforms.beat.value = beat
@@ -214,20 +215,26 @@ export async function fillFloor(
             return
         }
 
-        // Anchor to the rendered view, including the turn between frames.
-        // Undo the forward lean and head sway so the feet stay on the floor.
-        const m = camera.matrixWorld.elements
-        const turn = Math.atan2(-m[8],-m[10])
-        const lean = (1-seat)*1.24*THREE.MathUtils.smoothstep(Math.asin(THREE.MathUtils.clamp(m[9],-1,1)),.51,1.39)
-        const sway = .62*Math.sin(beat*Math.PI-.29)*dance
-        const x = camera.position.x-Math.sin(turn)*lean+Math.cos(turn)*sway
-        const z = camera.position.z-Math.cos(turn)*lean-Math.sin(turn)*sway
-        position.set(x,eyeHeight(x,z,walk.upstairs)-13,z)
-        // The visitor can turn their head without swivelling their knees
-        // through the chair arms. Blend on the short arc across +/- pi.
-        position.z += seat*1.14
-        const face = turn + seat*Math.atan2(Math.sin(Math.PI-turn),Math.cos(Math.PI-turn))
-        matrix.makeRotationY(face).setPosition(position)
+        if (arrival) {
+            position.set(arrival.hipX,eyeHeight(chair.x,chair.z)-13,arrival.hipZ)
+            matrix.makeRotationY(Math.PI+arrival.swivel)
+        } else {
+            // Anchor to the rendered view, including the turn between frames.
+            // Undo the forward lean and head sway so the feet stay on the floor.
+            const m = camera.matrixWorld.elements
+            const turn = Math.atan2(-m[8],-m[10])
+            const lean = (1-seat)*1.24*THREE.MathUtils.smoothstep(Math.asin(THREE.MathUtils.clamp(m[9],-1,1)),.51,1.39)
+            const sway = .62*Math.sin(beat*Math.PI-.29)*dance
+            const x = camera.position.x-Math.sin(turn)*lean+Math.cos(turn)*sway
+            const z = camera.position.z-Math.cos(turn)*lean-Math.sin(turn)*sway
+            position.set(x,eyeHeight(x,z,walk.upstairs)-13,z)
+            // The visitor can turn their head without swivelling their knees
+            // through the chair arms. Blend on the short arc across +/- pi.
+            position.z += seat*chair.hipOffset
+            const face = turn + seat*Math.atan2(Math.sin(Math.PI-turn),Math.cos(Math.PI-turn))
+            matrix.makeRotationY(face)
+        }
+        matrix.setPosition(position)
         visitor.setMatrixAt(0,matrix)
         visitor.instanceMatrix.needsUpdate = true
         // Project each boot onto the floor under it. A single fixed shadow

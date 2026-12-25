@@ -4,7 +4,9 @@ uniform sampler2D grain;
 uniform sampler2D signature;
 uniform sampler2D panel, deck;
 uniform vec3 palms[2];
-uniform float platterAngle;
+uniform vec2 platterAngle;
+uniform vec4 levels;
+uniform float crossfade;
 uniform float time, kick;
 uniform vec3 cue;
 uniform int finish;
@@ -90,31 +92,15 @@ void main(){
                 vec3 light = normalize(vec3(10.14*smoothstep(-1.,1.,world.x)*2.-10.14-world.x,-13.46-p.y,101.15-p.z));
                 float glow = .3+.7*max(0.,dot(n,light));
                 c += base*vec3(.91,.934,.95)*glow + .17*pow(max(0.,dot(n,normalize(v+light))),32.);
-                // Both records turn clockwise as seen from above.
+                // Follow each drive through spin-up, braking and the parked state.
                 vec2 platter=vec2(world.x-6.28*sign(world.x)+.713,p.z-100.3)/.0155;
                 float radius=length(platter);
                 float y=(p.y+15.485)/.0155;
-                float angle=world.x>0. && platterAngle>=0. ? platterAngle : time*3.49066+sign(world.x)*1.3;
-                if(radius<150.5 && y>27.4 && y<29.4 && n.y>.93) {
-                    if(radius>49.4) {
-                        vec2 ray=normalize(platter);
-                        float groove=.5+.5*cos(radius*3.86)*(1.-smoothstep(.2,1.4,fwidth(radius)));
-                        vec2 key=normalize(v.xz+light.xz);
-                        float sheen=pow(abs(dot(ray,key)),15.);
-                        float rings=.81+.12*cos(radius*.45)+.11*groove;
-                        c=(.012+.212*sheen)*rings*(cold+.12);
-                        c+=.06*vec3(1.,.46,.21)*pow(abs(dot(ray,vec2(-key.y,key.x))),19.);
-                        c*=.93-.38*band(radius,66.,1.4)-.29*band(radius,145.,1.);
-                        c+=vec3(.11,.12,.17)*band(radius,149.,.77);
-                    } else {
-                        vec2 label=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*platter;
-                        label+=vec2(world.x<0.?123.:237.,176.);
-                        c=texture2D(deck,label/vec2(452.,352.)).rgb*(.7+.26*glow);
-                    }
-                    // Shadow from the headshell and the two bends in the arm.
-                    vec2 offset=platter-vec2(83.,90.);
-                    float fall=length(offset-vec2(.78,-.63)*clamp(dot(offset,vec2(.78,-.63)),-17.,36.));
-                    c*=1.-.6*exp(-fall*fall*.005);
+                float angle=world.x<0. ? platterAngle.x : platterAngle.y;
+                if(radius<153. && y>25.4 && y<26. && n.y>.93) {
+                    // Flecked felt slipmat, exposed when waiting for the visitor.
+                    c=vec3(.012,.014,.019)*(.64+grit+.18*glow);
+                    c+=vec3(.036,.038,.045)*(band(radius,145.,.55)+band(radius,40.,.82));
                 } else if(radius>159. && radius<165. && y>5.8 && y<19.2){
                     // Four rows of strobe dots on the tapered platter wall.
                     float phase=(atan(platter.y,platter.x)-angle)*.159155;
@@ -224,17 +210,38 @@ void main(){
         }
         if(finish == 7) {
             if(p.x < 2.58 && p.y > -15.33){
-                // The two returns, four channels and master pair use
-                // independent, bottom-up LED ladders in panel coordinates.
                 vec2 mm = vec2(world.x,p.z-100.3)/.0155 + vec2(168.,195.);
+                // The master pair reads L and R, including the peak hold.
+                // Match the LED centres so each lens lights as a whole.
                 bool master = mm.y < 165.;
                 float top = master ? 146. : mm.x<70. ? 305. : 315.;
-                float led = (top-mm.y)/(master ? 61. : 50.);
-                float meter = master ? .54 : (mm.x<70. || mm.x>204. ? .07 : .34);
-                meter += .32*kick+.10*sin(time*7.+mm.x);
-                c *= .025+2.25*step(led,meter);
+                float count = master ? 12. : 10.;
+                float stepNo = floor(.5+(top-mm.y)/5.45);
+                vec2 signal = mm.x<272. ? levels.xz : levels.yw;
+                if(!master) {
+                    // Channels 2 and 3 feed the two sides of the Xone.
+                    float side = mm.x<174. ? -1. : 1.;
+                    float gain = smoothstep(-1.,1.,side*crossfade);
+                    if(mm.x<138. || mm.x>209.) gain=0.;
+                    signal = max(levels.xz,levels.yw)*sqrt(gain);
+                }
+                float lit = step(stepNo+.5,signal.x*count);
+                float held = 1.-step(.5,abs(stepNo-floor(signal.y*count-.5)));
+                c *= .035+max(2.4*lit,1.53*held);
             } else if(p.y> -15.5 && p.x<10.) c *= 3.;
-            else c *= .06+.61*step(.18,sin(world.x*3.+world.y+time*12.)+kick*.61);
+            else {
+                // Short segmented ladders across the amplifier bays.
+                float row = floor((p.y+22.85)/1.06+.5);
+                float lane = floor((world.x+.38)/4.5+.5);
+                float pos = .5-(world.x+.38-lane*4.5)/.97;
+                float col = floor(pos*10.);
+                float level = mix(levels.x,levels.y,mod(row+lane,2.));
+                float glow = step(col+.5,10.*level);
+                vec3 tint = mix(vec3(.32,.68,.26),vec3(1.,.32,.022),step(7.,col));
+                float gap = smoothstep(.32,.5,abs(fract(pos*10.)-.5));
+                gap *= 1.-smoothstep(.05,.13,fwidth(pos));
+                c = tint*(.018+.64*glow)*(1.-.84*gap);
+            }
         }
         if(finish == 9){
             vec2 uv = vec2(world.x,100.3-p.z)/vec2(5.208,6.045)+.5;

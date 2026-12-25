@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
-import { Handoff, armPivot, deckX, radius } from '../dev/src/club/handoff'
+import { Handoff, armPivot, deckX, radius, separation } from '../dev/src/club/handoff'
 import { choreographer, crowdLayout } from '../dev/src/club/choreography'
 import { beatClock, periodOf, temple } from '../dev/src/club/rhythm'
 import { atBooth, TempleQuest, needleDown } from '../dev/src/club/templeQuest'
@@ -108,7 +108,10 @@ test('one request per visit, reachable across the booth but never from the WC or
     expect(new TempleQuest().available).toBeTrue()
 })
 
-test('the fingers track the rim, the disc clears the console and the raised stylus lands in the lead-in', () => {
+for (const side of [-1,1]) test(`deck ${side}: the fingers track the rim, the disc clears the console and the raised stylus lands in the lead-in`, () => {
+    const pin = deckX - (side<0 ? separation : 0)
+    const pivot = armPivot.clone()
+    pivot.x += pin-deckX
     const q = new TempleQuest()
     const action = new Handoff()
     const palette = choreographer(1,action)
@@ -125,12 +128,12 @@ test('the fingers track the rim, the disc clears the console and the raised styl
     const axis = new Vector3(1,0,0)
     const tip = () => new Vector3(-132.6,-25.2,182.6).multiplyScalar(.0155)
         .applyAxisAngle(new Vector3(1,0,0),-action.armLift)
-        .applyAxisAngle(new Vector3(0,1,0),action.armYaw).add(armPivot)
+        .applyAxisAngle(new Vector3(0,1,0),action.armYaw).add(pivot)
     q.pickUp()
     action.update(q,0,false)
     expect(action.showing).toBeFalse()
-    expect(Math.hypot(tip().x-deckX,tip().z-100.3)).toBeGreaterThan(radius)
-    q.give()
+    expect(Math.hypot(tip().x-pin,tip().z-100.3)).toBeGreaterThan(radius)
+    q.give(side < 0 ? 'club' : 'sphinx')
     let maxMiss = 0, nearest = Infinity
     for (let frame=0;frame<=60*16;frame++) {
         const t = frame/60
@@ -161,12 +164,12 @@ test('the fingers track the rim, the disc clears the console and the raised styl
         if (t>1 && t<3.2) nearest = Math.min(nearest,center.y-radius*Math.abs(Math.sin(action.tilt)))
         if (t>5.1 && t<5.8) expect(tip().y).toBeGreaterThan(center.y+.14)
         if (t>=3.29) {
-            expect(center.x).toBeCloseTo(deckX,6)
+            expect(center.x).toBeCloseTo(pin,6)
             expect(center.z).toBeCloseTo(100.3,6)
         }
         if (t>=needleDown) {
             expect(tip().y).toBeCloseTo(center.y+.017,2)
-            expect(Math.hypot(tip().x-deckX,tip().z-100.3)/.0155).toBeWithin(141,147)
+            expect(Math.hypot(tip().x-pin,tip().z-100.3)/.0155).toBeWithin(141,147)
         }
         if (t>=7.6 && t<13.4) {
             expect(index(-1).x).toBeCloseTo(.279+action.fader,2)
@@ -178,7 +181,7 @@ test('the fingers track the rim, the disc clears the console and the raised styl
     expect(nearest).toBeGreaterThan(-14.78)
     expect(action.slide).toBeCloseTo(0)
     expect(action.weight).toBe(0)
-    expect(action.fader).toBe(.46)
+    expect(action.fader).toBe(.46*side)
     const end = action.spin
     action.update(q,.12,false)
     expect(action.spin).not.toBe(end)
