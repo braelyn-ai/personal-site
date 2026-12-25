@@ -6,7 +6,7 @@ import type { AfterimagePass } from './animations/afterimage'
 import type { AppState } from './types'
 import { Terminal } from './meshes/Terminal'
 import { Oscilloscope } from '../../src/meshes/Oscilloscope'
-import { updateIpodScreen } from './objects/IpodClassic'
+import { updateIpodScreen } from '../../src/objects/IpodClassic'
 import type { Walk } from './club/walk'
 import { inspecting } from './club/walk'
 import { doorOpenDuration } from './club/arrival'
@@ -328,7 +328,7 @@ export function createAnimationLoop(deps: AnimationDependencies): () => void {
             terminal.update()
             if (!isInBackrooms) {
                 oscilloscope.update()
-                updateIpodScreen(time)
+                updateIpodScreen(time, state.isFocusingOnIpod)
             }
         }
         if (!state.renderPaused) composer.render()

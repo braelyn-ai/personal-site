@@ -19,7 +19,7 @@ export { prepareBackroomsLoader, ensureBackroomsLoaded } from './Backrooms'
 import { loadGitHubOctocat } from '../../../src/objects/GitHubOctocat'
 import { loadEverythingBagel } from './EverythingBagel'
 import { loadNapkin } from '../../../src/objects/Napkin'
-import { loadIpodClassic } from './IpodClassic'
+import { loadIpodClassic } from '../../../src/objects/IpodClassic'
 // Re-export objects that need additional parameters
 export { loadComputer } from './Computer'
 export { loadOscilloscope } from './OscilloscopeObject'

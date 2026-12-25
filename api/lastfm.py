@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from time import monotonic
-from urllib.parse import quote
 
 import httpx
 from fastapi import HTTPException
@@ -11,7 +10,6 @@ from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 LASTFM = "https://ws.audioscrobbler.com/2.0/"
-WIDGET = "https://lastfm-last-played.biancarosa.com.br"
 HEADERS = {"User-Agent": "braelyn.ai iPod/1.0 (+https://braelyn.ai/)"}
 
 
@@ -45,45 +43,29 @@ class LastFm:
         self.username = username.strip()
         self.api_key = api_key.strip()
         self._lock = asyncio.Lock()
-        self._direct_after = 0
         self._refresh_at = 0
         self._track = None
         self._unavailable = False
 
     async def _read(self, client: httpx.AsyncClient):
-        if monotonic() >= self._direct_after:
-            response = await client.get(LASTFM, params={
-                "method": "user.getrecenttracks", "user": self.username,
-                "api_key": self.api_key, "format": "json", "limit": 1,
-            })
-            data = response.json()
-            if not isinstance(data, dict):
-                raise ValueError("Invalid recent tracks")
-            # Only error 33 (Pro required) should switch providers. Respect
-            # private listening, invalid keys and rate limits on the direct API.
-            if response.status_code == 403 and data.get("error") == 17:
+        response = await client.get(LASTFM, params={
+            "method": "user.getrecenttracks", "user": self.username,
+            "api_key": self.api_key, "format": "json", "limit": 1,
+        })
+        if response.status_code == 403:
+            error = response.json()
+            code = error.get("error") if isinstance(error, dict) else None
+            if code == 17:  # Listening history is private.
                 return None
-            if response.status_code == 403 and data.get("error") == 33:
-                logger.warning("Last.fm error 33 (Pro required), using the public recent-track widget")
-                self._direct_after = monotonic() + 300
-            else:
-                response.raise_for_status()
-                recent = data.get("recenttracks")
-                tracks = recent.get("track") if isinstance(recent, dict) else None
-                if not isinstance(tracks, list):
-                    raise ValueError("Missing recent tracks")
-                return _parse_track(tracks[0]) if tracks else None
-
-        # The widget only needs the public username. Never forward the direct
-        # request's URL, credentials or any visitor headers.
-        response = await client.get(f"{WIDGET}/{quote(self.username, safe='')}/latest-song")
+            if code == 33:
+                logger.warning("Last.fm error 33 (Pro required for the API key owner)")
         response.raise_for_status()
         data = response.json()
-        if not isinstance(data, dict):
-            raise ValueError("Invalid widget response")
-        if data.get("message") == "NO_TRACKS_FOUND":
-            return None
-        return _parse_track(data.get("track"))
+        recent = data.get("recenttracks") if isinstance(data, dict) else None
+        tracks = recent.get("track") if isinstance(recent, dict) else None
+        if not isinstance(tracks, list):
+            raise ValueError("Missing recent tracks")
+        return _parse_track(tracks[0]) if tracks else None
 
     async def current(self):
         if not self.api_key or not self.username:

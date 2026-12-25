@@ -2,206 +2,133 @@ import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type { AppState } from '../types'
 import { assetUrl } from '../utils/assetUrl'
+import { LastFm, type IpodText } from './lastfm'
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const typeface = '"Chicago", "Geneva", Arial, sans-serif'
+const maxWidth = 236
+const gap = 60
 
-interface NowPlayingResponse {
-    track: string
-    artist: string
-    album: string
-    now_playing: boolean
-    url: string
-    image: string | null
-}
+// Give a long song name two balanced lines if it fits. The original
+// scrolling line is still useful for very long remixes and unbroken words.
+function layoutTitle(ctx: CanvasRenderingContext2D, title: string) {
+    const single = { lines: [title], font: 'bold 26px ' + typeface }
+    ctx.font = single.font
+    const width = ctx.measureText(title).width
+    if (width <= maxWidth || width > 2.7 * maxWidth) return single
 
-// State for iPod screen scrolling
-interface IpodScreenState {
-    canvas: HTMLCanvasElement
-    ctx: CanvasRenderingContext2D
-    texture: THREE.CanvasTexture
-    track: string
-    artist: string
-    trackScrollOffset: number
-    artistScrollOffset: number
-    trackNeedsScroll: boolean
-    artistNeedsScroll: boolean
-    trackWidth: number
-    artistWidth: number
-    maxWidth: number
-}
-
-let screenState: IpodScreenState | null = null
-
-// Fetch last played track from API
-async function fetchLastPlayed(): Promise<{ track: string; artist: string } | null> {
-    try {
-        const response = await fetch(`${API_BASE}/api/lastfm/now-playing`)
-        if (!response.ok) {
-            throw new Error(`API error: ${response.status}`)
+    let best = Infinity
+    let lines = [title]
+    for (const word of title.matchAll(/\s+/g)) {
+        const first = title.slice(0, word.index)
+        const second = title.slice(word.index! + word[0].length)
+        const longest = Math.max(ctx.measureText(first).width, ctx.measureText(second).width)
+        if (longest < best) {
+            best = longest
+            lines = [first, second]
         }
-        const data: NowPlayingResponse = await response.json()
-        return {
-            track: data.track,
-            artist: data.artist
+    }
+    const size = Math.min(23, Math.floor(26 * maxWidth / best))
+    return size >= 20 ? { lines, font: 'bold ' + size + 'px ' + typeface } : single
+}
+
+class IpodScreen {
+    readonly texture: THREE.CanvasTexture
+    private readonly ctx: CanvasRenderingContext2D
+    private readonly feed = new LastFm(`${API_BASE}/api/lastfm/now-playing`)
+    private text: IpodText = { header: 'Last.fm', track: 'loading...', artist: '' }
+    private title: ReturnType<typeof layoutTitle>
+    private focused = false
+    private scrolling = false
+    private scrollStart = 0
+    private lastDraw = 0
+
+    constructor() {
+        const canvas = document.createElement('canvas')
+        canvas.width = 512
+        canvas.height = 384
+        this.ctx = canvas.getContext('2d')!
+        this.ctx.scale(2, 2)
+        this.title = layoutTitle(this.ctx, this.text.track)
+        this.texture = new THREE.CanvasTexture(canvas)
+        this.texture.colorSpace = THREE.SRGBColorSpace
+        this.draw(0)
+    }
+
+    private line(text: string, y: number, distance: number) {
+        const ctx = this.ctx
+        const width = ctx.measureText(text).width
+        if (width <= maxWidth) {
+            ctx.textAlign = 'center'
+            ctx.fillText(text, 128, y)
+            return
         }
-    } catch (error) {
-        console.error('Failed to fetch Last.fm data:', error)
-    }
-    return null
-}
-
-// Initialize the iPod screen canvas and texture
-function initScreenState(track: string = 'loading...', artist: string = ''): IpodScreenState {
-    const canvas = document.createElement('canvas')
-    const ctx = canvas.getContext('2d')!
-    
-    canvas.width = 256
-    canvas.height = 192
-    
-    const maxWidth = canvas.width - 20
-    
-    // Measure text widths
-    ctx.font = 'bold 26px "Chicago", "Geneva", Arial, sans-serif'
-    const trackWidth = ctx.measureText(track).width
-    
-    ctx.font = '22px "Chicago", "Geneva", Arial, sans-serif'
-    const artistWidth = ctx.measureText(artist).width
-    
-    const texture = new THREE.CanvasTexture(canvas)
-    
-    return {
-        canvas,
-        ctx,
-        texture,
-        track,
-        artist,
-        trackScrollOffset: 0,
-        artistScrollOffset: 0,
-        trackNeedsScroll: trackWidth > maxWidth,
-        artistNeedsScroll: artistWidth > maxWidth,
-        trackWidth,
-        artistWidth,
-        maxWidth
-    }
-}
-
-// Update track info and recalculate scroll needs
-function updateTrackInfo(state: IpodScreenState, track: string, artist: string): void {
-    state.track = track
-    state.artist = artist
-    state.trackScrollOffset = 0
-    state.artistScrollOffset = 0
-    
-    // Measure text widths
-    state.ctx.font = 'bold 26px "Chicago", "Geneva", Arial, sans-serif'
-    state.trackWidth = state.ctx.measureText(track).width
-    state.trackNeedsScroll = state.trackWidth > state.maxWidth
-    
-    state.ctx.font = '22px "Chicago", "Geneva", Arial, sans-serif'
-    state.artistWidth = state.ctx.measureText(artist).width
-    state.artistNeedsScroll = state.artistWidth > state.maxWidth
-}
-
-// Redraw the screen with current scroll offsets
-function redrawScreen(state: IpodScreenState): void {
-    const { canvas, ctx, track, artist, trackScrollOffset, artistScrollOffset, trackNeedsScroll, artistNeedsScroll, trackWidth, artistWidth, maxWidth } = state
-    
-    // Clear and draw background
-    const gradient = ctx.createLinearGradient(0, 0, 0, canvas.height)
-    gradient.addColorStop(0, '#a8c8e8')
-    gradient.addColorStop(1, '#6898c8')
-    ctx.fillStyle = gradient
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
-    
-    // "Now Playing" header
-    ctx.font = 'bold 22px "Chicago", "Geneva", Arial, sans-serif'
-    ctx.fillStyle = '#1a1a1a'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'top'
-    ctx.fillText('braelyn is listening to:', canvas.width / 2, 30)
-    
-    // Draw song title (with scrolling if needed)
-    ctx.font = 'bold 26px "Chicago", "Geneva", Arial, sans-serif'
-    ctx.fillStyle = '#000000'
-    
-    if (trackNeedsScroll) {
-        // Save context and clip to text area
+        this.scrolling = true
+        const cycle = width + gap
+        const x = 10 - distance % cycle
         ctx.save()
         ctx.beginPath()
-        ctx.rect(10, 65, maxWidth, 40)
+        ctx.rect(10, y - 4, maxWidth, 36)
         ctx.clip()
-        
-        // Draw scrolling text - left aligned with offset
         ctx.textAlign = 'left'
-        const gap = 60 // Gap between end and start of text
-        const totalWidth = trackWidth + gap
-        const x = 10 - trackScrollOffset
-        ctx.fillText(track, x, 75)
-        // Draw second copy for seamless loop
-        ctx.fillText(track, x + totalWidth, 75)
-        
+        ctx.fillText(text, x, y)
+        ctx.fillText(text, x + cycle, y)
         ctx.restore()
-    } else {
-        ctx.textAlign = 'center'
-        ctx.fillText(track, canvas.width / 2, 75)
     }
-    
-    // Draw artist (with scrolling if needed)
-    ctx.font = '22px "Chicago", "Geneva", Arial, sans-serif'
-    ctx.fillStyle = '#333333'
-    
-    if (artistNeedsScroll) {
-        ctx.save()
-        ctx.beginPath()
-        ctx.rect(10, 105, maxWidth, 35)
-        ctx.clip()
-        
-        ctx.textAlign = 'left'
-        const gap = 60
-        const totalWidth = artistWidth + gap
-        const x = 10 - artistScrollOffset
-        ctx.fillText(artist, x, 115)
-        ctx.fillText(artist, x + totalWidth, 115)
-        
-        ctx.restore()
-    } else {
+
+    private draw(distance: number) {
+        const ctx = this.ctx
+        const gradient = ctx.createLinearGradient(0, 0, 0, 192)
+        gradient.addColorStop(0, '#c6e1f4')
+        gradient.addColorStop(1, '#91b5d4')
+        ctx.fillStyle = gradient
+        ctx.fillRect(0, 0, 256, 192)
+        ctx.font = 'bold 22px ' + typeface
+        ctx.fillStyle = '#192734'
         ctx.textAlign = 'center'
-        ctx.fillText(artist, canvas.width / 2, 115)
+        ctx.textBaseline = 'top'
+        ctx.fillText(this.text.header, 128, 24, maxWidth)
+        ctx.fillStyle = 'rgba(25,39,52,.35)'
+        ctx.fillRect(10, 52, maxWidth, 1)
+        this.scrolling = false
+        const wrap = this.title.lines.length === 2
+        ctx.font = this.title.font
+        ctx.fillStyle = '#080f16'
+        this.line(this.title.lines[0], wrap ? 65 : 75, distance)
+        if (wrap) this.line(this.title.lines[1], 94, distance)
+        ctx.font = '22px ' + typeface
+        ctx.fillStyle = '#192734'
+        this.line(this.text.artist, wrap ? 133 : 115, distance)
+        this.texture.needsUpdate = true
     }
-    
-    state.texture.needsUpdate = true
+
+    update(time: number, focused: boolean) {
+        if (document.hidden) return
+        this.feed.refresh(time, focused)?.then(text => {
+            if (text.header === this.text.header && text.track === this.text.track &&
+                text.artist === this.text.artist) return
+            this.text = text
+            this.title = layoutTitle(this.ctx, text.track)
+            this.scrollStart = 0
+            this.draw(0)
+        })
+
+        // Hold the first character briefly on each close-up. Repeated polls
+        // of a playing track should leave the marquee alone, even mid-scroll.
+        const opening = focused && !this.focused
+        this.focused = focused
+        if (!focused || !this.scrolling) return
+        if (opening || !this.scrollStart) this.scrollStart = time
+        if (!opening && time - this.lastDraw < 1 / 20) return
+        this.lastDraw = time
+        this.draw(Math.max(0, time - this.scrollStart - 1) * 40)
+    }
 }
 
-// Update function to be called from animation loop
-// Scrolling text redraws are throttled to 20fps; offsets derive from absolute
-// time so the scroll speed is unaffected
-let lastScreenRedrawTime = 0
-const SCREEN_REDRAW_INTERVAL = 1 / 20
+let screenState: IpodScreen | undefined
 
-export function updateIpodScreen(time: number): void {
-    if (!screenState) return
-
-    // Only redraw when text is scrolling, at most 20 times per second
-    if (!screenState.trackNeedsScroll && !screenState.artistNeedsScroll) return
-    if (time - lastScreenRedrawTime < SCREEN_REDRAW_INTERVAL) return
-    lastScreenRedrawTime = time
-
-    const scrollSpeed = 40 // pixels per second
-    const gap = 60
-
-    // Update track scroll
-    if (screenState.trackNeedsScroll) {
-        const totalWidth = screenState.trackWidth + gap
-        screenState.trackScrollOffset = (time * scrollSpeed) % totalWidth
-    }
-
-    // Update artist scroll
-    if (screenState.artistNeedsScroll) {
-        const totalWidth = screenState.artistWidth + gap
-        screenState.artistScrollOffset = (time * scrollSpeed) % totalWidth
-    }
-
-    redrawScreen(screenState)
+export function updateIpodScreen(time: number, focused: boolean) {
+    screenState?.update(time, focused)
 }
 
 export function loadIpodClassic(loader: GLTFLoader, scene: THREE.Scene, state: AppState): Promise<void> {
@@ -249,37 +176,26 @@ export function loadIpodClassic(loader: GLTFLoader, scene: THREE.Scene, state: A
         })
 
         // Initialize screen state with loading text
-        screenState = initScreenState()
-        redrawScreen(screenState)
-        
+        screenState = new IpodScreen()
+
         const screenMaterial = new THREE.MeshBasicMaterial({
             map: screenState.texture,
             side: THREE.DoubleSide
         })
-        
+
         // Create a plane for the screen - use world coordinates for now
         const screenGeometry = new THREE.PlaneGeometry(0.38, 0.28)
         const screenMesh = new THREE.Mesh(screenGeometry, screenMaterial)
-        
+
         // Position directly in world space, at iPod location, facing up
         screenMesh.position.set(1.5, 0.09, 1.34)  // On iPod screen area
         screenMesh.rotation.x = -Math.PI / 2  // Face up
-        
+
         // Add directly to scene
         scene.add(screenMesh)
         state.ipodScreenMesh = screenMesh
-        
-        // Fetch Last.fm data and update texture
-        fetchLastPlayed().then(data => {
-            if (data && screenState) {
-                updateTrackInfo(screenState, data.track, data.artist)
-                redrawScreen(screenState)
-            } else if (import.meta.env.BASE_URL === '/dev/' && screenState) {
-                updateTrackInfo(screenState, 'Last.fm', 'Offline')
-                redrawScreen(screenState)
-            }
-        })
 
+        updateIpodScreen(Date.now() * .001, false)
         state.ipodPivot = pivot
         resolve()
     }, undefined, (error) => {
@@ -288,4 +204,3 @@ export function loadIpodClassic(loader: GLTFLoader, scene: THREE.Scene, state: A
     })
     })
 }
-

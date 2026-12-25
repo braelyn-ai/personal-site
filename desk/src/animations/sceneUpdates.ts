@@ -5,7 +5,7 @@ const BOUNCING_LIGHT_INTENSITY = 50
 
 export function updateScene(state: AppState, time: number): void {
     // Update iPod screen scrolling text
-    updateIpodScreen(time)
+    updateIpodScreen(time, state.isFocusingOnIpod)
     // Check if in backrooms (used to disable animations)
     const isInBackrooms = state.backroomsPivot && state.backroomsPivot.visible
 

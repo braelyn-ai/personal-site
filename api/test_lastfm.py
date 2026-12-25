@@ -63,23 +63,18 @@ def test_direct_artist_and_current_track(feed):
     }
 
 
-def test_pro_required_falls_back_to_public_username_then_rechecks_key(feed):
+def test_pro_required_is_logged_without_key_and_recovers(feed, caplog):
     client, requests, responses, now = feed
-    responses.extend([PRO_REQUIRED, (200, {"track": TRACK}),
-                      (200, {"track": dict(TRACK, name="Second track")}), (200, LIVE)])
-    response = client.get(PATH, headers={"Authorization": "Bearer browser-user", "Origin": "https://braelyn.ai"})
+    responses.extend([PRO_REQUIRED, (200, LIVE)])
+    response = client.get(PATH, headers={"Origin": "https://braelyn.ai"})
+    assert response.status_code == 502
     assert response.headers["access-control-allow-origin"] == "https://braelyn.ai"
-    assert response.json()["now_playing"]
-    assert str(requests[1].url) == lastfm.WIDGET + "/test-user/latest-song"
-    assert not ({"authorization", "cookie", "origin", "referer"} & set(requests[1].headers))
-    assert "secret-for-tests" not in repr(requests[1].headers)
-    now[0] += 30
-    assert client.get(PATH).json()["track"] == "Second track"
-    assert requests[2].url == requests[1].url
-    now[0] += 300
+    assert "error 33" in caplog.text
+    assert "secret-for-tests" not in caplog.text + response.text
+    assert len(requests) == 1
+    now[0] += 11
     assert client.get(PATH).json()["track"] == TRACK["name"]
-    assert requests[3].url == requests[0].url
-    assert len(requests) == 4
+    assert requests[1].url == requests[0].url
 
 
 @pytest.mark.asyncio
@@ -97,7 +92,7 @@ async def test_concurrent_visits_share_the_load(feed):
     (200, {"recenttracks": {"track": [{}]}}), (200, []),
     httpx.TimeoutException("secret-for-tests"),
 ])
-def test_failures_do_not_switch_provider_leak_keys_or_stick(feed, reply, caplog):
+def test_failures_do_not_leak_keys_or_stick(feed, reply, caplog):
     client, requests, responses, now = feed
     responses.extend([reply, (200, LIVE)])
     first = client.get(PATH)
@@ -110,22 +105,26 @@ def test_failures_do_not_switch_provider_leak_keys_or_stick(feed, reply, caplog)
     assert requests[0].url == requests[1].url
 
 
-def test_empty_history_from_both_providers(feed):
+def test_empty_and_private_history_clear_previous_results(feed):
     client, requests, responses, now = feed
-    responses.extend([(200, {"recenttracks": {"track": []}}), PRO_REQUIRED, (200, {"message": "NO_TRACKS_FOUND"})])
+    responses.extend([(200, LIVE), (200, {"recenttracks": {"track": []}}), (403, {"error": 17})])
+    assert client.get(PATH).status_code == 200
+    now[0] += 21
     assert client.get(PATH).status_code == 404
-    now[0] += 30
+    now[0] += 21
     assert client.get(PATH).status_code == 404
     assert len(requests) == 3
 
 
-def test_widget_outage_recovers_without_another_blocked_call(feed):
+def test_rate_limit_waits_a_minute_before_retrying(feed):
     client, requests, responses, now = feed
-    responses.extend([PRO_REQUIRED, (503, {}), (200, {"track": TRACK})])
+    responses.extend([(429, {"error": 29}), (200, LIVE)])
     assert client.get(PATH).status_code == 502
-    now[0] += 11
+    now[0] += 59
+    assert client.get(PATH).status_code == 502
+    assert len(requests) == 1
+    now[0] += 1
     assert client.get(PATH).json()["artist"] == "Test artist"
-    assert requests[1].url == requests[2].url
 
 
 def test_missing_key_makes_no_request(feed, monkeypatch):
