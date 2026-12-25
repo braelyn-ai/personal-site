@@ -13,10 +13,10 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import httpx
 import boto3
 from botocore.config import Config
 from session_manager import session_manager
+from lastfm import LastFm
 from database import SessionLocal
 from models import Event
 import club
@@ -425,57 +425,13 @@ async def get_admin_traffic(days: int = 30):
         db.close()
 
 
+lastfm = LastFm(os.getenv("LAST_FM_USERNAME", "braelinux"), os.getenv("LAST_FM_API_KEY", ""))
+
+
 @app.get("/api/lastfm/now-playing")
 async def get_lastfm_now_playing():
-    """Get the last scrobbled track from Last.fm."""
-    import logging
-    logger = logging.getLogger(__name__)
-    
-    api_key = os.getenv("LAST_FM_API_KEY")
-    username = os.getenv("LAST_FM_USERNAME", "braelinux")
-    
-    if not api_key:
-        logger.error("LAST_FM_API_KEY not configured")
-        raise HTTPException(status_code=500, detail="LAST_FM_API_KEY not configured")
-    
-    url = "https://ws.audioscrobbler.com/2.0/"
-    params = {
-        "method": "user.getrecenttracks",
-        "user": username,
-        "api_key": api_key,
-        "format": "json",
-        "limit": 1,
-    }
-    
-    try:
-        async with httpx.AsyncClient() as client:
-            response = await client.get(url, params=params)
-            
-            if response.status_code != 200:
-                logger.error(f"Last.fm API returned {response.status_code}: {response.text}")
-                raise HTTPException(status_code=502, detail="Failed to fetch from Last.fm")
-            
-            data = response.json()
-            
-            track = data["recenttracks"]["track"][0]
-            now_playing = track.get("@attr", {}).get("nowplaying", "false") == "true"
-            
-            return {
-                "artist": track["artist"]["#text"],
-                "track": track["name"],
-                "album": track["album"]["#text"],
-                "now_playing": now_playing,
-                "url": track["url"],
-                "image": track["image"][-1]["#text"] if track["image"] else None,
-            }
-    except HTTPException:
-        raise
-    except (KeyError, IndexError) as e:
-        logger.error(f"Failed to parse Last.fm response: {e}")
-        raise HTTPException(status_code=404, detail="No recent tracks found")
-    except Exception as e:
-        logger.error(f"Unexpected error in lastfm endpoint: {type(e).__name__}: {e}", exc_info=True)
-        raise HTTPException(status_code=500, detail=str(e))
+    """Get the current track or most recent scrobble."""
+    return await lastfm.current()
 
 
 # S3 client for presigned URLs

@@ -49,7 +49,22 @@ uv run uvicorn main:app --host 0.0.0.0 --port $PORT
 
 - `GET /` - Root endpoint
 - `GET /health` - Health check
-- `GET /api/hello` - Simple hello endpoint
+- `GET /api/lastfm/now-playing` - Current or last played track for the iPod and `nowplaying.sh`
+
+### Last.fm
+
+Set `LAST_FM_USERNAME` and `LAST_FM_API_KEY` on the API service. Track reads
+use the [Last.fm API](https://www.last.fm/api/show/user.getRecentTracks).
+If Last.fm returns [error 33](https://support.last.fm/t/api-keys-will-require-pro-from-1st-december/121030),
+the server looks up the public username through the
+[Last.fm Last Played Songs widget](https://github.com/biancarosa/lastfm-last-played).
+The key stays on the direct connection to Last.fm. After five minutes the
+next refresh tries the direct API again. A private profile, invalid key or
+rate limit never triggers the fallback.
+
+Results are cached for 20 seconds per process. The iPod refreshes while
+open and distinguishes a live track from the last scrobble. To check the
+integration offline, run `uv run pytest -q test_lastfm.py`.
 
 ## Development
 
